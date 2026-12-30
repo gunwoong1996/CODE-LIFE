@@ -1,5 +1,5 @@
 # 💻 CODE LIFE
-코딩으로 인생을 설계해보자 · **v0.1.0**
+코딩으로 인생을 설계해보자 · **v0.2.0**
 
 > 작은 자취방에서 첫 줄의 파이썬 코드를 쓰고, 대학 과제와 개발 의뢰를 해결하며 나만의 IT 회사를 키워 가는 코딩 학습 RPG입니다.
 
@@ -8,13 +8,13 @@
 ## 🚀 바로 실행하기
 
 ### Windows EXE로 실행
-`dist/CodeLife.exe`를 실행합니다. GitHub에는 소스만 올라와 있습니다. 실습에는 PATH에서 실행 가능한 Python 3(`python.exe`)가 필요합니다.
+`dist/CodeLife.exe`를 실행합니다. GitHub에는 소스만 올라와 있습니다. 내장 Python 3.13.12로 오프라인 실습이 가능합니다. 첫 실행 때 사용자 폴더에 약 11MB의 실행 환경과 라이선스를 풉니다.
 
 - WASD 이동, Shift 달리기, 오른쪽 마우스 드래그 시점 회전, 휠 확대·축소
 - 문 앞 F 또는 어디서나 Tab으로 실습, Ctrl+Enter 제출, Esc 복귀
 
 ### 내 PC에서 실행 / 직접 EXE 만들기
-Godot 4.4.1에서 project.godot을 열고 F5로 실행합니다. 공식 4.4.1 내보내기 템플릿의 windows_release_x86_64.exe를 .tools/templates/에 넣고 dist 폴더를 만든 뒤 Windows 프리셋으로 Release를 내보냅니다.
+소스에서 실행하려면 먼저 PowerShell에서 `.\prepare_python.ps1`을 실행합니다. 공식 Python 내장용 압축 파일을 받아 SHA-256을 확인합니다. 그다음 Godot 4.4.1에서 project.godot을 열고 F5로 실행합니다. 공식 4.4.1 내보내기 템플릿의 windows_release_x86_64.exe를 .tools/templates/에 넣고 dist 폴더를 만든 뒤 Windows 프리셋으로 Release를 내보냅니다.
 
 모델은 저장소에 포함되어 있습니다. 다시 제작하려면 프로젝트 루트에서 `blender -b -P models.py`를 실행합니다. student.glb와 academy.glb를 덮어씁니다.
 
@@ -25,7 +25,23 @@ Godot 4.4.1에서 project.godot을 열고 F5로 실행합니다. 공식 4.4.1 �
 날짜를 펼치면 해당 일자의 변경 이력을 확인할 수 있습니다.
 
 <details open>
-<summary><b>📅 2026.12.30</b> · 초기 기획 ~ v0.1.0 (5개 업데이트)</summary>
+<summary><b>📅 2026.12.30</b> · 초기 기획 ~ v0.2.0 (6개 업데이트)</summary>
+
+<details open>
+<summary><b>v0.2.0 · 파이썬 첫 학기</b></summary>
+
+#### ✨ 신규
+- 출력, 변수, 계산, 조건, 반복을 단원별 6문제씩 연습합니다. 목표 출력과 힌트, 풀이 예시를 분리했습니다.
+- 문제별 작성 코드, 완료 여부, 현재 위치를 자동 저장합니다. 코드 초기화는 현재 문제의 코드만 되돌립니다.
+
+#### 🔧 개선
+- Windows EXE에 Python을 포함하고 문법별 색상, 자동 들여쓰기와 괄호 완성, 한국어 오류 안내를 추가했습니다.
+- 실행은 결과 확인용입니다. 제출하면 목표 출력과 문제별 필수 문법의 사용 여부를 확인합니다.
+
+#### 🧪 검증
+- 시스템 Python을 PATH에서 뺀 새 사용자 데이터 폴더에서 EXE를 실행해 풀이 30개, 오답과 오류 처리, 자동 저장 및 재로드를 확인했습니다.
+
+</details>
 
 <details open>
 <summary><b>v0.1.0 · 시계탑 앞 꽃길</b></summary>
@@ -115,7 +131,9 @@ Godot 4.4.1에서 project.godot을 열고 F5로 실행합니다. 공식 4.4.1 �
 
 ## 🔐 로그인 및 보안
 
-계정과 저장 기능은 없습니다. Python AST로 문자열 리터럴과 그 덧셈, 쉼표로 나눈 문자열 인수를 받는 print 호출만 판독합니다. 입력 코드는 실행하지 않습니다.
+계정 없이 `%APPDATA%\Godot\app_userdata\CODE LIFE\progress.cfg`에 진도와 코드를 저장합니다. 개인 정보나 비밀번호를 입력하지 마세요.
+
+Python 구문 트리를 검사해 허용한 기초 문법만 별도 프로세스에서 실행합니다. import, 파일 접근 구문, while 등은 지원하지 않습니다. for는 하나, range는 최대 30회, 출력은 최대 40줄입니다. 운영체제 수준 격리는 제공하지 않습니다.
 
 ---
 
@@ -127,4 +145,4 @@ Godot 4.4.1에서 project.godot을 열고 F5로 실행합니다. 공식 4.4.1 �
 
 ## 🧪 테스트
 
-프로젝트 루트에서 `dist/CodeLife.exe -- --check-campus`로 실습 자동 검증을 실행합니다. .tools 폴더에 광장, 학생 정면, 실습 화면을 저장합니다.
+프로젝트 루트에서 `dist/CodeLife.exe -- --check-campus`로 실습 자동 검증을 실행합니다. 실제 진도와 분리된 테스트 파일로 30문제 채점과 저장 복원을 확인합니다.

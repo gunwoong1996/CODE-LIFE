@@ -20,10 +20,8 @@ var goal
 var hint
 var guide
 var stage = 0
-var solved = false
 var send_button
 var next_button
-var targets = ["안녕!", "CODE LIFE", "첫 수업 완료"]
 var font = SystemFont.new()
 var testing = "--check-campus" in OS.get_cmdline_user_args()
 
@@ -373,173 +371,244 @@ func button(parent,msg,x,y,w,action):
 	n.pressed.connect(action)
 	return n
 
+var tasks=[]
+var levels=["출력","변수","계산","조건","반복"]
+var completed={}
+var drafts={}
+var previous
+var title
+var tip
+var python_path=""
+var save_path="user://progress.cfg"
+var program=""
+var save_delay=Timer.new()
+var save_note
+const HASH="76f238f606250c87c6beac75dccd35ee99070a13490555936abb6cb64ecce3d0"
+
+func prepare():
+	if testing: save_path="user://sandbox-test.cfg"
+	for row in FileAccess.get_file_as_string("res://lessons.txt").split("\n",false):
+		if not row.begins_with("#"):
+			tasks.append(row.strip_edges().replace("\\n","\n").split("|"))
+	program="import base64;exec(base64.b64decode('"+Marshalls.utf8_to_base64(FileAccess.get_file_as_string("res://runner.py"))+"'))"
+	if FileAccess.get_sha256("res://python.bin")!=HASH: return
+	var archive=ZIPReader.new()
+	if archive.open("res://python.bin")!=OK: return
+	var folder=ProjectSettings.globalize_path("user://python-3.13.12/")
+	DirAccess.make_dir_recursive_absolute(folder)
+	for path in archive.get_files():
+		if not path in ["python.exe","python313.dll","python313.zip","python313._pth","vcruntime140.dll","vcruntime140_1.dll","LICENSE.txt","_socket.pyd","select.pyd","_hashlib.pyd","binascii.pyd","unicodedata.pyd"]: continue
+		var dest=folder+path
+		var data=archive.read_file(path)
+		if FileAccess.file_exists(dest) and FileAccess.get_file_as_bytes(dest)==data: continue
+		var stream=FileAccess.open(dest,FileAccess.WRITE)
+		if not stream: return
+		stream.store_buffer(data)
+		stream.close()
+	archive.close()
+	python_path=folder+"python.exe"
+
+func load_progress():
+	var config=ConfigFile.new()
+	if config.load(save_path)==OK:
+		stage=clampi(config.get_value("course","stage",0),0,29)
+		completed=config.get_value("course","completed",{})
+		drafts=config.get_value("course","drafts",{})
+
+func save_progress():
+	save_delay.stop()
+	drafts[stage]=editor.text
+	var config=ConfigFile.new()
+	config.set_value("course","stage",stage)
+	config.set_value("course","completed",completed)
+	config.set_value("course","drafts",drafts)
+	save_note.text="자동 저장됨" if config.save(save_path)==OK else "저장 실패"
+
 func interface():
+	add_child(save_delay)
+	save_delay.one_shot=true
+	save_delay.wait_time=0.35
+	save_delay.timeout.connect(save_progress)
+	prepare()
+	if not testing: load_progress()
 	hud=CanvasLayer.new()
 	add_child(hud)
 	var card=panel(hud,26,26,338,100)
-	words(card,"CODE LIFE    /    DAY 01",20,10,300,16).modulate=Color("ffda87")
-	goal=words(card,"첫 수업    ·    실습실로 가기",20,48,310,21)
-	button(hud,"Tab    바로 실습하기",1030,28,220,toggle)
+	words(card,"CODE LIFE    /    PYTHON",20,10,300,16).modulate=Color("ffda87")
+	goal=words(card,"",20,48,310,21)
+	button(hud,"Tab    이어서 실습",1030,28,220,toggle)
 	prompt=words(panel(hud,330,634,620,56),"",0,10,620,17)
 	prompt.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	lesson=CanvasLayer.new()
 	add_child(lesson)
-	var bg=panel(lesson,56,50,1168,620)
-	words(bg,"CODE LIFE     /     PYTHON  01",36,26,520,22).modulate=Color("ffda87")
-	button(bg,"Esc    광장으로",952,22,182,toggle)
-	hint=words(bg,"",36,121,365,21)
-	guide=words(bg,"",36,239,355,18)
-	words(bg,"main.py     ·     따옴표 사이에 입력하세요",410,78,680,16)
-	editor=ui(bg,CodeEdit.new(),407,114,724,244,27)
+	var bg=panel(lesson,32,26,1216,668)
+	bg.get_theme_stylebox("panel").bg_color=Color("102232fa")
+	title=words(bg,"",30,18,800,21)
+	title.modulate=Color("ffda87")
+	save_note=words(bg,"",870,18,150,15)
+	button(bg,"Esc   광장",1034,12,150,toggle)
+	hint=words(bg,"",30,84,342,23)
+	guide=words(bg,"",30,137,338,18)
+	guide.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	guide.size.y=134
+	var target=panel(bg,28,277,342,150)
+	words(target,"목표 출력",17,8,270,16).modulate=Color("75e7c8")
+	tip=words(target,"",17,47,300,19)
+	button(bg,"힌트",28,444,152,func(): show_tip(false))
+	button(bg,"풀이 보기",191,444,178,func(): show_tip(true))
+	previous=button(bg,"← 이전",28,594,132,func(): move(-1))
+	next_button=button(bg,"다음 문제  →",174,594,195,func(): move(1))
+	words(bg,"main.py     /     Python 3.13     ·     기초 문법 실습",403,76,720,16)
+	editor=ui(bg,CodeEdit.new(),400,117,784,286,23)
 	var mono=SystemFont.new()
 	mono.font_names=PackedStringArray(["Consolas"])
 	mono.fallbacks=[font]
 	editor.add_theme_font_override("font",mono)
-	editor.add_theme_constant_override("line_spacing",12)
-	editor.add_theme_constant_override("caret_width",3)
-	editor.auto_brace_completion_enabled=false
-	editor.text_changed.connect(refresh_answer)
+	editor.add_theme_constant_override("line_spacing",6)
+	editor.indent_use_spaces=true
+	editor.indent_size=4
+	editor.indent_automatic=true
+	editor.indent_automatic_prefixes=PackedStringArray([":"])
+	editor.auto_brace_completion_enabled=true
+	editor.auto_brace_completion_pairs={"(":")",'"':'"',"'":"'"}
 	editor.gutters_draw_line_numbers=true
 	editor.wrap_mode=TextEdit.LINE_WRAPPING_BOUNDARY
-	words(bg,"실행 결과",410,369,380,17).modulate=Color("7bf0ca")
-	output=words(bg,"",410,414,708,19)
-	output.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	output.size.y=105
-	output.clip_text=true
-	button(bg,"처음부터",36,536,155,reset)
-	button(bg,"실행",731,536,132,func(): submit(false))
-	send_button=button(bg,"제출    Ctrl + Enter",880,536,251,submit)
-	next_button=button(bg,"다음 문제   →",880,536,251,advance)
-	reset()
+	var colors=CodeHighlighter.new()
+	for keyword in ["if","else","in","for","True","False"]: colors.add_keyword_color(keyword,Color("e7a4ff"))
+	for keyword in ["print","range"]: colors.add_keyword_color(keyword,Color("7cdfff"))
+	for quote in ["'",'"']: colors.add_color_region(quote,quote,Color("a1eac0"))
+	colors.add_color_region("#","",Color("91a4b8"),true)
+	colors.symbol_color=Color("d7e9ff")
+	colors.function_color=Color("83e7fa")
+	colors.number_color=Color("ffca83")
+	editor.syntax_highlighter=colors
+	editor.text_changed.connect(changed)
+	words(bg,"실행 결과   /   도움말",401,412,390,16).modulate=Color("75e7c8")
+	output=ui(bg,RichTextLabel.new(),402,452,772,132)
+	output.add_theme_font_override("normal_font",font)
+	output.add_theme_font_size_override("normal_font_size",18)
+	output.selection_enabled=true
+	button(bg,"코드 초기화",400,594,160,func(): drafts.erase(stage); question(); save_progress())
+	button(bg,"실행",760,594,132,func(): submit(false))
+	send_button=button(bg,"제출    Ctrl + Enter",906,594,278,submit)
+	question()
 	lesson.hide()
 
 func toggle():
 	lesson.visible=not lesson.visible
 	hud.visible=not lesson.visible
 	if lesson.visible: editor.grab_focus.call_deferred()
+	else: save_progress()
 
-func refresh_answer():
-	solved=false
-	send_button.show()
-	next_button.hide()
+func show_tip(solution):
+	output.text=("풀이 예시\n"+tasks[stage][4]) if solution else ("힌트   ·   "+tasks[stage][3])
+	editor.grab_focus()
+
+func changed():
 	output.text=""
+	save_note.text="저장 중…"
+	save_delay.start()
 
-func advance():
-	if solved and stage<targets.size()-1:
-		stage+=1
-		next_question()
+func _notification(what):
+	if what==NOTIFICATION_WM_CLOSE_REQUEST and is_instance_valid(editor):
+		save_progress()
 
-func reset():
-	stage=0
-	goal.text="첫 수업    ·    실습실로 가기"
-	next_question()
+func move(delta):
+	if delta>0 and not completed.has(stage): return
+	if stage+delta<0 or stage+delta>=tasks.size(): return
+	save_progress()
+	stage+=delta
+	question()
+	save_progress()
 
-func next_question():
-	refresh_answer()
-	hint.text="0%d / 03    출력할 내용\n\n%s" % [stage+1,targets[stage]]
-	guide.text='print는 따옴표 안의 글자를 보여 줘요.\n\n이번 문제의 코드\nprint("%s")\n\n오른쪽 따옴표 사이에 입력한 뒤\n제출을 눌러 보세요.' % targets[stage]
-	editor.text='print("")'
+func update_progress():
+	goal.text="학습 진도    ·    %d / 30" % completed.size()
+	title.text="CODE LIFE     /     %s     ·     %02d / 30       %s" % [levels[stage/6],stage+1,"✓ 완료" if completed.has(stage) else ""]
+	previous.disabled=stage==0
+	next_button.disabled=not completed.has(stage) or stage==29
+
+func question():
+	var task=tasks[stage]
+	hint.text=task[0]
+	guide.text=task[1]
+	tip.text=task[5]
+	editor.text=drafts.get(stage,task[2])
 	editor.clear_undo_history()
-	editor.set_caret_column(7)
-	editor.grab_focus.call_deferred()
-	output.text="코드를 입력하고 실행해 보세요."
+	var last=editor.get_line_count()-1
+	var line=editor.get_line(last)
+	var col=line.length()
+	for pair in ['""',"''","()"," )"]:
+		if line.contains(pair): col=line.rfind(pair)+1; break
+	editor.set_caret_line(last)
+	editor.set_caret_column(col)
+	if lesson.visible: editor.grab_focus.call_deferred()
+	output.text="코드를 직접 써 보세요. 막히면 힌트를 열어 보세요."
+	update_progress()
+
+func evaluate(source):
+	if python_path.is_empty(): return {"error":"내장 Python을 준비하지 못했어요. 저장 공간을 확인하세요."}
+	if source.strip_edges().is_empty(): return {"error":"먼저 코드를 입력하세요."}
+	if source.length()>1200: return {"error":"1200자까지 입력할 수 있어요."}
+	var lines=[]
+	var status=OS.execute(python_path,["-I","-S","-c",program,Marshalls.utf8_to_base64(source)],lines)
+	if status==0 and lines.size():
+		var parsed=JSON.parse_string(lines[0])
+		if parsed is Dictionary: return parsed
+	return {"error":"내장 Python 실행 실패. 게임을 다시 열어 주세요."}
 
 func submit(grade=true):
 	if editor.has_ime_text(): editor.apply_ime()
 	editor.grab_focus()
-	if solved: return
 	var result=evaluate(editor.text)
-	if result is String:
-		output.text=result
+	if result.has("error"):
+		output.text=result.error
 		return
-	var actual=result[0]
-	if not grade:
-		output.text=actual+"\n실행 완료 · 제출하면 채점해요."
+	output.text=result.text if result.text!="" else "출력이 없어요. print를 사용해 보세요."
+	if not grade: return
+	if result.text!=tasks[stage][5]:
+		output.text="내 출력\n"+result.text+"\n왼쪽 목표와 글자, 공백, 줄바꿈을 비교하세요."
 		return
-	if actual!=targets[stage]:
-		output.text="출력할 내용    "+JSON.stringify(targets[stage])+"\n내가 출력한 내용    "+JSON.stringify(actual)+"\n따옴표 안의 글자를 왼쪽 코드와 똑같이 바꿔 보세요."
-		return
-	solved=true
-	send_button.hide()
-	next_button.visible=stage<targets.size()-1
-	output.text=actual+"\n정답!  다음 문제로 넘어가세요."
-	if not next_button.visible:
-		goal.text="✓   첫 수업 완료    ·    3 / 3"
-		output.text=actual+"\n정답!  세 문제를 모두 풀었어요. Esc로 돌아가세요."
-
-func evaluate(source):
-	if source.length()>160: return "160자 이내로 작성해 주세요."
-	var code="""import ast, sys, json, urllib.parse
-try:
-    stmt, = ast.parse(urllib.parse.unquote(sys.argv[1]).strip()).body
-    s = stmt.value if isinstance(stmt,ast.Expr) else None
-    def literal(x):
-        if isinstance(x,ast.Constant) and type(x.value)==str: return x.value
-        if isinstance(x,ast.BinOp) and isinstance(x.op,ast.Add): return literal(x.left)+literal(x.right)
-        raise ValueError()
-    if not (isinstance(s,ast.Call) and isinstance(s.func,ast.Name) and s.func.id=='print' and not s.keywords):
-        raise ValueError()
-    print(json.dumps([' '.join(map(literal,s.args))]))
-except (ValueError,SyntaxError):
-    print('[]')"""
-	var lines=[]
-	var status=OS.execute("python.exe",["-I","-S","-c",code,source.uri_encode()],lines)
-	if status!=0 or lines.is_empty(): return "Python 3 실행 경로를 확인해 주세요."
-	var parsed=JSON.parse_string(lines[0])
-	if parsed is Array and parsed.size()==1: return parsed
-	return "이번 실습은 print 한 줄과 문자열만 지원해요.\n괄호와 따옴표를 확인해 주세요."
+	for tag in tasks[stage][6].split(" ",false):
+		if tag not in result.tags:
+			output.text="출력은 맞았어요! 이번엔 문제에서 요청한 방법을 써 보세요.\n"+tasks[stage][3]
+			return
+	completed[stage]=true
+	save_progress()
+	update_progress()
+	output.text=result.text+"\n정답!  "+("30문제를 모두 풀었어요." if stage==29 else "다음 문제를 선택하세요.")
 
 func verify():
-	await get_tree().create_timer(0.6).timeout
-	get_viewport().get_texture().get_image().save_png(".tools/campus.png")
-	yaw=PI
-	zoom=3.95
-	await get_tree().create_timer(0.3).timeout
-	get_viewport().get_texture().get_image().save_png(".tools/front.png")
-	yaw=0
-	zoom=5.5
-	await get_tree().create_timer(0.1).timeout
+	await get_tree().create_timer(0.35).timeout
 	toggle()
-	await get_tree().create_timer(0.2).timeout
-	get_viewport().get_texture().get_image().save_png(".tools/test.png")
-	var ok=editor.has_focus() and editor.get_caret_column()==7
-	editor.insert_text_at_caret("반가워")
-	await get_tree().process_frame
+	await get_tree().create_timer(0.15).timeout
+	var ok=tasks.size()==30 and editor.has_focus() and editor.get_caret_column()==7
+	for code in ["import os","while True: pass","print(1/0)","for i in range(999): print(i)","print(x)","print("]:
+		ok=ok and evaluate(code).has("error")
+	editor.text='print("반가워")'
+	changed()
+	await get_tree().create_timer(0.48).timeout
+	ok=ok and drafts.get(0)==editor.text
 	submit()
-	ok=ok and not solved and "반가워" in output.text and "안녕!" in output.text
-	next_question()
-	ok=ok and 'print("안녕!")' in guide.text
-	editor.insert_text_at_caret("안녕!")
-	await get_tree().process_frame
-	submit()
-	submit()
-	ok=ok and solved and stage==0 and next_button.visible
-	advance()
-	editor.text="print('CODE')"
-	submit()
-	ok=ok and not solved and "출력할 내용" in output.text and 'print("CODE LIFE")' in guide.text
-	editor.text="print('CODE', 'LIFE')"
-	submit()
-	ok=ok and solved
-	advance()
-	editor.text="print('첫 수업 ' + '완료')"
-	submit()
-	ok=ok and solved and stage==2 and evaluate("print(1+2)") is String and 'print("첫 수업 완료")' in guide.text
-	print("CHECK ",ok)
-	toggle()
-	var start=hero.position
-	var press=InputEventKey.new()
-	press.keycode=KEY_W
-	press.pressed=true
-	Input.parse_input_event(press)
-	await get_tree().create_timer(0.38).timeout
-	press.pressed=false
-	Input.parse_input_event(press)
-	ok=ok and hero.position.z<start.z and stride>0
-	print("WALK ",ok)
+	ok=ok and completed.is_empty() and "반가워" in output.text
+	for idx in 30:
+		editor.text=tasks[idx][4]
+		submit()
+		if not completed.has(idx):
+			print("FAIL ",idx," ",output.text)
+			get_tree().quit(1)
+			return
+		if idx==21:
+			await get_tree().create_timer(0.12).timeout
+			get_viewport().get_texture().get_image().save_png(".tools/lesson20.png")
+		move(1)
+	completed.clear()
+	drafts.clear()
+	stage=0
+	load_progress()
+	ok=ok and completed.size()==30 and stage==29 and drafts.get(21)==tasks[21][4]
+	print("CHECK ",ok," completed=",completed.size())
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
 	get_tree().quit(0 if ok else 1)
-
-
 
 func meadow():
 	var grass=MultiMeshInstance3D.new()

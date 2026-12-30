@@ -1,0 +1,31 @@
+# title | instruction | starter | hint | solution | target | required syntax
+첫 인사|print는 괄호 안의 내용을 화면에 보여 줘요. 따옴표 안에 안녕!을 써 보세요.|print("")|느낌표까지 넣어 주세요.|print("안녕!")|안녕!|
+동아리 이름|영문도 따옴표로 감싸요. 동아리 이름 CODE LIFE를 출력하세요.|print('')|두 단어 사이에 공백 한 칸을 넣어요.|print('CODE LIFE')|CODE LIFE|
+학생 번호|정수는 따옴표 없이 쓸 수 있어요. 내 번호 17을 출력하세요.|print()|괄호 안에 숫자 17을 넣어요.|print(17)|17|
+책 제목|+는 두 문자열을 이어 줘요. 두 단어를 이어 파이썬 입문을 만드세요.|print("파이썬 " + "")|두 번째 따옴표 안에 입문을 넣어요.|print("파이썬 " + "입문")|파이썬 입문|Add
+수업 시간|쉼표로 나눈 값은 한 칸씩 띄어 출력돼요. 강의실과 302를 출력하세요.|print("강의실", )|쉼표 뒤에 숫자를 써요.|print("강의실", 302)|강의실 302|
+출석부|print를 두 번 쓰면 두 줄로 보여요. 민준과 유나를 차례로 출력하세요.|print("민준")\n|다음 줄에도 print를 써요.|print("민준")\nprint("유나")|민준\n유나|
+명찰|=은 이름에 값을 저장해요. name에 담긴 새내기를 출력하세요.|name = "새내기"\nprint()|괄호 안에 따옴표 없이 name을 써요.|name = "새내기"\nprint(name)|새내기|Assign Read
+강의실 변경|room에 저장한 값을 204로 고치세요.|room = 102\nprint(room)|첫 줄의 숫자를 바꾸세요.|room = 204\nprint(room)|204|Assign Read
+새 닉네임|같은 이름에 새 값을 넣으면 이전 값을 바꿔요. 별명을 별빛으로 바꾸세요.|nick = "새싹"\nnick = ""\nprint(nick)|두 번째 줄에 새 이름을 써요.|nick = "새싹"\nnick = "별빛"\nprint(nick)|별빛|Assign Read
+내 학년|year 변수에 1을 저장하고 학년과 함께 출력하세요.|year = 1\nprint("학년", )|쉼표 다음에는 변수 이름을 써요.|year = 1\nprint("학년", year)|학년 1|Assign Read
+팀 소개|변수 두 개를 쉼표로 구분해 팀 이름을 출력하세요.|a = "코드"\nb = "탐험대"\nprint()|a를 먼저 쓰고 b를 이어 써요.|a = "코드"\nb = "탐험대"\nprint(a, b)|코드 탐험대|Assign Read
+인사 카드|변수에 저장한 이름과 님을 +로 붙여 보세요.|name = "유나"\n|name과 문자열 "님"을 더하세요.|name = "유나"\nprint(name + "님")|유나님|Assign Read Add
+카페 주문|커피 3000원과 쿠키 1500원을 더하세요.|print(3000 + )|+ 오른쪽에 쿠키 가격을 써요.|print(3000 + 1500)|4500|Add
+남은 용돈|5000원에서 점심값 3200원을 빼세요.|cash = 5000\nprint(cash)|빼기 기호는 -예요.|cash = 5000\nprint(cash - 3200)|1800|Sub
+공책 구입|한 권에 1200원인 공책 세 권의 값을 곱셈으로 구하세요.|price = 1200\n|곱하기 기호는 *예요.|price = 1200\nprint(price * 3)|3600|Mult
+조 편성|17명을 네 명씩 나누면 완전한 조는 몇 개일까요? //로 몫을 구하세요.|print()|17 // 4를 계산해요.|print(17 // 4)|4|FloorDiv
+남은 학생|17명을 네 명씩 나눈 뒤 남은 인원을 %로 구하세요.||%는 나머지를 구하는 연산자예요.|print(17 % 4)|1|Mod
+영수증|2000원짜리 음료 두 잔과 800원짜리 빵 한 개의 합계를 구하세요.||곱셈은 덧셈보다 먼저 계산돼요.|print(2000 * 2 + 800)|4800|Mult Add
+통과 기준|비교 결과는 True나 False예요. score가 60 이상인지 출력하세요.|score = 70\nprint(score)|이상은 >= 로 써요.|score = 70\nprint(score >= 60)|True|Compare
+비밀번호 확인|두 값이 같은지 비교할 때는 ==를 써요. pin이 1234인지 비교하세요.|pin = 4321\nprint()|pin == 1234의 결과를 출력해요.|pin = 4321\nprint(pin == 1234)|False|Compare
+시험 합격|if 조건이 참일 때만 들여쓴 줄을 실행해요. 60점 이상이면 합격을 출력하세요.|score = 75\nif score >= 60:\n    print("")|따옴표 안에 합격을 입력해요.|score = 75\nif score >= 60:\n    print("합격")|합격|If Compare
+재시험|조건이 거짓일 때 else가 실행돼요. 45점이면 재시험을 표시하세요.|score = 45\nif score >= 60:\n    print("합격")\nelse:\n    print("")|else 아래의 출력 내용을 채워요.|score = 45\nif score >= 60:\n    print("합격")\nelse:\n    print("재시험")|재시험|If Compare
+도서관|빈자리가 0개면 만석을 표시하세요.|seats = 0\n|if seats == 0: 다음 줄을 들여쓰세요.|seats = 0\nif seats == 0:\n    print("만석")|만석|If Compare
+카페 쿠폰|스탬프가 10개 이상이면 무료를 출력하세요.|stamps = 12\n|if와 >=를 사용하세요.|stamps = 12\nif stamps >= 10:\n    print("무료")|무료|If Compare
+응원 연습|for는 같은 일을 반복해요. range(3)으로 힘내를 세 줄 출력하세요.|for i in range(3):\n    print("")|따옴표에 힘내를 넣으세요.|for i in range(3):\n    print("힘내")|힘내\n힘내\n힘내|For
+첫 번호|range(3)은 0, 1, 2 순서로 값을 줘요. i를 매번 출력하세요.|for i in range(3):\n    print()|괄호 안에 i를 넣어요.|for i in range(3):\n    print(i)|0\n1\n2|For Read
+출석 번호|range(시작, 끝)은 끝을 포함하지 않아요. 1부터 3까지 출력하세요.|for i in range(1, 3):\n    print(i)|끝을 4로 바꿔요.|for i in range(1, 4):\n    print(i)|1\n2\n3|For
+짝수 번호|range의 세 번째 값은 증가 폭이에요. 2, 4, 6을 출력하세요.|for i in range(2, 7, 1):\n    print(i)|한 번에 2씩 증가하게 하세요.|for i in range(2, 7, 2):\n    print(i)|2\n4\n6|For
+구구단|3에 1, 2, 3을 차례로 곱해 출력하세요.|for i in range(1, 4):\n    print(i)|i에 3을 곱해요.|for i in range(1, 4):\n    print(i * 3)|3\n6\n9|For Mult
+축제 매출|첫날 1만원, 둘째 날 2만원, 셋째 날 3만원의 합을 만원 단위로 구하세요.|total = 0\nfor day in range(1, 4):\n    total = total\nprint(total)|total에 day를 더해 다시 저장하세요.|total = 0\nfor day in range(1, 4):\n    total = total + day\nprint(total)|6|For Add Assign
