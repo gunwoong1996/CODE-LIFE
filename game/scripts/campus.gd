@@ -265,8 +265,8 @@ func student():
 render_mode cull_front,unshaded;
 void vertex(){VERTEX+=NORMAL*0.0028;}
 void fragment(){ALBEDO=vec3(0.038,0.021,0.033);}"""
-	model("res://academy.glb")
-	var rig=model("res://student.glb")
+	model("res://models/academy.glb")
+	var rig=model("res://models/student.glb")
 	add_child(hero)
 	hero.position.z=6
 	hero.position.x=-1.65
@@ -313,7 +313,24 @@ func animate(dt,moving,run):
 	head.rotation.x=0.043*sin(tick*2)
 	eyes.visible=fmod(tick,3.71)>0.12
 
+var preferences=preload("res://scripts/settings.gd").new()
+
 func _input(event):
+	if not is_instance_valid(chooser) or chooser.visible or confirm_load.visible or message_box.visible: return
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode==KEY_F11:
+			get_viewport().set_input_as_handled()
+			preferences.change("fullscreen",0)
+			return
+		if preferences.visible and event.keycode==KEY_ESCAPE:
+			get_viewport().set_input_as_handled()
+			preferences.close()
+			return
+		if not lesson.visible and not transcript.visible and event.keycode==KEY_ESCAPE:
+			get_viewport().set_input_as_handled()
+			preferences.open()
+			return
+	if preferences.visible: return
 	if transcript.visible:
 		if event is InputEventKey and event.pressed and event.keycode==KEY_ESCAPE:
 			get_viewport().set_input_as_handled()
@@ -332,8 +349,8 @@ func _input(event):
 			toggle()
 	if lesson.visible: return
 	if event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_RIGHT:
-		yaw-=event.relative.x*0.005
-		pitch=clamp(pitch+event.relative.y*0.004,-0.05,0.85)
+		yaw-=event.relative.x*0.00005*preferences.values.sensitivity
+		pitch=clamp(pitch+event.relative.y*0.00004*preferences.values.sensitivity,-0.05,0.85)
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index==4: zoom=max(2.6,zoom-0.5)
 		if event.button_index==5: zoom=min(8,zoom+0.5)
@@ -342,7 +359,7 @@ func near():
 	return hero.position.distance_to(Vector3(0,0,-7))<2.9
 
 func _process(dt):
-	if lesson.visible or transcript.visible: return
+	if lesson.visible or transcript.visible or preferences.visible: return
 	tick+=dt
 	marker.position.y=2.3+0.13*sin(tick*3)
 	marker.rotate_y(dt)
@@ -422,10 +439,10 @@ const HASH="76f238f606250c87c6beac75dccd35ee99070a13490555936abb6cb64ecce3d0"
 
 func prepare():
 	if testing: save_path="user://sandbox-test.cfg"
-	for row in FileAccess.get_file_as_string("res://lessons.txt").split("\n",false):
+	for row in FileAccess.get_file_as_string("res://course/lessons.txt").split("\n",false):
 		if not row.begins_with("#"):
 			tasks.append(row.strip_edges().replace("\\n","\n").split("|"))
-	program="import base64;exec(base64.b64decode('"+Marshalls.utf8_to_base64(FileAccess.get_file_as_string("res://runner.py"))+"'))"
+	program="import base64;exec(base64.b64decode('"+Marshalls.utf8_to_base64(FileAccess.get_file_as_string("res://course/runner.py"))+"'))"
 	if FileAccess.get_sha256("res://python.bin")!=HASH: return
 	var archive=ZIPReader.new()
 	if archive.open("res://python.bin")!=OK: return
@@ -472,8 +489,8 @@ var pending={}
 const LIMIT=4194304
 
 func transfer_controls(sheet):
-	button(sheet,"내보내기",418,22,145,choose_file.bind(true))
-	button(sheet,"불러오기",574,22,145,choose_file.bind(false))
+	button(sheet,"내보내기",22,102,204,choose_file.bind(true))
+	button(sheet,"불러오기",239,102,204,choose_file.bind(false))
 	chooser=FileDialog.new()
 	chooser.access=FileDialog.ACCESS_FILESYSTEM
 	chooser.use_native_dialog=true
@@ -628,7 +645,6 @@ func roster():
 	var sheet=panel(transcript,184,64,912,584)
 	sheet.get_theme_stylebox("panel").bg_color=Color("102331")
 	words(sheet,"1학기   /   파이썬 기초",36,24,460,25).modulate=Color("ffe1a3")
-	transfer_controls(sheet)
 	button(sheet,"닫기   Esc",739,22,140,hide_roster)
 	points_label=words(sheet,"",36,77,820,18)
 	for i in 5:
@@ -731,6 +747,7 @@ func interface():
 	campus_status=words(card,"CODE LIFE    /    PYTHON",20,10,300,16)
 	campus_status.modulate=Color("ffda87")
 	goal=words(card,"",20,48,310,21)
+	button(hud,"설정   Esc",1030,148,220,preferences.open)
 	button(hud,"시간표   /   성적",1030,88,220,show_roster)
 	button(hud,"Tab    이어서 실습",1030,28,220,toggle)
 	prompt=words(panel(hud,330,634,620,56),"",0,10,620,17)
@@ -739,9 +756,10 @@ func interface():
 	add_child(lesson)
 	var bg=panel(lesson,32,26,1216,668)
 	bg.get_theme_stylebox("panel").bg_color=Color("102232fa")
-	title=words(bg,"",30,18,800,21)
+	title=words(bg,"",30,18,550,21)
 	title.modulate=Color("ffda87")
-	save_note=words(bg,"",722,18,147,15)
+	save_note=words(bg,"",586,18,142,15)
+	button(bg,"설정",736,12,126,preferences.open)
 	button(bg,"시간표",878,12,140,show_roster)
 	button(bg,"Esc   광장",1034,12,150,toggle)
 	hint=words(bg,"",30,84,342,23)
@@ -798,6 +816,8 @@ func interface():
 	button(bg,"코드 초기화",400,594,160,func(): drafts.erase(stage); positions.erase(stage); question(); save_progress())
 	button(bg,"실행",760,594,132,func(): submit(false))
 	send_button=button(bg,"제출    Ctrl + Enter",906,594,278,submit)
+	add_child(preferences)
+	preferences.setup(self)
 	roster()
 	question()
 	lesson.hide()
@@ -962,7 +982,26 @@ func verify():
 	stage=0
 	load_progress()
 	ok=ok and completed.size()==35 and stage==34 and drafts.get(21)==tasks[21][4]
+	hide_roster()
+	preferences.open()
+	preferences.change("size",3)
+	preferences.change("sensitivity",20)
+	preferences.change("blink",0)
+	preferences.change("pairs",0)
+	preferences.change("indent",0)
+	preferences.values=preferences.DEFAULTS.duplicate()
+	preferences.read_options()
+	preferences.apply_options()
+	ok=ok and preferences.visible and editor.get_theme_font_size("font_size")==26 and not editor.caret_blink
+	ok=ok and not editor.indent_automatic and not editor.auto_brace_completion_enabled and preferences.values.sensitivity==120
+	preferences.reset_options()
+	await get_tree().create_timer(0.15).timeout
+	get_viewport().get_texture().get_image().save_png(".tools/settings40.png")
+	ok=ok and editor.indent_automatic and editor.caret_blink and editor.auto_brace_completion_enabled
 	ok=check_transfer() and ok
+	preferences.close()
+	ok=ok and editor.has_focus() and completed.size()==35
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(preferences.path))
 	print("CHECK ",ok," completed=",completed.size())
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
 	get_tree().quit(0 if ok else 1)

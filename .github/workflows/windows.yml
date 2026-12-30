@@ -1,0 +1,44 @@
+name: Windows release
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['tools/VERSION', '.github/workflows/windows.yml']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build Windows executable
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -Type Directory .tools,dist | Out-Null
+          $base = 'https://github.com/godotengine/godot-builds/releases/download/4.4.1-stable/Godot_v4.4.1-stable'
+          curl.exe -fsSL --retry 3 "$($base)_win64.exe.zip" -o .tools/g.zip
+          curl.exe -fsSL --retry 3 "$($base)_export_templates.tpz" -o .tools/t.zip
+          if ((Get-FileHash .tools/g.zip).Hash -ne '1C729738F42E43036A7147838AA9FA56D62101CF90884F315E1AB525E8E69D61') { throw 'Editor checksum' }
+          if ((Get-FileHash .tools/t.zip).Hash -ne '7A8D14ADE489FD4D22F178193021FE8A876A9E51068ED4DDE26DAC3AE4C59A88') { throw 'Template checksum' }
+          Expand-Archive .tools/g.zip .tools
+          tar -xf .tools/t.zip -C .tools templates/windows_release_x86_64.exe
+          ./tools/prepare_python.ps1
+          $engine = '.tools/Godot_v4.4.1-stable_win64_console.exe'
+          & $engine --headless --path game --import
+          if ($LASTEXITCODE) { throw 'Import failed' }
+          & $engine --headless --path game --export-release Windows ../dist/CodeLife.exe
+          if ($LASTEXITCODE -or (Get-Item dist/CodeLife.exe).Length -lt 100000000) { throw 'Export failed' }
+      - name: Publish EXE
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = (Get-Content tools/VERSION -Raw).Trim()
+          if ($tag -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') { throw 'Invalid version' }
+          $assets = @('dist/CodeLife.exe')
+          if ($tag -eq 'v0.4.0') { $assets += 'tools/transfers/2026-12-30.clsave' }
+          gh release create $tag @assets --target $env:GITHUB_SHA --title "CODE LIFE $tag" --notes "Windows x64"

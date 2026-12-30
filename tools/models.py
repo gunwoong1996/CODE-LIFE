@@ -51,7 +51,7 @@ def group(name):
     objects[0].name='CL_'+name
 
 def save(name):
-    b.ops.export_scene.gltf(filepath=os.path.abspath(name+'.glb'),export_format='GLB',export_yup=True)
+    b.ops.export_scene.gltf(filepath=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'game', 'models', name+'.glb'),export_format='GLB',export_yup=True)
     b.ops.object.select_all(action='SELECT')
     b.ops.object.delete()
 
@@ -139,4 +139,3 @@ box('96542a',0,12,-9.9,.077,1.4,.077)
 box('df6344',.61,12.4,-9.9,1.22,.61,.05)
 group('academy')
 save('academy')
-

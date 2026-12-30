@@ -1,5 +1,5 @@
 # 💻 CODE LIFE
-코딩으로 인생을 설계해보자 · **v0.3.1**
+코딩으로 인생을 설계해보자 · **v0.4.0**
 
 > 작은 자취방에서 첫 줄의 파이썬 코드를 쓰고, 대학 과제와 개발 의뢰를 해결하며 나만의 IT 회사를 키워 가는 코딩 학습 RPG입니다.
 
@@ -8,22 +8,27 @@
 ## 🚀 바로 실행하기
 
 ### Windows EXE로 실행
-`dist/CodeLife.exe`를 실행합니다. GitHub에는 소스만 올라와 있습니다. 내장 Python 3.13.12로 오프라인 실습이 가능합니다. 첫 실행 때 사용자 폴더에 약 11MB의 실행 환경과 라이선스를 풉니다.
+[**최신 Windows 게임 다운로드**](https://github.com/gunwoong1996/CODE-LIFE/releases/latest/download/CodeLife.exe)　·　[**학습 저장 파일 다운로드**](https://github.com/gunwoong1996/CODE-LIFE/releases/download/v0.4.0/2026-12-30.clsave)
+
+Windows 64비트에서 CodeLife.exe를 실행하세요. 내장 Python 3.13.12로 오프라인 실습이 가능합니다. 첫 실행 때 사용자 폴더에 약 11MB의 실행 환경과 라이선스를 풉니다.
+
+저장 파일은 2026년 12월 30일 기준 실습 6개 완료, 7번째 문제 작성 중인 공개 사본입니다. 당시 작성한 코드가 포함되어 있습니다. 이후 진도는 자동으로 공유되지 않습니다. 처음부터 시작하려면 EXE만 받으세요.
 
 - WASD 이동, Shift 달리기, 오른쪽 마우스 드래그 시점 회전, 휠 확대·축소
 - 문 앞 F 또는 어디서나 Tab으로 실습, Ctrl+Enter 제출, Esc 복귀
+- 광장에서 Esc 또는 실습 화면의 설정 버튼으로 환경 설정 열기, F11로 전체 화면 전환
 
 ### 다른 PC로 학습 기록 옮기기
-1. 시간표 → **내보내기**에서 .clsave 파일을 저장합니다.
+1. 최신 개인 기록을 옮기려면 설정 → 저장 데이터 → **내보내기**에서 .clsave 파일을 저장합니다.
 2. 다른 PC로 실행 파일과 .clsave 파일을 함께 옮깁니다.
-3. 같은 버전의 게임에서 시간표 → **불러오기**로 파일을 선택하고 완료 수를 확인한 뒤 **백업 후 교체**를 누릅니다.
+3. 같은 버전의 게임에서 설정 → 저장 데이터 → **불러오기**로 파일을 선택하고 완료 수를 확인한 뒤 **백업 후 교체**를 누릅니다.
 
 진도, 시험 결과, 작성 코드와 커서 위치를 옮깁니다. 기존 진도와 합쳐지지 않습니다. 교체 전 백업은 `%APPDATA%\Godot\app_userdata\CODE LIFE`의 before-*.clsave 파일입니다. 다시 불러와 복원할 수 있습니다. 계정과 자동 동기화는 없습니다. 내보낸 파일에는 코드가 평문으로 포함되므로 비공개로 보관하세요.
 
 ### 내 PC에서 실행 / 직접 EXE 만들기
-소스에서 실행하려면 먼저 PowerShell에서 `.\prepare_python.ps1`을 실행합니다. 공식 Python 내장용 압축 파일을 받아 SHA-256을 확인합니다. 그다음 Godot 4.4.1에서 project.godot을 열고 F5로 실행합니다. 공식 4.4.1 내보내기 템플릿의 windows_release_x86_64.exe를 .tools/templates/에 넣고 dist 폴더를 만든 뒤 Windows 프리셋으로 Release를 내보냅니다.
+`game/`에는 Godot 프로젝트, 모델, 학습 자료가 있고 `tools/`에는 제작 및 빌드 도구가 있습니다. 소스에서 실행하려면 먼저 PowerShell에서 `.\tools\prepare_python.ps1`을 실행합니다. 공식 Python 내장용 압축 파일을 받아 SHA-256을 확인합니다. 그다음 Godot 4.4.1에서 game/project.godot을 열고 F5로 실행합니다. 공식 4.4.1 내보내기 템플릿의 windows_release_x86_64.exe를 .tools/templates/에 넣고 dist 폴더를 만든 뒤 Windows 프리셋으로 Release를 내보냅니다.
 
-모델은 저장소에 포함되어 있습니다. 다시 제작하려면 프로젝트 루트에서 `blender -b -P models.py`를 실행합니다. student.glb와 academy.glb를 덮어씁니다.
+모델은 저장소에 포함되어 있습니다. 다시 제작하려면 프로젝트 루트에서 `blender -b -P tools/models.py`를 실행합니다. student.glb와 academy.glb를 덮어씁니다.
 
 ---
 
@@ -32,7 +37,23 @@
 날짜를 펼치면 해당 일자의 변경 이력을 확인할 수 있습니다.
 
 <details open>
-<summary><b>📅 2026.12.30</b> · 초기 기획 ~ v0.3.1 (8개 업데이트)</summary>
+<summary><b>📅 2026.12.30</b> · 초기 기획 ~ v0.4.0 (9개 업데이트)</summary>
+
+<details open>
+<summary><b>v0.4.0 · 설정과 저장 데이터 관리</b></summary>
+
+#### ✨ 신규
+- 광장과 실습에서 설정을 열어 글자 크기, 자동 들여쓰기, 괄호 자동 완성, 입력 커서 깜빡임, 화면 모드, 카메라 감도를 조절합니다.
+- 설정은 PC별 settings.cfg에 저장됩니다. 기본값 복원은 학습 기록을 유지합니다.
+
+#### 🔧 개선
+- 시간표에서 설정으로 내보내기와 불러오기를 옮기고 백업 폴더 열기를 추가했습니다.
+- 게임과 제작 도구를 분리하고 공개용 학습 기록 사본을 추가했습니다.
+
+#### 🧪 검증
+- 새 폴더에서 빌드한 Windows EXE로 설정 저장과 복원, 35문제 채점, 학습 기록 내보내기와 복원을 확인했습니다.
+
+</details>
 
 <details open>
 <summary><b>v0.3.1 · 학습 기록 옮기기</b></summary>

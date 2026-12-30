@@ -4,12 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://brpm355skme1k"
-path="res://.godot/imported/academy.glb-705631522e74778c72c65a4beb386e01.scn"
+path="res://.godot/imported/academy.glb-3e9f54d8ab75f033d76a24b6504b0779.scn"
 
 [deps]
 
-source_file="res://academy.glb"
-dest_files=["res://.godot/imported/academy.glb-705631522e74778c72c65a4beb386e01.scn"]
+source_file="res://models/academy.glb"
+dest_files=["res://.godot/imported/academy.glb-3e9f54d8ab75f033d76a24b6504b0779.scn"]
 
 [params]
 
