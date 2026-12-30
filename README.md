@@ -26,6 +26,8 @@ Windows 64비트에서 CodeLife.exe를 실행하세요. 내장 Python 3.13.12로
 진도, 시험 결과, 작성 코드와 커서 위치를 옮깁니다. 기존 진도와 합쳐지지 않습니다. 교체 전 백업은 `%APPDATA%\Godot\app_userdata\CODE LIFE`의 before-*.clsave 파일입니다. 다시 불러와 복원할 수 있습니다. 계정과 자동 동기화는 없습니다. 내보낸 파일에는 코드가 평문으로 포함되므로 비공개로 보관하세요.
 
 ### 내 PC에서 실행 / 직접 EXE 만들기
+**다른 PC에서 개발을 이어가려면 [인수인계 문서](docs/HANDOFF.md)부터 확인하세요.** [현재 상태](docs/STATUS.md) · [빌드와 테스트](docs/ARCHITECTURE.md) · [개발 계획](docs/ROADMAP.md)
+
 `game/`에는 Godot 프로젝트, 모델, 학습 자료가 있고 `tools/`에는 제작 및 빌드 도구가 있습니다. 소스에서 실행하려면 먼저 PowerShell에서 `.\tools\prepare_python.ps1`을 실행합니다. 공식 Python 내장용 압축 파일을 받아 SHA-256을 확인합니다. 그다음 Godot 4.4.1에서 game/project.godot을 열고 F5로 실행합니다. 공식 4.4.1 내보내기 템플릿의 windows_release_x86_64.exe를 .tools/templates/에 넣고 dist 폴더를 만든 뒤 Windows 프리셋으로 Release를 내보냅니다.
 
 모델은 저장소에 포함되어 있습니다. 다시 제작하려면 프로젝트 루트에서 `blender -b -P tools/models.py`를 실행합니다. student.glb와 academy.glb를 덮어씁니다.
@@ -37,9 +39,28 @@ Windows 64비트에서 CodeLife.exe를 실행하세요. 내장 Python 3.13.12로
 날짜를 펼치면 해당 일자의 변경 이력을 확인할 수 있습니다.
 
 <details open>
-<summary><b>📅 2026.12.30</b> · 초기 기획 ~ v0.4.0 (9개 업데이트)</summary>
+<summary><b>📅 2026.12.31</b> · v0.4.0 문서 정비 (1개 업데이트)</summary>
 
 <details open>
+<summary><b>v0.4.0 · 다른 PC에서 개발 이어가기</b></summary>
+
+#### ✨ 신규
+- [인수인계](docs/HANDOFF.md)를 시작점으로 목표, 상태, 계획, 기술 구조, 결정 기록을 docs 폴더에 모았습니다.
+
+#### 🔧 개선
+- 작업 규칙에 매 업데이트의 문서 갱신 절차를 추가했습니다. GitHub Actions에서 문서 누락과 링크, 버전 일치를 검사합니다.
+
+#### 🧪 검증
+- 별도 소스 사본으로 Windows EXE를 빌드하고 35문제 검증을 통과했습니다. 게임 버전과 다운로드 파일은 유지했습니다.
+
+</details>
+
+</details>
+
+<details>
+<summary><b>📅 2026.12.30</b> · 초기 기획 ~ v0.4.0 (9개 업데이트)</summary>
+
+<details>
 <summary><b>v0.4.0 · 설정과 저장 데이터 관리</b></summary>
 
 #### ✨ 신규

@@ -1,0 +1,44 @@
+# CODE LIFE · 구조와 실행
+
+[인수인계](HANDOFF.md) · [현재 상태](STATUS.md) · [전체 파일](../README.md)
+
+## 코드 지도
+
+| 경로 | 역할 |
+|---|---|
+| [프로젝트](../game/project.godot) → [시작 장면](../game/Campus.tscn) | Godot 4.4.1, Compatibility 렌더러, 1280×720 기준 |
+| [campus.gd](../game/scripts/campus.gd) | 월드와 학생, 카메라, 수업·시간표, 채점, 파일 이전, 자동 검증 |
+| [settings.gd](../game/scripts/settings.gd) | 설정 UI와 PC별 환경 설정. 저장 데이터 버튼은 campus.gd의 transfer_controls를 호출한다. |
+| [lessons.txt](../game/course/lessons.txt) | 한 줄에 제목, 지시, 시작 코드, 힌트, 풀이, 목표 출력, 필수 구문을 세로줄로 구분한다. 줄바꿈은 문자 그대로 `\n`이다. |
+| [runner.py](../game/course/runner.py) | 내장 Python 프로세스에서 구문 트리를 검사하고 허용한 문법을 실행한다. 출력과 구문 태그 또는 오류를 반환한다. OS 샌드박스가 아니다. |
+| [모델](../game/models/) · [생성기](../tools/models.py) | GLB와 import 설정은 Git에 있다. Blender 4.3.2로 재생성하면 두 모델 파일을 덮어쓴다. 일반 빌드에는 Blender가 필요 없다. |
+
+## 새 Windows PC에서 빌드
+
+저장소 루트에서 작업한다. [Windows 릴리스 워크플로](../.github/workflows/windows.yml)에 도구 다운로드 경로와 체크섬이 있다. [Godot 4.4.1 파일](https://github.com/godotengine/godot-builds/releases/tag/4.4.1-stable) 중 Windows x64 표준판을 .tools에 풀고 export_templates.tpz에서 templates/windows_release_x86_64.exe를 .tools/templates에 둔다. 아래 경로는 [내보내기 프리셋](../game/export_presets.cfg)과 일치해야 한다.
+
+```powershell
+.\tools\prepare_python.ps1
+New-Item -ItemType Directory -Force dist | Out-Null
+$engine = '.\.tools\Godot_v4.4.1-stable_win64_console.exe'
+& $engine --headless --path game --import
+if ($LASTEXITCODE) { throw 'Import failed' }
+& $engine --headless --path game --export-release Windows ../dist/CodeLife.exe
+if ($LASTEXITCODE) { throw 'Export failed' }
+$test = Start-Process .\dist\CodeLife.exe -ArgumentList '--log-file verify.log -- --check-campus' -WindowStyle Hidden -PassThru
+if (-not $test.WaitForExit(60000)) { throw 'Test timeout' }
+Get-Content verify.log -Tail 10
+if ($test.ExitCode -ne 0 -or -not (Select-String -Quiet -Path verify.log -Pattern 'CHECK true completed=35')) { throw 'Smoke test failed' }
+```
+
+이 절차는 새 복제본용이다. 기존 EXE를 교체할 때는 별도 이름으로 먼저 빌드하고 검증 후 교체한다. [Python 준비 스크립트](../tools/prepare_python.ps1)는 Python 3.13.12 내장 패키지를 game/python.bin에 내려받고 해시를 확인한다. 편집기에서만 실행할 때는 이 단계 후 game/project.godot을 열고 F5를 누른다.
+
+## 기록과 호환성
+
+- 사용자 폴더는 `%APPDATA%\Godot\app_userdata\CODE LIFE`이다. progress.cfg는 진도, settings.cfg는 PC별 설정이다. 불러오기는 기존 데이터를 백업한 뒤 교체한다.
+- .clsave 형식 1은 문제 배열 위치를 식별자로 쓴다. 실습 0~29와 시험 30~34가 고정돼 있다. 순서나 개수를 바꾸면 기존 기록 변환, 메뉴 잠금, 점수, 테스트를 함께 검토한다.
+- 자동 검증은 테스트용 설정과 진도 파일을 사용한다. 실제 입력기 조합, F11, 저장 대화상자, 3D 화면은 별도로 확인한다.
+
+## 릴리스
+
+[tools/VERSION](../tools/VERSION) 또는 Windows 워크플로 자체가 main에 변경되면 빌드와 릴리스가 시작된다. 새 릴리스에만 사용하지 않은 태그를 지정한다. 워크플로는 EXE 크기와 내보내기 결과를 확인하며 게임 자동 검증은 별도로 실행해야 한다. 문서 검사는 [별도 워크플로](../.github/workflows/handoff.yml)다.
