@@ -39,9 +39,20 @@ Windows 64비트에서 CodeLife.exe를 실행하세요. 내장 Python 3.13.12로
 날짜를 펼치면 해당 일자의 변경 이력을 확인할 수 있습니다.
 
 <details open>
-<summary><b>📅 2026.12.31</b> · v0.4.0 문서 정비 (1개 업데이트)</summary>
+<summary><b>📅 2026.12.31</b> · v0.4.0 문서 정비 (2개 업데이트)</summary>
 
 <details open>
+<summary><b>v0.4.0 · 업데이트 후 작업 폴더 정리</b></summary>
+
+#### 🔧 개선
+- 개발 규칙과 [인수인계 목록](docs/HANDOFF.md#cleanup)에 매 업데이트 후 임시 파일을 정리하고 개인 학습 기록과 백업을 보존하는 절차를 추가했습니다.
+
+#### 🧪 검증
+- 개발 PC에서 Godot 압축본과 설치 파일을 대조한 뒤 중복 자료와 테스트 잔여물 약 1.29GB를 정리했습니다. 배포된 게임은 그대로입니다.
+
+</details>
+
+<details>
 <summary><b>v0.4.0 · 다른 PC에서 개발 이어가기</b></summary>
 
 #### ✨ 신규
