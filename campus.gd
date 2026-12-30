@@ -19,6 +19,9 @@ var prompt
 var goal
 var hint
 var stage = 0
+var solved = false
+var send_button
+var next_button
 var targets = ["안녕!", "CODE LIFE", "첫 수업 완료"]
 var font = SystemFont.new()
 var testing = "--check-campus" in OS.get_cmdline_user_args()
@@ -179,7 +182,7 @@ func student():
 func _input(event):
 	if event is InputEventKey and event.pressed and not event.echo:
 		if lesson.visible:
-			if event.keycode==KEY_ESCAPE: toggle()
+			if event.keycode==KEY_ESCAPE and not editor.has_ime_text(): toggle()
 			elif event.ctrl_pressed and event.keycode==KEY_ENTER:
 				get_viewport().set_input_as_handled()
 				submit()
@@ -275,7 +278,16 @@ func interface():
 	button(bg,"Esc    광장으로",952,22,182,toggle)
 	hint=words(bg,"",36,121,365,21)
 	words(bg,"따옴표 안의 글자를 바꿔 보세요.\n\n예시    print(\"반가워\")\n결과    반가워\n\n작은따옴표도 쓸 수 있어요.\n이번 실습은 문자열 한 줄만\n지원해요.",36,239,355,18)
-	editor=ui(bg,CodeEdit.new(),407,114,724,244,24)
+	words(bg,"main.py     ·     따옴표 사이에 입력하세요",410,78,680,16)
+	editor=ui(bg,CodeEdit.new(),407,114,724,244,27)
+	var mono=SystemFont.new()
+	mono.font_names=PackedStringArray(["Consolas"])
+	mono.fallbacks=[font]
+	editor.add_theme_font_override("font",mono)
+	editor.add_theme_constant_override("line_spacing",12)
+	editor.add_theme_constant_override("caret_width",3)
+	editor.auto_brace_completion_enabled=false
+	editor.text_changed.connect(refresh_answer)
 	editor.gutters_draw_line_numbers=true
 	editor.wrap_mode=TextEdit.LINE_WRAPPING_BOUNDARY
 	words(bg,"실행 결과",410,369,380,17).modulate=Color("7bf0ca")
@@ -284,15 +296,27 @@ func interface():
 	output.size.y=105
 	output.clip_text=true
 	button(bg,"처음부터",36,536,155,reset)
-	button(bg,"실행",731,536,132,func(): output.text=evaluate(editor.text))
-	button(bg,"제출    Ctrl + Enter",880,536,251,submit)
+	button(bg,"실행",731,536,132,func(): submit(false))
+	send_button=button(bg,"제출    Ctrl + Enter",880,536,251,submit)
+	next_button=button(bg,"다음 문제   →",880,536,251,advance)
 	reset()
 	lesson.hide()
 
 func toggle():
 	lesson.visible=not lesson.visible
 	hud.visible=not lesson.visible
-	if lesson.visible: editor.grab_focus()
+	if lesson.visible: editor.grab_focus.call_deferred()
+
+func refresh_answer():
+	solved=false
+	send_button.show()
+	next_button.hide()
+	output.text=""
+
+func advance():
+	if solved and stage<targets.size()-1:
+		stage+=1
+		next_question()
 
 func reset():
 	stage=0
@@ -300,41 +324,58 @@ func reset():
 	next_question()
 
 func next_question():
+	refresh_answer()
 	hint.text="0%d / 03    다음을 출력하세요\n\n%s" % [stage+1,targets[stage]]
 	editor.text='print("")'
+	editor.clear_undo_history()
 	editor.set_caret_column(7)
+	editor.grab_focus.call_deferred()
 	output.text="코드를 입력하고 실행해 보세요."
 
-func submit():
+func submit(grade=true):
+	if editor.has_ime_text(): editor.apply_ime()
+	editor.grab_focus()
+	if solved: return
 	var result=evaluate(editor.text)
-	if stage>=targets.size(): return
-	if result!=targets[stage]:
-		output.text=result+"\n다시 확인해 보세요. 공백과 느낌표도 같아야 해요."
+	if result is String:
+		output.text=result
 		return
-	stage+=1
-	if stage==targets.size():
+	var actual=result[0]
+	if not grade:
+		output.text=actual+"\n실행 완료 · 제출하면 채점해요."
+		return
+	if actual!=targets[stage]:
+		output.text="예상    "+JSON.stringify(targets[stage])+"\n출력    "+JSON.stringify(actual)
+		return
+	solved=true
+	send_button.hide()
+	next_button.visible=stage<targets.size()-1
+	output.text=actual+"\n정답!  다음 문제로 넘어가세요."
+	if not next_button.visible:
 		goal.text="✓   첫 수업 완료    ·    3 / 3"
-		output.text=result+"\n정답!  세 문제를 모두 풀었어요. Esc로 돌아가세요."
-	else:
-		next_question()
-		output.text="정답!  다음 문자열을 출력해 보세요."
+		output.text=actual+"\n정답!  세 문제를 모두 풀었어요. Esc로 돌아가세요."
 
 func evaluate(source):
 	if source.length()>160: return "160자 이내로 작성해 주세요."
 	var code="""import ast, sys, json, urllib.parse
 try:
-    s = ast.parse(urllib.parse.unquote(sys.argv[1]).strip(), mode='eval').body
-    if not (isinstance(s,ast.Call) and isinstance(s.func,ast.Name) and s.func.id=='print' and not s.keywords and len(s.args)==1 and isinstance(s.args[0],ast.Constant) and type(s.args[0].value)==str):
+    stmt, = ast.parse(urllib.parse.unquote(sys.argv[1]).strip()).body
+    s = stmt.value if isinstance(stmt,ast.Expr) else None
+    def literal(x):
+        if isinstance(x,ast.Constant) and type(x.value)==str: return x.value
+        if isinstance(x,ast.BinOp) and isinstance(x.op,ast.Add): return literal(x.left)+literal(x.right)
         raise ValueError()
-    print(json.dumps([s.args[0].value]))
+    if not (isinstance(s,ast.Call) and isinstance(s.func,ast.Name) and s.func.id=='print' and not s.keywords):
+        raise ValueError()
+    print(json.dumps([' '.join(map(literal,s.args))]))
 except (ValueError,SyntaxError):
     print('[]')"""
 	var lines=[]
 	var status=OS.execute("python.exe",["-I","-S","-c",code,source.uri_encode()],lines)
 	if status!=0 or lines.is_empty(): return "Python 3 실행 경로를 확인해 주세요."
 	var parsed=JSON.parse_string(lines[0])
-	if parsed is Array and parsed.size()==1: return parsed[0]
-	return "print와 괄호, 글자를 감싼 따옴표를 확인해 보세요."
+	if parsed is Array and parsed.size()==1: return parsed
+	return "이번 실습은 print 한 줄과 문자열만 지원해요.\n괄호와 따옴표를 확인해 주세요."
 
 func verify():
 	await get_tree().create_timer(0.6).timeout
@@ -342,11 +383,25 @@ func verify():
 	toggle()
 	await get_tree().create_timer(0.2).timeout
 	get_viewport().get_texture().get_image().save_png(".tools/test.png")
-	for s in targets:
-		editor.text="print('"+s+"')"
-		submit()
-	print("CHECK ",stage," ",evaluate("print(1+2)")," ",OS.get_user_data_dir())
-	get_tree().quit(0 if stage==3 else 1)
+	var ok=editor.has_focus() and editor.get_caret_column()==7
+	editor.insert_text_at_caret("안녕!")
+	await get_tree().process_frame
+	submit()
+	submit()
+	ok=ok and solved and stage==0 and next_button.visible
+	advance()
+	editor.text="print('CODE')"
+	submit()
+	ok=ok and not solved and "예상" in output.text
+	editor.text="print('CODE', 'LIFE')"
+	submit()
+	ok=ok and solved
+	advance()
+	editor.text="print('첫 수업 ' + '완료')"
+	submit()
+	ok=ok and solved and stage==2 and evaluate("print(1+2)") is String
+	print("CHECK ",ok)
+	get_tree().quit(0 if ok else 1)
 
 
 
@@ -372,4 +427,3 @@ func meadow():
 		batch.set_instance_transform(i,Transform3D(Basis(Vector3.FORWARD,randf_range(-0.6,0.6)).scaled(Vector3.ONE*randf_range(0.65,1.35)),pos))
 		batch.set_instance_color(i,Color("568e36").lerp(Color("cee65c"),randf()))
 	grass.multimesh=batch
-
