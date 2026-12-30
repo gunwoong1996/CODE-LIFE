@@ -464,6 +464,159 @@ func passed(unit):
 		if completed.has(i): count+=1
 	return count
 
+# Portable progress uses plain JSON with fixed lesson slots, never executable resources.
+var chooser
+var confirm_load
+var message_box
+var pending={}
+const LIMIT=4194304
+
+func transfer_controls(sheet):
+	button(sheet,"내보내기",418,22,145,choose_file.bind(true))
+	button(sheet,"불러오기",574,22,145,choose_file.bind(false))
+	chooser=FileDialog.new()
+	chooser.access=FileDialog.ACCESS_FILESYSTEM
+	chooser.use_native_dialog=true
+	chooser.filters=PackedStringArray(["*.clsave ; CODE LIFE"])
+	chooser.file_selected.connect(file_selected)
+	add_child(chooser)
+	confirm_load=ConfirmationDialog.new()
+	confirm_load.title="학습 기록 불러오기"
+	confirm_load.ok_button_text="백업 후 교체"
+	confirm_load.cancel_button_text="취소"
+	confirm_load.confirmed.connect(restore_file)
+	confirm_load.canceled.connect(func(): pending={})
+	add_child(confirm_load)
+	message_box=AcceptDialog.new()
+	message_box.title="CODE LIFE   ·   학습 기록"
+	message_box.ok_button_text="확인"
+	add_child(message_box)
+	for dialog in [message_box,confirm_load]:
+		var t=Theme.new()
+		t.default_font=font
+		t.default_font_size=17
+		dialog.theme=t
+
+func notify_user(msg):
+	message_box.dialog_text=msg
+	message_box.popup_centered()
+
+func choose_file(exporting):
+	chooser.file_mode=FileDialog.FILE_MODE_SAVE_FILE if exporting else FileDialog.FILE_MODE_OPEN_FILE
+	chooser.title="학습 기록 내보내기" if exporting else "학습 기록 불러오기"
+	chooser.current_dir=OS.get_system_dir(OS.SYSTEM_DIR_DOCUMENTS)
+	chooser.current_file=("CodeLife-"+Time.get_datetime_string_from_system().replace(":","-")+".clsave") if exporting else ""
+	chooser.popup_centered_ratio(0.7)
+
+func snapshot():
+	var slots=[]
+	for i in tasks.size():
+		var pos=positions.get(i,Vector2i.ZERO)
+		slots.append([completed.has(i),drafts.get(i,null),pos.x,pos.y])
+	return {"format":"code-life-python","version":1,"stage":stage,"slots":slots}
+
+func index_ok(n,maximum):
+	return typeof(n) in [TYPE_FLOAT,TYPE_INT] and n>=0 and n<=maximum and int(n)==n
+
+func unpack(data):
+	if not data is Dictionary or data.get("format")!="code-life-python" or data.get("version")!=1: return {}
+	if not index_ok(data.get("stage"),tasks.size()-1): return {}
+	var slots=data.get("slots")
+	if not slots is Array or slots.size()!=tasks.size(): return {}
+	var record={"stage":int(data.stage),"completed":{},"drafts":{},"positions":{}}
+	for i in slots.size():
+		var row=slots[i]
+		if not row is Array or row.size()!=4 or not row[0] is bool: return {}
+		if not index_ok(row[2],LIMIT) or not index_ok(row[3],LIMIT): return {}
+		if row[0]: record.completed[i]=true
+		if row[1]!=null:
+			if not row[1] is String: return {}
+			record.drafts[i]=row[1]
+			record.positions[i]=Vector2i(int(row[2]),int(row[3]))
+	return record
+
+func read_record(path):
+	var f=FileAccess.open(path,FileAccess.READ)
+	if not f or f.get_length()>LIMIT: return {}
+	var doc=JSON.new()
+	if doc.parse(f.get_as_text())!=OK: return {}
+	return unpack(doc.data)
+
+func write_record(path):
+	var json=JSON.stringify(snapshot())
+	if json.to_utf8_buffer().size()>LIMIT: return false
+	var temp=path+"."+str(Time.get_ticks_usec())+".tmp"
+	var f=FileAccess.open(temp,FileAccess.WRITE)
+	if not f: return false
+	f.store_string(json)
+	f.close()
+	if FileAccess.get_file_as_string(temp)==json and DirAccess.rename_absolute(ProjectSettings.globalize_path(temp),ProjectSettings.globalize_path(path))==OK:
+		return true
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(temp))
+	return false
+
+func file_selected(path):
+	if chooser.file_mode==FileDialog.FILE_MODE_SAVE_FILE:
+		if path.get_extension().to_lower()!="clsave": path+=".clsave"
+		if write_record(path):
+			notify_user("내보내기 완료\n"+path+"\n\n작성한 코드가 포함된 파일입니다. 개인적으로 보관하세요.")
+		else: notify_user("파일을 저장하지 못했어요. 저장 위치와 여유 공간을 확인하세요.")
+		return
+	pending=read_record(path)
+	if pending.is_empty():
+		notify_user("지원하지 않거나 손상된 파일입니다. 현재 진도는 유지됩니다.")
+		return
+	confirm_load.dialog_text="현재 완료   %d / 35     →     불러올 기록   %d / 35\n\n작성 코드와 진도를 교체합니다.\n기존 기록은 자동으로 백업합니다." % [completed.size(),pending.completed.size()]
+	confirm_load.popup_centered()
+
+func apply_record(record):
+	stage=record.stage
+	completed=record.completed
+	positions=record.positions
+	drafts=record.drafts
+	question()
+
+func import_record(record,backup):
+	if record.is_empty() or not write_record(backup): return false
+	var old=unpack(snapshot())
+	apply_record(record)
+	if save_progress(): return true
+	apply_record(old)
+	return false
+
+func restore_file():
+	var backup="user://before-"+Time.get_datetime_string_from_system().replace(":","-")+"-"+str(Time.get_ticks_usec())+".clsave"
+	if import_record(pending,backup):
+		notify_user("학습 기록을 불러왔어요.\n이전 기록 백업\n"+ProjectSettings.globalize_path(backup))
+	else:
+		notify_user("백업이나 저장에 실패했어요. 현재 학습 기록을 유지합니다.")
+	pending={}
+
+func check_transfer():
+	var file="user://test-transfer.clsave"
+	var backup="user://test-backup.clsave"
+	var ok=write_record(file)
+	var record=read_record(file)
+	ok=ok and record.get("stage")==34 and record.completed.size()==35
+	var bad=snapshot()
+	bad.slots[0][1]=123
+	ok=ok and unpack(bad).is_empty()
+	bad=snapshot()
+	bad.version=2
+	ok=ok and unpack(bad).is_empty()
+	completed={}
+	stage=3
+	drafts={3:'print("파이썬 " + "입문")'}
+	positions={3:Vector2i(16,0)}
+	question()
+	ok=ok and import_record(record,backup) and points_label.text.contains("500 XP")
+	var previous_record=read_record(backup)
+	ok=ok and previous_record.stage==3 and previous_record.positions[3].x==16
+	ok=ok and previous_record.drafts[3]=='print("파이썬 " + "입문")'
+	ok=ok and not import_record({},backup) and completed.size()==35
+	for path in [file,backup]: DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	return ok
+
 func roster():
 	transcript=CanvasLayer.new()
 	transcript.layer=4
@@ -475,6 +628,7 @@ func roster():
 	var sheet=panel(transcript,184,64,912,584)
 	sheet.get_theme_stylebox("panel").bg_color=Color("102331")
 	words(sheet,"1학기   /   파이썬 기초",36,24,460,25).modulate=Color("ffe1a3")
+	transfer_controls(sheet)
 	button(sheet,"닫기   Esc",739,22,140,hide_roster)
 	points_label=words(sheet,"",36,77,820,18)
 	for i in 5:
@@ -559,7 +713,10 @@ func save_progress():
 	config.set_value("course","stage",stage)
 	config.set_value("course","completed",completed)
 	config.set_value("course","drafts",drafts)
-	save_note.text="자동 저장됨" if config.save(save_path)==OK else "저장 실패"
+	var temp=save_path+".tmp"
+	var ok=config.save(temp)==OK and DirAccess.rename_absolute(ProjectSettings.globalize_path(temp),ProjectSettings.globalize_path(save_path))==OK
+	save_note.text="자동 저장됨" if ok else "저장 실패"
+	return ok
 
 func interface():
 	add_child(save_delay)
@@ -805,6 +962,7 @@ func verify():
 	stage=0
 	load_progress()
 	ok=ok and completed.size()==35 and stage==34 and drafts.get(21)==tasks[21][4]
+	ok=check_transfer() and ok
 	print("CHECK ",ok," completed=",completed.size())
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
 	get_tree().quit(0 if ok else 1)
