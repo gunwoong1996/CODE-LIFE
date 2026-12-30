@@ -18,6 +18,7 @@ var output
 var prompt
 var goal
 var hint
+var guide
 var stage = 0
 var solved = false
 var send_button
@@ -277,7 +278,7 @@ func interface():
 	words(bg,"CODE LIFE     /     PYTHON  01",36,26,520,22).modulate=Color("ffda87")
 	button(bg,"Esc    광장으로",952,22,182,toggle)
 	hint=words(bg,"",36,121,365,21)
-	words(bg,"따옴표 안의 글자를 바꿔 보세요.\n\n예시    print(\"반가워\")\n결과    반가워\n\n작은따옴표도 쓸 수 있어요.\n이번 실습은 문자열 한 줄만\n지원해요.",36,239,355,18)
+	guide=words(bg,"",36,239,355,18)
 	words(bg,"main.py     ·     따옴표 사이에 입력하세요",410,78,680,16)
 	editor=ui(bg,CodeEdit.new(),407,114,724,244,27)
 	var mono=SystemFont.new()
@@ -325,7 +326,8 @@ func reset():
 
 func next_question():
 	refresh_answer()
-	hint.text="0%d / 03    다음을 출력하세요\n\n%s" % [stage+1,targets[stage]]
+	hint.text="0%d / 03    출력할 내용\n\n%s" % [stage+1,targets[stage]]
+	guide.text='print는 따옴표 안의 글자를 보여 줘요.\n\n이번 문제의 코드\nprint("%s")\n\n오른쪽 따옴표 사이에 입력한 뒤\n제출을 눌러 보세요.' % targets[stage]
 	editor.text='print("")'
 	editor.clear_undo_history()
 	editor.set_caret_column(7)
@@ -345,7 +347,7 @@ func submit(grade=true):
 		output.text=actual+"\n실행 완료 · 제출하면 채점해요."
 		return
 	if actual!=targets[stage]:
-		output.text="예상    "+JSON.stringify(targets[stage])+"\n출력    "+JSON.stringify(actual)
+		output.text="출력할 내용    "+JSON.stringify(targets[stage])+"\n내가 출력한 내용    "+JSON.stringify(actual)+"\n따옴표 안의 글자를 왼쪽 코드와 똑같이 바꿔 보세요."
 		return
 	solved=true
 	send_button.hide()
@@ -384,6 +386,12 @@ func verify():
 	await get_tree().create_timer(0.2).timeout
 	get_viewport().get_texture().get_image().save_png(".tools/test.png")
 	var ok=editor.has_focus() and editor.get_caret_column()==7
+	editor.insert_text_at_caret("반가워")
+	await get_tree().process_frame
+	submit()
+	ok=ok and not solved and "반가워" in output.text and "안녕!" in output.text
+	next_question()
+	ok=ok and 'print("안녕!")' in guide.text
 	editor.insert_text_at_caret("안녕!")
 	await get_tree().process_frame
 	submit()
@@ -392,14 +400,14 @@ func verify():
 	advance()
 	editor.text="print('CODE')"
 	submit()
-	ok=ok and not solved and "예상" in output.text
+	ok=ok and not solved and "출력할 내용" in output.text and 'print("CODE LIFE")' in guide.text
 	editor.text="print('CODE', 'LIFE')"
 	submit()
 	ok=ok and solved
 	advance()
 	editor.text="print('첫 수업 ' + '완료')"
 	submit()
-	ok=ok and solved and stage==2 and evaluate("print(1+2)") is String
+	ok=ok and solved and stage==2 and evaluate("print(1+2)") is String and 'print("첫 수업 완료")' in guide.text
 	print("CHECK ",ok)
 	get_tree().quit(0 if ok else 1)
 
