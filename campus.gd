@@ -6,8 +6,8 @@ var camera = Camera3D.new()
 var limbs = []
 var mats = {}
 var obstacles = []
-var yaw = 0.0
-var pitch = 0.115
+var yaw = -0.27
+var pitch = 0.078
 var zoom = 5.5
 var tick = 0.0
 var marker
@@ -59,11 +59,17 @@ func _ready():
 	seed(82)
 	font.font_names = PackedStringArray(["Malgun Gothic","맑은 고딕"])
 	var env = Environment.new()
-	env.background_mode = Environment.BG_COLOR
+	env.background_mode = Environment.BG_SKY
+	env.sky=Sky.new()
+	var sky=ProceduralSkyMaterial.new()
+	sky.sky_top_color=Color("2080d9")
+	sky.sky_horizon_color=Color("a6e3ff")
+	sky.sky_curve=0.23
+	env.sky.sky_material=sky
 	env.background_color = Color("77caff")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("d6e5ff")
-	env.ambient_light_energy = 0.42
+	env.ambient_light_energy = 0.47
 	env.fog_enabled=true
 	env.fog_density=0.009
 	env.fog_light_color=Color("b1e2ff")
@@ -71,7 +77,7 @@ func _ready():
 	var sun = DirectionalLight3D.new()
 	add_child(sun)
 	sun.rotation_degrees=Vector3(-49,-34,0)
-	sun.light_energy=0.52
+	sun.light_energy=0.29
 	sun.shadow_enabled=true
 	sun.directional_shadow_max_distance=42
 	sun.light_color=Color("fff2d5")
@@ -79,8 +85,41 @@ func _ready():
 	student()
 	add_child(camera)
 	camera.fov=58
+	var fill=DirectionalLight3D.new()
+	camera.add_child(fill)
+	fill.rotation_degrees=Vector3(-18,15,0)
+	fill.light_color=Color("ffe9c8")
+	fill.light_energy=0.24
 	interface()
 	if testing: verify()
+
+var leaves=[]
+func foliage():
+	var batch=MultiMesh.new()
+	var leaf=SphereMesh.new()
+	leaf.radial_segments=5
+	leaf.rings=2
+	var paint=StandardMaterial3D.new()
+	paint.vertex_color_use_as_albedo=true
+	paint.diffuse_mode=BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
+	leaf.material=paint
+	batch.transform_format=MultiMesh.TRANSFORM_3D
+	batch.use_colors=true
+	batch.mesh=leaf
+	batch.instance_count=leaves.size()*19
+	for i in batch.instance_count:
+		var cluster=leaves[i/19]
+		var a=randf_range(0,TAU)
+		var h=randf_range(-.78,.95)
+		var r=1.31*sqrt(1-h*h)
+		var pos=cluster.position+Vector3(r*cos(a),h,r*sin(a))
+		var basis=Basis(Vector3.FORWARD,randf_range(-.6,.6)).scaled(Vector3(.74,.45,.72))
+		batch.set_instance_transform(i,Transform3D(basis,pos))
+		var c=Color("225846").lerp(Color("b4d94e"),clamp((pos.y-2.9)/4.4+randf_range(-.19,.19),0,1))
+		batch.set_instance_color(i,c)
+	var n=MultiMeshInstance3D.new()
+	n.multimesh=batch
+	add_child(n)
 
 func campus():
 	meadow()
@@ -90,23 +129,42 @@ func campus():
 		var a=i*2.4
 		var x=cos(a)
 		var z=sin(a)
-		block(x*62,-2,z*62,randf_range(19,37),randf_range(12,42),24,"5688a5","cone")
-		block(x*41,-3,z*41,30,randf_range(8,21),23,"559a83","ball")
+		block(x*63,-6,z*63,randf_range(30,44),randf_range(23,42),29,"668db6","ball")
+		block(x*48,-6,z*48,25,randf_range(13,24),25,["578fa0","558f95"].pick_random(),"ball")
 		if i%3==0:
-			for j in 4:
-				block(x*48+j*3,13+sin(j)*2,z*48,10,6,8,"fffefa","ball")
+			for j in 6:
+				block(x*48+j*2.6,11+sin(j)*1.6,z*48,10,5.5,8,"fffefa","ball")
+	for i in 100:
+		var a=i*2.4
+		var h=randf_range(2,6)
+		var r=randf_range(31,37)
+		block(cos(a)*r,-1,sin(a)*r,4,h*2,4,["368581","50887c","448770"].pick_random(),"ball")
 	for i in range(-12,13):
 		for j in range(-2,3):
-			block(j*0.96,0,i,0.947,0.05,0.987,["e5cfab","ead9ba","ddc8a6"].pick_random())
+			block(j*0.96,0,i,0.947,0.05,0.987,["c69f7d","ccaa87","bf9873","d3ae8b"].pick_random())
 	for side in [-1,1]:
-		for i in 6:
-			var x=side*randf_range(6,10)
-			var z=i*3.9-10
+		for i in 5:
+			var x=side*randf_range(6.4,9.8)
+			var z=i*4.9-10
 			obstacles.append(Vector3(x,0,z))
-			block(x,1.6,z,0.62,3.3,0.62,"825638","pole")
-			for j in 7:
-				block(x+cos(j)*1.25,randf_range(3.4,4.3),z+sin(j)*1.25,3.3,2.7,3.1,["488649","65a741","83bd43"].pick_random(),"ball")
-			block(x,5,z,3.7,3,3.7,"91c84c","ball")
+			var height=randf_range(3.7,5.4)
+			var trunk=block(x,height/2,z,0.78,height,0.78,"71513c","pole")
+			trunk.mesh.top_radius=0.22
+			for j in 6:
+				var angle=j*TAU/6+i
+				var dx=cos(angle)
+				var dz=sin(angle)
+				var branch=block(x+dx*.75,height-1,z+dz*.75,.26,2.28,.26,"75513c","pole")
+				branch.quaternion=Quaternion(Vector3.UP,Vector3(dx,1,dz).normalized())
+				for k in 4:
+					var x1=x+dx*(2-k*.42)+randf_range(-.6,.6)
+					var z1=z+dz*(2-k*.42)+randf_range(-.6,.6)
+					var leaf=block(x1,height-.42+k*.55+randf_range(-.4,.4),z1,2.95,2.02,2.71,["336b50","408343","69a744","8ebd47"][k],"ball")
+					leaves.append(leaf)
+					leaf.rotation.z=randf_range(-.42,.42)
+		for i in 9:
+			var x=side*randf_range(12,18)
+			block(x,1.75,i*3-12,1.6,randf_range(4,9),1.6,"347368","ball")
 		for i in 12:
 			block(side*11,0.52,i*2-11,0.16,1.1,0.16,"805236")
 		for y in [0.38,0.85]: block(side*11,y,0,0.12,0.11,24,"ba874e")
@@ -114,12 +172,16 @@ func campus():
 			var x=side*randf_range(2.55,5.7)
 			var z=randf_range(-7,11)
 			block(x,0.12,z,0.045,0.28,0.045,"588e39")
-			block(x,0.28,z,0.19,0.13,0.19,["fff4bb","ffb969","faf6ff"].pick_random(),"ball")
+			var petal=["fff9e4","ff9c93","e9beff"].pick_random()
+			for j in 5:
+				block(x+cos(j*1.257)*.07,.28,z+sin(j*1.257)*.07,.102,.066,.102,petal,"ball")
+			block(x,.31,z,.10,.065,.1,"ffa527","ball")
 		for z in [-5,4]:
 			block(side*3,1.3,z,0.105,2.6,0.105,"264957","pole")
 			block(side*3,2.68,z,0.39,0.58,0.39,"ffe49a")
 			block(side*3,3.1,z,0.72,0.4,0.72,"254955","cone")
 			obstacles.append(Vector3(side*3,0,z))
+	foliage()
 	# Academy facade and clock
 	block(0,2.65,-11,17,5.4,5,"f2dcae")
 	block(0,5.42,-11,18,0.22,6,"fff3da")
@@ -156,29 +218,76 @@ func campus():
 	mats["ffca36"].emission_enabled=true
 	mats["ffca36"].emission=Color("ffb400")
 
+var head
+var eyes
+var phase=0.0
+var stride=0.0
+var outline=ShaderMaterial.new()
+
+func model(path):
+	var root=load(path).instantiate()
+	add_child(root)
+	for node in root.find_children("*","MeshInstance3D",true,false):
+		for i in node.mesh.get_surface_count():
+			var mat=node.mesh.surface_get_material(i)
+			mat.diffuse_mode=BaseMaterial3D.DIFFUSE_TOON
+			mat.specular_mode=BaseMaterial3D.SPECULAR_DISABLED
+			if path.ends_with("student.glb") and mat.albedo_color.g < 0.7: mat.next_pass=outline
+	return root
+
 func student():
+	outline.shader=Shader.new()
+	outline.shader.code="""shader_type spatial;
+render_mode cull_front,unshaded;
+void vertex(){VERTEX+=NORMAL*0.0028;}
+void fragment(){ALBEDO=vec3(0.038,0.021,0.033);}"""
+	model("res://academy.glb")
+	var rig=model("res://student.glb")
 	add_child(hero)
 	hero.position.z=6
+	hero.position.x=-1.65
 	hero.add_child(body)
-	part(body,Vector3(0,0.87,0),Vector3(0.52,0.68,0.36),"19808b","ball")
-	part(body,Vector3(0,1.14,0),Vector3(0.54,0.17,0.44),"f7b849","ball")
-	part(body,Vector3(0,1.46,0),Vector3(0.64,0.64,0.59),"ffce9e","ball")
-	part(body,Vector3(0,1.57,0.066),Vector3(0.72,0.68,0.65),"482c30","ball")
-	for i in 9:
-		var a=i*TAU/9
-		part(body,Vector3(0.26*cos(a),1.58,0.255*sin(a)),Vector3(0.21,0.38+0.14*sin(a),0.23),"583336","ball").rotation.z=0.32
-	part(body,Vector3(0,0.91,0.21),Vector3(0.39,0.46,0.2),"985733")
-	part(body,Vector3(0,1.04,0.245),Vector3(0.41,0.18,0.18),"da9044")
-	part(body,Vector3(0,0.95,0.35),Vector3(0.08,0.09,0.04),"ffda76")
+	rig.find_child("CL_torso",true,false).reparent(body,false)
+	head=rig.find_child("CL_head",true,false)
+	eyes=rig.find_child("CL_eyes",true,false)
+	head.reparent(body,false)
+	eyes.reparent(head,false)
+	head.position.y=1.53
 	for s in [-1,1]:
-		part(body,Vector3(s*0.12,1.42,-0.274),Vector3(0.055,0.104,0.04),"2f2332","ball")
 		for leg in [true,false]:
-			var joint=Node3D.new()
-			body.add_child(joint)
-			limbs.append(joint)
-			joint.position=Vector3(s*(0.119 if leg else 0.28),0.63 if leg else 1.08,0)
-			part(joint,Vector3(0,-0.24,0),Vector3(0.19,0.56,0.2),"293852" if leg else "217987","ball")
-			part(joint,Vector3(0,-0.53,-0.045),Vector3(0.21,0.18,0.32) if leg else Vector3.ONE*0.16,"56383b" if leg else "ffce9e","ball")
+			var upper=rig.find_child("CL_thigh" if leg else "CL_arm",true,false).duplicate()
+			var lower=rig.find_child("CL_shin" if leg else "CL_forearm",true,false).duplicate()
+			body.add_child(upper)
+			upper.add_child(lower)
+			upper.position=Vector3(s*(0.108 if leg else 0.242),0.815 if leg else 1.232,0)
+			lower.position.y=-0.404 if leg else -0.30
+			limbs.append([upper,lower])
+	rig.queue_free()
+
+func animate(dt,moving,run):
+	stride=move_toward(stride,moving,dt*7)
+	phase+=dt*(13.2 if run else 9.4)*stride
+	var wave=sin(phase)*stride
+	for i in 4:
+		var sign_side=-1 if i<2 else 1
+		var step=wave*sign_side
+		var leg=i%2==0
+		var bend=max(0.0,sign_side*cos(phase))*stride
+		var first=limbs[i][0]
+		var second=limbs[i][1]
+		if leg:
+			first.rotation.x=step*(0.81 if run else 0.52)+bend*0.31
+			second.rotation.x=-bend*(1.35 if run else 0.79)
+		else:
+			first.rotation.z=sign_side*0.096
+			first.rotation.x=-step*0.59-0.18*stride
+			second.rotation.x=0.13+stride*(0.91 if run else 0.38)
+	body.position.y=0.009+0.043*abs(wave)+0.006*sin(tick*3)
+	body.rotation.x=-stride*(0.12 if run else 0.035)
+	body.rotation.y=wave*0.075
+	head.rotation.y=0.13*sin(tick*1.45)*(1-stride)
+	head.rotation.x=0.043*sin(tick*2)
+	eyes.visible=fmod(tick,3.71)>0.12
 
 func _input(event):
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -193,7 +302,7 @@ func _input(event):
 	if lesson.visible: return
 	if event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_RIGHT:
 		yaw-=event.relative.x*0.005
-		pitch=clamp(pitch+event.relative.y*0.004,0.08,0.85)
+		pitch=clamp(pitch+event.relative.y*0.004,-0.05,0.85)
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index==4: zoom=max(2.6,zoom-0.5)
 		if event.button_index==5: zoom=min(8,zoom+0.5)
@@ -208,21 +317,22 @@ func _process(dt):
 	marker.rotate_y(dt)
 	var dir=Vector3(int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A)),0,int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W))).normalized().rotated(Vector3.UP,yaw)
 	var run=Input.is_key_pressed(KEY_SHIFT)
-	var walk=sin(tick*(13 if run else 9))*dir.length()
+	animate(dt,dir.length(),run)
 	if dir.length()>0:
 		hero.rotation.y=lerp_angle(hero.rotation.y,atan2(-dir.x,-dir.z),min(1,dt*13))
 		var p=hero.position+dir*min(dt,0.05)*(6 if run else 3.5)
 		for o in obstacles:
 			if p.distance_to(o)<0.61: p=o+(p-o).normalized()*0.61
 		hero.position=p.clamp(Vector3(-10,0,-6.9),Vector3(10,0,10))
-	for i in 4: limbs[i].rotation.x=walk*([1,-1,-1,1][i])*0.55
-	body.position.y=0.044*abs(walk)+0.009*sin(tick*3)
-	var focus=hero.position+Vector3.UP
+	var focus=hero.position+Vector3.UP*1.12
 	var offset=Vector3(0,sin(pitch),cos(pitch)).rotated(Vector3.UP,yaw)*zoom
-	if focus.z+offset.z < -7.37: offset*=(-7.37-focus.z)/offset.z
+	if focus.z+offset.z < -7.37:
+		var ratio=(-7.37-focus.z)/offset.z
+		offset*=ratio
+		offset.y+=2.55*(1-ratio)
 	for o in obstacles:
 		var t=clamp((o-focus).dot(offset)/offset.length_squared(),0,1)
-		if (focus+offset*t-o-Vector3.UP*2).length()<1.85 and t>0.28:
+		if (focus+offset*t-o-Vector3.UP*2).length()<1.42 and t>0.28:
 			offset*=max(0.28,t-0.16)
 	camera.position=focus+offset
 	camera.look_at(focus)
@@ -382,6 +492,13 @@ except (ValueError,SyntaxError):
 func verify():
 	await get_tree().create_timer(0.6).timeout
 	get_viewport().get_texture().get_image().save_png(".tools/campus.png")
+	yaw=PI
+	zoom=3.95
+	await get_tree().create_timer(0.3).timeout
+	get_viewport().get_texture().get_image().save_png(".tools/front.png")
+	yaw=0
+	zoom=5.5
+	await get_tree().create_timer(0.1).timeout
 	toggle()
 	await get_tree().create_timer(0.2).timeout
 	get_viewport().get_texture().get_image().save_png(".tools/test.png")
@@ -409,6 +526,17 @@ func verify():
 	submit()
 	ok=ok and solved and stage==2 and evaluate("print(1+2)") is String and 'print("첫 수업 완료")' in guide.text
 	print("CHECK ",ok)
+	toggle()
+	var start=hero.position
+	var press=InputEventKey.new()
+	press.keycode=KEY_W
+	press.pressed=true
+	Input.parse_input_event(press)
+	await get_tree().create_timer(0.38).timeout
+	press.pressed=false
+	Input.parse_input_event(press)
+	ok=ok and hero.position.z<start.z and stride>0
+	print("WALK ",ok)
 	get_tree().quit(0 if ok else 1)
 
 
@@ -424,8 +552,16 @@ func meadow():
 	blade.top_radius=0
 	blade.bottom_radius=0.046
 	blade.height=0.23
-	var paint=StandardMaterial3D.new()
-	paint.vertex_color_use_as_albedo=true
+	var paint=ShaderMaterial.new()
+	paint.shader=Shader.new()
+	paint.shader.code="""shader_type spatial;
+render_mode cull_disabled;
+void vertex(){
+	float tip=smoothstep(-.08,.12,VERTEX.y);
+	VERTEX.x+=tip*(.052*sin(TIME*2.2+MODEL_MATRIX[3].x*1.5+MODEL_MATRIX[3].z)+.035);
+	COLOR.rgb*=mix(.6,1.28,tip);
+}
+void fragment(){ALBEDO=COLOR.rgb;ROUGHNESS=1.;}"""
 	blade.material=paint
 	batch.mesh=blade
 	batch.instance_count=14000

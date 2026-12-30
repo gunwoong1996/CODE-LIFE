@@ -1,5 +1,5 @@
 # 💻 CODE LIFE
-코딩으로 인생을 설계해보자 · **v0.0.3**
+코딩으로 인생을 설계해보자 · **v0.1.0**
 
 > 작은 자취방에서 첫 줄의 파이썬 코드를 쓰고, 대학 과제와 개발 의뢰를 해결하며 나만의 IT 회사를 키워 가는 코딩 학습 RPG입니다.
 
@@ -16,6 +16,8 @@
 ### 내 PC에서 실행 / 직접 EXE 만들기
 Godot 4.4.1에서 project.godot을 열고 F5로 실행합니다. 공식 4.4.1 내보내기 템플릿의 windows_release_x86_64.exe를 .tools/templates/에 넣고 dist 폴더를 만든 뒤 Windows 프리셋으로 Release를 내보냅니다.
 
+모델은 저장소에 포함되어 있습니다. 다시 제작하려면 프로젝트 루트에서 `blender -b -P models.py`를 실행합니다. student.glb와 academy.glb를 덮어씁니다.
+
 ---
 
 ## 🧭 현재 구현 기능 및 날짜별 업데이트 기록
@@ -23,7 +25,22 @@ Godot 4.4.1에서 project.godot을 열고 F5로 실행합니다. 공식 4.4.1 �
 날짜를 펼치면 해당 일자의 변경 이력을 확인할 수 있습니다.
 
 <details open>
-<summary><b>📅 2026.12.30</b> · 초기 기획 ~ v0.0.3 (4개 업데이트)</summary>
+<summary><b>📅 2026.12.30</b> · 초기 기획 ~ v0.1.0 (5개 업데이트)</summary>
+
+<details open>
+<summary><b>v0.1.0 · 시계탑 앞 꽃길</b></summary>
+
+#### ✨ 신규
+- Blender에서 만든 학생과 실습실 장식 모델을 추가했습니다. 학생이 눈을 깜빡이고 걷거나 달릴 때 무릎과 팔꿈치를 굽힙니다.
+- 광장에 꽃과 바람에 흔들리는 풀, 나뭇가지와 잎을 추가하고 하늘과 먼 산을 다듬었습니다.
+
+#### 🔧 개선
+- 실습실 입구와 시계탑을 향하도록 시작 위치와 카메라 각도를 조정했습니다. 기존 실습 세 문제와 Tab 바로 가기를 유지했습니다.
+
+#### 🧪 검증
+- Windows EXE에서 W 이동과 세 문제 채점을 자동 검증하고 학생 앞뒤와 실습 화면을 확인했습니다.
+
+</details>
 
 <details open>
 <summary><b>v0.0.3 · 첫 수업 안내 수정</b></summary>
@@ -90,6 +107,7 @@ Godot 4.4.1에서 project.godot을 열고 F5로 실행합니다. 공식 4.4.1 �
 | 구분 | 사용 기술 |
 |---|---|
 | 게임 엔진 및 로직 | Godot 4 · GDScript |
+| 모델 제작 | Blender 4.3.2 · GLB |
 | 실습 에디터 | Godot CodeEdit |
 | 학습 언어 | Python 3 |
 
@@ -109,4 +127,4 @@ Godot 4.4.1에서 project.godot을 열고 F5로 실행합니다. 공식 4.4.1 �
 
 ## 🧪 테스트
 
-프로젝트 루트에서 `dist/CodeLife.exe -- --check-campus`로 실습 자동 검증을 실행합니다. .tools 폴더에 두 화면을 저장합니다.
+프로젝트 루트에서 `dist/CodeLife.exe -- --check-campus`로 실습 자동 검증을 실행합니다. .tools 폴더에 광장, 학생 정면, 실습 화면을 저장합니다.
