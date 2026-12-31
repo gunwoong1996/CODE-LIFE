@@ -72,7 +72,7 @@ func _ready():
 	env.fog_density=0.009
 	env.fog_light_color=Color("b1e2ff")
 	get_viewport().world_3d.environment=env
-	var sun = DirectionalLight3D.new()
+	add_child(clouds)
 	add_child(sun)
 	sun.rotation_degrees=Vector3(-49,-34,0)
 	sun.light_energy=0.29
@@ -89,7 +89,142 @@ func _ready():
 	fill.light_color=Color("ffe9c8")
 	fill.light_energy=0.24
 	interface()
+	opening()
 	if testing: verify()
+
+var welcome=CanvasLayer.new()
+var sun=DirectionalLight3D.new()
+var clouds=Node3D.new()
+var motes=[]
+var banner
+
+func opening():
+	add_child(welcome)
+	welcome.layer=3
+	hud.hide()
+	hero.rotation.y=PI+.24
+	var veil=TextureRect.new()
+	welcome.add_child(veil)
+	veil.size=Vector2(1280,720)
+	var texture=GradientTexture2D.new()
+	texture.gradient=Gradient.new()
+	texture.gradient.offsets=PackedFloat32Array([0,.32,.65,1])
+	texture.gradient.colors=PackedColorArray([Color("071e32fa"),Color("0b263ce5"),Color("0b263c17"),Color.TRANSPARENT])
+	veil.texture=texture
+	var ink=Color("ffe0a3")
+	for side in [-1,1]:
+		var page=Polygon2D.new()
+		page.polygon=PackedVector2Array([Vector2(1,-5),Vector2(11,-11),Vector2(23,-12),Vector2(23,9),Vector2(12,10),Vector2(1,15)])
+		page.scale.x=side
+		page.color=ink
+		page.position=Vector2(105,134)
+		welcome.add_child(page)
+		var mark=Line2D.new()
+		mark.points=PackedVector2Array([Vector2(15,-6),Vector2(8,0),Vector2(15,5)])
+		mark.width=2.5
+		mark.scale.x=side
+		mark.default_color=Color("123547")
+		mark.position=page.position
+		welcome.add_child(mark)
+	words(welcome,"P Y T H O N      /      1 학기",141,118,480,18).modulate=ink
+	var logo=words(welcome,"CODE LIFE",74,155,590,82)
+	var face=SystemFont.new()
+	face.font_names=PackedStringArray(["Georgia","Times New Roman"])
+	face.font_weight=700
+	logo.add_theme_font_override("font",face)
+	logo.modulate=Color("fff6df")
+	words(welcome,"나의 첫 코딩 캠퍼스",81,280,490,26)
+	banner=words(welcome,"",82,361,505,18)
+	banner.modulate=Color("b5efe2")
+	refresh_banner()
+	var main=button(welcome,"실습 시작     ·     Tab",80,418,360,begin.bind(true))
+	main.size.y=62
+	main.add_theme_font_size_override("font_size",22)
+	button(welcome,"캠퍼스   Enter",80,496,204,begin.bind(false))
+	button(welcome,"설정   Esc",296,496,144,preferences.open)
+	words(welcome,"CODE LIFE     /     v0.5.0",81,638,380,15).modulate=Color("b2c9d5")
+	preview_camera()
+
+func refresh_banner():
+	if is_instance_valid(banner):
+		banner.text="%d일차    ·    %s     /     %s" % [chapter()+1,levels[chapter()],tasks[stage][0]]
+
+func preview_camera():
+	camera.position=hero.position+Vector3(-.14,1.26,2.51)
+	camera.look_at(hero.position+Vector3(-1.04,.999,0))
+
+func begin(study):
+	welcome.hide()
+	hero.rotation.y=0
+	hud.show()
+	_process(0.0)
+	if study: toggle()
+	var curtain=CanvasLayer.new()
+	add_child(curtain)
+	curtain.layer=8
+	var tint=ColorRect.new()
+	curtain.add_child(tint)
+	tint.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	tint.color=Color("102c40")
+	tint.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var tween=create_tween()
+	tween.tween_property(tint,"modulate:a",0.0,.23)
+	tween.tween_callback(curtain.queue_free)
+
+func courtyard():
+	for side in [-1,1]:
+		var x=side*4.22
+		for z in [-2.4,6.1]:
+			for j in 4:
+				block(x+side*(j-1.5)*.165,.52,z,.15,.085,2.38,"ad6339")
+			for j in 3:
+				block(x+side*.32,.77+j*.17,z,.09,.14,2.38,"bd7646")
+			for dz in [-.91,.91]:
+				block(x,.445,z+dz,.79,.11,.11,"284550")
+				block(x+side*.3,.63,z+dz,.085,1.17,.085,"284550")
+				block(x-side*.25,.25,z+dz,.085,.48,.085,"284550")
+			for dz in [-.83,0,.83]: obstacles.append(Vector3(x,0,z+dz))
+		for z in [-5,4]:
+			for i in [-1,1]:
+				block(side*3+i*.195,2.68,z,.034,.62,.034,"264957")
+				block(side*3+i*.195,2.68,z+.195,.034,.62,.034,"264957")
+			block(side*3,2.37,z,.54,.08,.54,"294653")
+			block(side*3,.21,z,.32,.42,.32,"294653","pole")
+			block(side*3,3.33,z,.12,.2,.12,"e0aa45","ball")
+		var px=side*3.9
+		for dx in [-.93,.93]:
+			block(px+dx,1.16,.97,.115,2.32,.12,"6c4633")
+			obstacles.append(Vector3(px+dx,0,.97))
+		obstacles.append(Vector3(px,0,.97))
+		block(px,1.52,.97,2.16,1.34,.14,"613f32")
+		block(px,1.52,1.05,1.98,1.16,.05,"b6804a")
+		block(px,2.25,.97,2.36,.17,.52,"245963")
+		for i in 4:
+			var sheet=block(px-.7+i*.46,1.56+sin(i)*.14,1.1,.39,.59,.025,["fff4cd","9fd2c8","efb488","ffecb3"][i])
+			sheet.rotation.z=.12*cos(i*4)
+			block(sheet.position.x,sheet.position.y+.23,1.135,.06,.06,.05,"872937","ball")
+		for x1 in [3,5,7]:
+			for j in 6:
+				var t=j*PI/5
+				block(side*x1+.65*cos(t),4.76+.36*sin(t),-8.14,.34,.19,.29,"ffedca").rotation.z=t-PI/2
+			block(side*x1,3.1,-8.02,1.47,.2,.43,"ac5337")
+			for j in 8:
+				block(side*x1-.61+j*.17,3.26+sin(j)*.034,-8.01,.29,.24,.34,"51914a","ball")
+				block(side*x1-.61+j*.17,3.36,-7.93,.13,.134,.12,"ffd391" if j%2 else "ff8497","ball")
+	for j in 60:
+		var petal=block(randf_range(-7,7),randf_range(.2,6),randf_range(-6,8),.068,.012,.035,"ffe5ba","ball")
+		petal.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		motes.append(petal)
+
+func breeze(dt):
+	clouds.rotation.y+=dt*.012
+	for i in motes.size():
+		var p=motes[i]
+		p.position.y=wrapf(p.position.y-dt*(.39+.17*sin(i)),.07,6.4)
+		p.position.x=wrapf(p.position.x+dt*(.45+.3*cos(tick*2+i)),-7.,7.)
+		p.rotation.z=tick*2+i
+		p.rotation.x=tick+i
+
 
 var leaves=[]
 func foliage():
@@ -159,7 +294,7 @@ func campus():
 		block(x*48,-6,z*48,25,randf_range(13,24),25,["578fa0","558f95"].pick_random(),"ball")
 		if i%3==0:
 			for j in 6:
-				block(x*48+j*2.6,11+sin(j)*1.6,z*48,10,5.5,8,"fffefa","ball")
+				block(x*48+j*2.6,11+sin(j)*1.6,z*48,10,5.5,8,"fffefa","ball").reparent(clouds,false)
 	for i in 100:
 		var a=i*2.4
 		var h=randf_range(2,6)
@@ -206,6 +341,7 @@ func campus():
 			block(side*3,3.1,z,0.72,0.4,0.72,"254955","cone")
 			obstacles.append(Vector3(side*3,0,z))
 	foliage()
+	courtyard()
 	# Academy facade and clock
 	block(0,2.65,-11,17,5.4,5,"f2dcae")
 	block(0,5.42,-11,18,0.22,6,"fff3da")
@@ -283,7 +419,7 @@ void fragment(){ALBEDO=vec3(0.038,0.021,0.033);}"""
 			var lower=rig.find_child("CL_shin" if leg else "CL_forearm",true,false).duplicate()
 			body.add_child(upper)
 			upper.add_child(lower)
-			upper.position=Vector3(s*(0.108 if leg else 0.242),0.815 if leg else 1.232,0)
+			upper.position=Vector3(s*(0.101 if leg else 0.213),0.815 if leg else 1.232,0)
 			lower.position.y=-0.404 if leg else -0.30
 			limbs.append([upper,lower])
 	rig.queue_free()
@@ -303,14 +439,16 @@ func animate(dt,moving,run):
 			first.rotation.x=step*(0.81 if run else 0.52)+bend*0.31
 			second.rotation.x=-bend*(1.35 if run else 0.79)
 		else:
-			first.rotation.z=sign_side*0.096
-			first.rotation.x=-step*0.59-0.18*stride
-			second.rotation.x=0.13+stride*(0.91 if run else 0.38)
-	body.position.y=0.009+0.043*abs(wave)+0.006*sin(tick*3)
+			first.rotation.z=sign_side*(.155+.028*cos(tick*2)+.035*stride)
+			first.rotation.x=-step*0.60-0.24*stride-.084+.035*sin(tick*1.5)
+			second.rotation.x=0.22+stride*(0.91 if run else 0.38)
+	body.position.y=0.011+(.087 if run else .047)*wave*wave+.005*sin(tick*2.7)
+	body.position.x=.024*wave+.007*sin(tick*1.7)*(1-stride)
+	body.rotation.z=.028*wave+.012*sin(tick*1.7)*(1-stride)
 	body.rotation.x=-stride*(0.12 if run else 0.035)
-	body.rotation.y=wave*0.075
+	body.rotation.y=wave*.115+.035*sin(tick*1.33)*(1-stride)
 	head.rotation.y=0.13*sin(tick*1.45)*(1-stride)
-	head.rotation.x=0.043*sin(tick*2)
+	head.rotation.x=.025*sin(tick*2)+stride*.054
 	eyes.visible=fmod(tick,3.71)>0.12
 
 var preferences=preload("res://scripts/settings.gd").new()
@@ -331,6 +469,11 @@ func _input(event):
 			preferences.open()
 			return
 	if preferences.visible: return
+	if welcome.visible:
+		if event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_ENTER,KEY_TAB]:
+			get_viewport().set_input_as_handled()
+			begin(event.keycode==KEY_TAB)
+		return
 	if transcript.visible:
 		if event is InputEventKey and event.pressed and event.keycode==KEY_ESCAPE:
 			get_viewport().set_input_as_handled()
@@ -361,6 +504,11 @@ func near():
 func _process(dt):
 	if lesson.visible or transcript.visible or preferences.visible: return
 	tick+=dt
+	breeze(dt)
+	if welcome.visible:
+		animate(dt,0,false)
+		preview_camera()
+		return
 	marker.position.y=2.3+0.13*sin(tick*3)
 	marker.rotate_y(dt)
 	var dir=Vector3(int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A)),0,int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W))).normalized().rotated(Vector3.UP,yaw)
@@ -417,7 +565,9 @@ func button(parent,msg,x,y,w,action):
 	n.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	for state in ["normal","hover","pressed"]:
 		var style=StyleBoxFlat.new()
-		style.bg_color=Color("146863" if state=="normal" else "238c7c")
+		style.bg_color=Color("155559" if state=="normal" else ("21766d" if state=="hover" else "0d414a"))
+		style.border_color=Color("5bbbad" if state=="normal" else "ffe5a5")
+		style.set_border_width_all(1)
 		style.set_corner_radius_all(9)
 		n.add_theme_stylebox_override(state,style)
 	n.pressed.connect(action)
@@ -489,8 +639,8 @@ var pending={}
 const LIMIT=4194304
 
 func transfer_controls(sheet):
-	button(sheet,"내보내기",22,102,204,choose_file.bind(true))
-	button(sheet,"불러오기",239,102,204,choose_file.bind(false))
+	button(sheet,"내보내기",22,69,204,choose_file.bind(true))
+	button(sheet,"불러오기",239,69,204,choose_file.bind(false))
 	chooser=FileDialog.new()
 	chooser.access=FileDialog.ACCESS_FILESYSTEM
 	chooser.use_native_dialog=true
@@ -681,6 +831,9 @@ func refresh_roster():
 	points_label.text="%s      %d XP      /      실습 %d / 30      ·      시험 %d / 5" % [rank,xp,total,tests]
 	goal.text="%s    ·    %d XP" % [rank,xp]
 	campus_status.text="%d일차    /    %s    ·    %d / 6" % [chapter()+1,levels[chapter()],passed(chapter())]
+	refresh_banner()
+	sun.rotation_degrees=Vector3([-43,-54,-61,-41,-29][chapter()],[-37,-21,12,30,48][chapter()],0)
+	sun.light_color=Color(["fff2d5","ffe9bd","fffaf2","ffdba6","ffb388"][chapter()])
 	get_viewport().world_3d.environment.sky.sky_material.sky_horizon_color=Color(day_colors[chapter()])
 
 func hide_roster():
@@ -779,6 +932,14 @@ func interface():
 	mono.font_names=PackedStringArray(["Consolas"])
 	mono.fallbacks=[font]
 	editor.add_theme_font_override("font",mono)
+	var surface=StyleBoxFlat.new()
+	surface.bg_color=Color("091829")
+	surface.border_color=Color("426579")
+	surface.set_corner_radius_all(12)
+	surface.set_border_width_all(1)
+	surface.set_content_margin_all(13)
+	editor.add_theme_stylebox_override("normal",surface)
+	editor.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
 	editor.add_theme_constant_override("line_spacing",6)
 	editor.caret_multiple=false
 	editor.caret_move_on_right_click=false
@@ -809,7 +970,8 @@ func interface():
 	editor.syntax_highlighter=colors
 	editor.text_changed.connect(changed)
 	words(bg,"실행 결과   /   도움말",401,412,390,16).modulate=Color("75e7c8")
-	output=ui(bg,RichTextLabel.new(),402,452,772,132)
+	panel(bg,400,452,784,131).get_theme_stylebox("panel").border_color=Color("395367")
+	output=ui(bg,RichTextLabel.new(),416,460,752,116)
 	output.add_theme_font_override("normal_font",font)
 	output.add_theme_font_size_override("normal_font_size",18)
 	output.selection_enabled=true
@@ -920,15 +1082,30 @@ func submit(grade=true):
 	if stage>=30: output.text+="    ·    성적 보기에서 다음 수업을 골라 보세요."
 	elif stage%6==5: output.text+="    ·    시간표에서 단원 시험을 볼 수 있어요."
 
+func capture_test(name):
+	var folder=ProjectSettings.globalize_path("user://checks")
+	DirAccess.make_dir_recursive_absolute(folder)
+	get_viewport().get_texture().get_image().save_png(folder.path_join(name))
+
 func verify():
 	await get_tree().create_timer(0.35).timeout
-	get_viewport().get_texture().get_image().save_png(".tools/day30.png")
+	capture_test("title5.png")
+	print("WINDOW ",get_window().size)
+	var tab=InputEventKey.new()
+	tab.keycode=KEY_TAB
+	tab.pressed=true
+	get_viewport().push_input(tab,true)
+	await get_tree().process_frame
+	var direct=lesson.visible and not welcome.visible and editor.has_focus()
+	if lesson.visible: toggle()
+	await get_tree().create_timer(.38).timeout
+	capture_test("day5.png")
 	toggle()
 	await get_tree().create_timer(0.15).timeout
-	var ok=tasks.size()==35 and editor.has_focus() and editor.get_caret_column()==7
+	var ok=direct and get_window().size.x<=1024 and tasks.size()==35 and editor.has_focus() and editor.get_caret_column()==7
 	editor.text='print("파이썬 " + "입문")'
 	await get_tree().process_frame
-	get_viewport().get_texture().get_image().save_png(".tools/click.png")
+	capture_test("click.png")
 	for sample in [7,9,-14,14,16,18]:
 		var col=absi(sample)
 		# The returned rectangle spans the preceding glyph. Its right edge is the insertion point.
@@ -964,7 +1141,7 @@ func verify():
 			return
 		if idx==21:
 			await get_tree().create_timer(0.12).timeout
-			get_viewport().get_texture().get_image().save_png(".tools/lesson20.png")
+			capture_test("lesson20.png")
 		move(1)
 	show_roster()
 	for unit in 5:
@@ -976,7 +1153,7 @@ func verify():
 		show_roster()
 	ok=ok and points_label.text.contains("500 XP")
 	await get_tree().create_timer(0.15).timeout
-	get_viewport().get_texture().get_image().save_png(".tools/term.png")
+	capture_test("term.png")
 	completed.clear()
 	drafts.clear()
 	stage=0
@@ -984,6 +1161,8 @@ func verify():
 	ok=ok and completed.size()==35 and stage==34 and drafts.get(21)==tasks[21][4]
 	hide_roster()
 	preferences.open()
+	preferences.change("brightness",15)
+	preferences.change("window_size",1)
 	preferences.change("size",3)
 	preferences.change("sensitivity",20)
 	preferences.change("blink",0)
@@ -994,9 +1173,14 @@ func verify():
 	preferences.apply_options()
 	ok=ok and preferences.visible and editor.get_theme_font_size("font_size")==26 and not editor.caret_blink
 	ok=ok and not editor.indent_automatic and not editor.auto_brace_completion_enabled and preferences.values.sensitivity==120
+	ok=ok and preferences.values.brightness==115 and preferences.light_filter.visible and preferences.values.window_size==2
+	await get_tree().create_timer(.16).timeout
+	capture_test("lit.png")
+	print("SIZE TEST ",get_window().size," BRIGHTNESS ",preferences.values.brightness)
 	preferences.reset_options()
+	ok=ok and not preferences.light_filter.visible and preferences.values.window_size==1
 	await get_tree().create_timer(0.15).timeout
-	get_viewport().get_texture().get_image().save_png(".tools/settings40.png")
+	capture_test("settings40.png")
 	ok=ok and editor.indent_automatic and editor.caret_blink and editor.auto_brace_completion_enabled
 	ok=check_transfer() and ok
 	preferences.close()

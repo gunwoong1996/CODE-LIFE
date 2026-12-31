@@ -6,9 +6,9 @@
 
 | 경로 | 역할 |
 |---|---|
-| [프로젝트](../game/project.godot) → [시작 장면](../game/Campus.tscn) | Godot 4.4.1, Compatibility 렌더러, 1280×720 기준 |
+| [프로젝트](../game/project.godot) → [시작 장면](../game/Campus.tscn) | Godot 4.4.1, Compatibility 렌더러, 1280×720 논리 해상도에 기본 창 최대 1024×576 |
 | [campus.gd](../game/scripts/campus.gd) | 월드와 학생, 카메라, 수업·시간표, 채점, 파일 이전, 자동 검증 |
-| [settings.gd](../game/scripts/settings.gd) | 설정 UI와 PC별 환경 설정. 저장 데이터 버튼은 campus.gd의 transfer_controls를 호출한다. |
+| [settings.gd](../game/scripts/settings.gd) | 게임 화면 밝기 필터, 창 크기 및 PC별 환경 설정. 저장 데이터 버튼은 campus.gd의 transfer_controls를 호출한다. |
 | [lessons.txt](../game/course/lessons.txt) | 한 줄에 제목, 지시, 시작 코드, 힌트, 풀이, 목표 출력, 필수 구문을 세로줄로 구분한다. 줄바꿈은 문자 그대로 `\n`이다. |
 | [runner.py](../game/course/runner.py) | 내장 Python 프로세스에서 구문 트리를 검사하고 허용한 문법을 실행한다. 출력과 구문 태그 또는 오류를 반환한다. OS 샌드박스가 아니다. |
 | [모델](../game/models/) · [생성기](../tools/models.py) | GLB와 import 설정은 Git에 있다. Blender 4.3.2로 재생성하면 두 모델 파일을 덮어쓴다. 일반 빌드에는 Blender가 필요 없다. |

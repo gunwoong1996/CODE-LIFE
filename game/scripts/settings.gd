@@ -2,7 +2,7 @@ extends CanvasLayer
 
 const DEFAULTS={
 	"size":23, "indent":true, "pairs":true, "blink":true,
-	"fullscreen":false, "sensitivity":100
+	"fullscreen":false, "sensitivity":100, "brightness":100, "window_size":1
 }
 var values=DEFAULTS.duplicate()
 var path="user://settings.cfg"
@@ -10,9 +10,50 @@ var host
 var controls={}
 var status
 var sample
+var light_filter
+var last_window=-1
+const WIDTHS=[896,1024,1152,1280,1440,1600,1920]
+
+func setup_filter():
+	var layer_top=CanvasLayer.new()
+	layer_top.layer=20
+	host.add_child(layer_top)
+	light_filter=ColorRect.new()
+	layer_top.add_child(light_filter)
+	light_filter.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	light_filter.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var mat=ShaderMaterial.new()
+	mat.shader=Shader.new()
+	mat.shader.code="""shader_type canvas_item;
+render_mode unshaded;
+uniform sampler2D screen : hint_screen_texture, filter_nearest;
+uniform float gain=1.0;
+void fragment(){
+	vec3 rgb=textureLod(screen,SCREEN_UV,0.0).rgb;
+	COLOR=vec4(pow(max(rgb,vec3(0.)),vec3(1./gain))*min(1.,gain*.4+.6),1.);
+}"""
+	light_filter.material=mat
+
+func fit_window():
+	var win=get_window()
+	if values.fullscreen:
+		if win.mode!=Window.MODE_FULLSCREEN: win.mode=Window.MODE_FULLSCREEN
+		last_window=-1
+		return
+	if win.mode==Window.MODE_FULLSCREEN: win.mode=Window.MODE_WINDOWED
+	if last_window==values.window_size: return
+	last_window=values.window_size
+	var area=DisplayServer.screen_get_usable_rect(win.current_screen)
+	if area.size.x<=0: return
+	var w=mini(WIDTHS[last_window],mini(area.size.x-48,int((area.size.y-84)*16./9.)))
+	win.mode=Window.MODE_WINDOWED
+	win.size=Vector2i(w,int(w*9./16.))
+	win.position=area.position+(area.size-win.size)/2
+
 
 func setup(game):
 	host=game
+	setup_filter()
 	layer=6
 	if host.testing: path="user://test-settings.cfg"
 	var shade=ColorRect.new()
@@ -33,16 +74,17 @@ func setup(game):
 	switch(code,"자동 들여쓰기","indent",194)
 	switch(code,"괄호 자동 완성","pairs",272)
 	switch(code,"입력 커서 깜빡임","blink",350)
-	var screen=section(base,517,90,467,209,"화면과 조작")
-	switch(screen,"전체 화면   F11","fullscreen",65)
-	stepper(screen,"카메라 감도","sensitivity",133,10)
-	var data=section(base,517,314,467,226,"저장 데이터")
-	host.words(data,"진도와 작성 코드를 파일로 옮길 수 있어요.",22,60,430,17)
+	var screen=section(base,517,90,467,301,"화면과 조작")
+	switch(screen,"전체 화면   F11","fullscreen",54)
+	stepper(screen,"창 크기","window_size",114,1)
+	stepper(screen,"밝기","brightness",174,5)
+	stepper(screen,"카메라 감도","sensitivity",234,10)
+	var data=section(base,517,407,467,133,"저장 데이터")
 	host.transfer_controls(data)
-	host.button(data,"백업 폴더 열기",22,163,421,func(): OS.shell_open(ProjectSettings.globalize_path("user://")))
+	host.button(data,"백업 폴더",303,16,140,func(): OS.shell_open(ProjectSettings.globalize_path("user://")))
 	host.button(base,"기본값 복원",30,563,176,reset_options)
 	host.words(base,"설정만 초기화하며 학습 기록은 유지돼요.",225,570,555,16)
-	host.words(base,"v0.4.0",910,570,90,16).modulate=Color("91aabf")
+	host.words(base,"v0.5.0",910,570,90,16).modulate=Color("91aabf")
 	if not host.testing: read_options()
 	apply_options()
 	hide()
@@ -76,6 +118,14 @@ func read_options():
 func apply_options():
 	values["size"]=clampi(values["size"],16,32)
 	values.sensitivity=clampi(values.sensitivity,30,200)
+	values.brightness=clampi(values.brightness,60,150)
+	values.window_size=clampi(values.window_size,0,WIDTHS.size()-1)
+	light_filter.visible=values.brightness!=100
+	light_filter.material.set_shader_parameter("gain",values.brightness/100.0)
+	controls.brightness.text=str(values.brightness)+"%"
+	var width=WIDTHS[values.window_size]
+	controls.window_size.text="%d×%d" % [width,width*9/16]
+	controls.window_size.add_theme_font_size_override("font_size",16)
 	for key in controls:
 		if values[key] is bool:
 			controls[key].text="켜짐" if values[key] else "꺼짐"
@@ -87,12 +137,7 @@ func apply_options():
 	host.editor.indent_automatic=values.indent
 	host.editor.auto_brace_completion_enabled=values.pairs
 	host.editor.caret_blink=values.blink
-	if not host.testing:
-		var window=get_window()
-		if values.fullscreen and window.mode!=Window.MODE_FULLSCREEN:
-			window.mode=Window.MODE_FULLSCREEN
-		elif not values.fullscreen and window.mode==Window.MODE_FULLSCREEN:
-			window.mode=Window.MODE_WINDOWED
+	fit_window()
 
 func change(key,step):
 	if step==0: values[key]=not values[key]
