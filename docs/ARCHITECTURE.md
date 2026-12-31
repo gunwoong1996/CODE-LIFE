@@ -63,3 +63,5 @@ if ($test.ExitCode -ne 0 -or -not (Select-String -Quiet -Path verify.log -Patter
 플레이어의 머리와 눈 깜빡임 관절은 축소된 두상에 맞춘다. 옷깃은 spine에 고정하고 소매는 어깨와 팔꿈치 사이에서 관절 가중치를 섞는다.
 
 .clsave 형식 2는 35칸 묶음 5개를 저장한다. 각 묶음의 앞 30칸은 실습, 뒤 5칸은 평가다. 각 슬롯은 완료 여부, 작성 코드, 열, 행, 제출 수, 오답 여부 순서다. 형식 1은 앞 35칸을 읽고 추가 통계는 빈 상태로 시작한다.
+
+[suggestions.gd](../game/scripts/suggestions.gd)는 현재 커서 앞의 줄에서 이름을 찾고 내장 함수와 키워드를 더한다. 점 뒤에는 일반 메서드 또는 math 후보를 표시한다. 범위와 자료형 추론은 하지 않는다. --check-campus의 COMPLETION true를 확인한다.

@@ -4,7 +4,7 @@ var hero = Node3D.new()
 var body = Node3D.new()
 var camera = Camera3D.new()
 
-const VERSION="v0.7.0"
+const VERSION="v0.7.1"
 var skin=preload("res://scripts/study_ui.gd").new()
 var hud_bar
 var welcome_bar
@@ -519,6 +519,9 @@ func _input(event):
 			get_viewport().set_input_as_handled()
 			hide_roster()
 		return
+	if lesson.visible and suggestions.handle(event):
+		get_viewport().set_input_as_handled()
+		return
 	if lesson.visible and event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
 		commit_input()
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -694,6 +697,7 @@ var transcript
 var rows=[]
 var points_label
 var campus_status
+var suggestions=preload("res://scripts/suggestions.gd").new()
 var help_buttons=[]
 var header
 var day_colors=["#a6e3ff","#ffe7b9","#b9deff","#f5c9b7","#ffa9a1"]
@@ -1214,6 +1218,8 @@ func interface():
 	run_button=button(bg,"실행",760,594,132,func(): submit(false))
 	send_button=button(bg,"제출    Ctrl + Enter",906,594,278,submit)
 	skin.decorate(send_button,"primary")
+	bg.add_child(suggestions)
+	suggestions.setup(editor,font)
 	add_child(preferences)
 	preferences.setup(self)
 	roster()
@@ -1331,6 +1337,7 @@ func place_cursor(restore):
 	result_state("실행 결과")
 
 func question():
+	suggestions.hide()
 	hint_level=0
 	var task=tasks[stage]
 	hint.text="내 코드 연습장" if playground else task[0]
@@ -1432,6 +1439,69 @@ func capture_test(name):
 	DirAccess.make_dir_recursive_absolute(folder)
 	get_viewport().get_texture().get_image().save_png(folder.path_join(name))
 
+func verify_suggestions():
+	var original=editor.text
+	var ok=true
+	for pair in [["pr","print()"],["score = 7\nprint(sc","score = 7\nprint(score"],["점수 = 9\nㅈㅅ","점수 = 9\n점수"],["ㅊㄹ","print()"],["def total(n):\n    return n\ntot","def total(n):\n    return n\ntotal()"],["items.ap","items.append()"],["math.sq","math.sqrt()"]]:
+		editor.text=pair[0]
+		editor.set_caret_line(editor.get_line_count()-1)
+		editor.set_caret_column(editor.get_line(editor.get_caret_line()).length())
+		suggestions.refresh(true)
+		if not suggestions.visible:
+			print("NO SUGGESTION ",pair[0])
+			ok=false
+			continue
+		var accept_key=InputEventKey.new()
+		accept_key.pressed=true
+		accept_key.keycode=KEY_TAB
+		get_viewport().push_input(accept_key,true)
+		if editor.text!=pair[1]:
+			print("COMPLETION MISMATCH ",editor.text)
+			ok=false
+		if pair[0]=="pr":
+			ok=ok and editor.get_caret_column()==6
+			editor.undo()
+			ok=ok and editor.text=="pr"
+	for sample in ["# pr","print('pr","x = \"pr"]:
+		editor.text=sample
+		editor.set_caret_column(sample.length())
+		suggestions.refresh(true)
+		ok=ok and not suggestions.visible
+	editor.text=""
+	editor.insert_text_at_caret("pri")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	ok=ok and suggestions.visible
+	var escape=InputEventKey.new()
+	escape.keycode=KEY_ESCAPE
+	escape.pressed=true
+	get_viewport().push_input(escape,true)
+	ok=ok and not suggestions.visible and lesson.visible
+	editor.text="s = 2\nprint(s"
+	editor.set_caret_line(1)
+	editor.set_caret_column(7)
+	suggestions.refresh()
+	ok=ok and not suggestions.visible
+	editor.text="pr()"
+	editor.set_caret_column(2)
+	var manual=InputEventKey.new()
+	manual.pressed=true
+	manual.ctrl_pressed=true
+	manual.keycode=KEY_SPACE
+	get_viewport().push_input(manual,true)
+	await get_tree().process_frame
+	ok=ok and suggestions.visible
+	var enter=InputEventKey.new()
+	enter.pressed=true
+	enter.keycode=KEY_ENTER
+	get_viewport().push_input(enter,true)
+	ok=ok and editor.text=="print()" and editor.get_caret_column()==6
+	editor.text=original
+	editor.clear_undo_history()
+	place_cursor(false)
+	print("COMPLETION ",ok)
+	return ok
+
 func verify():
 	await get_tree().create_timer(0.35).timeout
 	capture_test("title5.png")
@@ -1448,6 +1518,7 @@ func verify():
 	toggle()
 	await get_tree().create_timer(0.15).timeout
 	var ok=direct and get_window().size.x<=1024 and tasks.size()==175 and editor.has_focus() and editor.get_caret_column()==7
+	ok=await verify_suggestions() and ok
 	editor.text='print("파이썬 " + "입문")'
 	await get_tree().process_frame
 	capture_test("click.png")

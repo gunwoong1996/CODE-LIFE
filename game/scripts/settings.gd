@@ -1,7 +1,7 @@
 extends CanvasLayer
 
 const DEFAULTS={
-	"size":23, "indent":true, "pairs":true, "blink":true,
+	"size":23, "indent":true, "pairs":true, "blink":true, "suggest":true,
 	"economy":false, "fullscreen":false, "sensitivity":100, "brightness":100, "window_size":1
 }
 var values=DEFAULTS.duplicate()
@@ -73,11 +73,12 @@ func setup(game):
 	sample=host.words(code,'print("안녕!")',24,130,416,23)
 	sample.add_theme_font_override("font",host.editor.get_theme_font("font"))
 	sample.modulate=Color("91e9c6")
-	switch(code,"자동 들여쓰기","indent",188)
-	switch(code,"괄호 자동 완성","pairs",250)
-	switch(code,"입력 커서 깜빡임","blink",312)
+	switch(code,"자동 들여쓰기","indent",170)
+	switch(code,"괄호 자동 완성","pairs",222)
+	switch(code,"입력 커서 깜빡임","blink",274)
+	switch(code,"코드 자동완성","suggest",326)
 	host.skin.rule(code,22,378,420,1)
-	host.words(code,"Ctrl + Enter 제출     ·     Ctrl + Z 되돌리기",22,392,420,16).modulate=Color("b7d3de")
+	host.words(code,"Ctrl + Space 추천   ·   Tab 완성   ·   Esc 닫기",22,392,420,16).modulate=Color("b7d3de")
 	var screen=section(base,517,90,467,322,"화면과 조작")
 	switch(screen,"전체 화면   F11","fullscreen",51)
 	stepper(screen,"창 크기","window_size",103,1)
@@ -141,6 +142,8 @@ func apply_options():
 	controls.sensitivity.text=str(values.sensitivity)+"%"
 	sample.add_theme_font_size_override("font_size",values["size"])
 	host.editor.add_theme_font_size_override("font_size",values["size"])
+	host.suggestions.enabled=values.suggest
+	host.suggestions.hide()
 	host.editor.indent_automatic=values.indent
 	host.editor.auto_brace_completion_enabled=values.pairs
 	host.editor.caret_blink=values.blink
