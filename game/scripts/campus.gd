@@ -4,7 +4,7 @@ var hero = Node3D.new()
 var body = Node3D.new()
 var camera = Camera3D.new()
 
-const VERSION="v0.6.9"
+const VERSION="v0.6.10"
 var skin=preload("res://scripts/study_ui.gd").new()
 var hud_bar
 var welcome_bar
@@ -171,6 +171,7 @@ func opening():
 	main.add_theme_font_size_override("font_size",22)
 	button(welcome,"캠퍼스   Enter",80,496,204,begin.bind(false))
 	button(welcome,"설정   Esc",296,496,144,preferences.open)
+	button(welcome,"자유 실습실     ·     F4",80,555,360,func(): begin(true); switch_practice())
 	words(welcome,"CODE LIFE     /     "+VERSION,81,638,380,15).modulate=Color("b2c9d5")
 	preview_camera()
 
@@ -509,6 +510,12 @@ func _input(event):
 			preferences.open()
 			return
 	if preferences.visible: return
+	if not transcript.visible and event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_F4 and not event.alt_pressed:
+		get_viewport().set_input_as_handled()
+		if welcome.visible: begin(true)
+		elif not lesson.visible: toggle()
+		switch_practice()
+		return
 	if welcome.visible:
 		if event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_ENTER,KEY_TAB]:
 			get_viewport().set_input_as_handled()
@@ -548,6 +555,7 @@ func near():
 	return by_gate() or hero.position.distance_to(Vector3(0,0,-7))<2.9
 
 func _process(dt):
+	if job.is_started(): finish_execution()
 	var reading=lesson.visible or transcript.visible or preferences.visible or (life.visible and not life.room)
 	var dormant=inactive or (DisplayServer.get_name()!="headless" and get_window().mode==Window.MODE_MINIMIZED)
 	var fps=60
@@ -646,25 +654,34 @@ var tip
 var python_path=""
 var save_path="user://progress.cfg"
 var program=""
+const SAMPLE="scores = [72, 88, 96]\nfor score in scores:\n    print(score)"
+var scratch=SAMPLE
+var scratch_pos=Vector2i.ZERO
+var playground=false
+var practice_button
+var target_title
+var run_button
+var job=Thread.new()
+var job_context=[]
 var save_delay=Timer.new()
 var save_note
-const HASH="76f238f606250c87c6beac75dccd35ee99070a13490555936abb6cb64ecce3d0"
+const HASH="7a81e95e5d28752c0a22b3eb6511738ce22749c78d58785bcd41678477b1be50"
 
 func prepare():
 	if testing: save_path="user://sandbox-test.cfg"
 	for row in FileAccess.get_file_as_string("res://course/lessons.txt").split("\n",false):
 		if not row.begins_with("#"):
 			tasks.append(row.strip_edges().replace("\\n","\n").split("|"))
-	program="import base64;exec(base64.b64decode('"+Marshalls.utf8_to_base64(FileAccess.get_file_as_string("res://course/runner.py"))+"'))"
 	if FileAccess.get_sha256("res://python.bin")!=HASH: return
 	var archive=ZIPReader.new()
 	if archive.open("res://python.bin")!=OK: return
-	var folder=ProjectSettings.globalize_path("user://python-3.13.12/")
+	var folder=ProjectSettings.globalize_path("user://python-3.15.3/")
 	DirAccess.make_dir_recursive_absolute(folder)
-	for path in archive.get_files():
-		if not path in ["python.exe","python313.dll","python313.zip","python313._pth","vcruntime140.dll","vcruntime140_1.dll","LICENSE.txt","_socket.pyd","select.pyd","_hashlib.pyd","binascii.pyd","unicodedata.pyd"]: continue
+	for path in archive.get_files()+PackedStringArray(["runner.py"]):
+		if not path in ["python.exe","python315.dll","python315.zip","python315._pth","vcruntime140.dll","vcruntime140_1.dll","LICENSE.txt","_ctypes.pyd","libffi-8.dll","libtommath.dll","unicodedata.pyd","runner.py"]: continue
 		var dest=folder+path
-		var data=archive.read_file(path)
+		var data=FileAccess.get_file_as_bytes("res://course/runner.py") if path=="runner.py" else archive.read_file(path)
+		if data.is_empty(): return
 		if FileAccess.file_exists(dest):
 			var hash=HashingContext.new()
 			hash.start(HashingContext.HASH_SHA256)
@@ -675,6 +692,7 @@ func prepare():
 		stream.store_buffer(data)
 		stream.close()
 	archive.close()
+	program=folder+"runner.py"
 	python_path=folder+"python.exe"
 
 var positions={}
@@ -747,7 +765,7 @@ func snapshot():
 	for i in tasks.size():
 		var pos=positions.get(i,Vector2i.ZERO)
 		slots.append([completed.has(i),drafts.get(i,null),pos.x,pos.y])
-	return {"format":"code-life-python","version":1,"profile":profile.duplicate(),"stage":stage,"slots":slots}
+	return {"format":"code-life-python","version":1,"scratch":scratch,"profile":profile.duplicate(),"stage":stage,"slots":slots}
 
 func index_ok(n,maximum):
 	return typeof(n) in [TYPE_FLOAT,TYPE_INT] and n>=0 and n<=maximum and int(n)==n
@@ -763,6 +781,8 @@ func unpack(data):
 	var slots=data.get("slots")
 	if not slots is Array or slots.size()!=tasks.size(): return {}
 	var record={"stage":int(data.stage),"completed":{},"drafts":{},"positions":{}}
+	record.scratch=data.get("scratch",SAMPLE)
+	if not record.scratch is String: return {}
 	record.profile=read_profile(data.get("profile",{"student":"","style":0}))
 	if record.profile.is_empty(): return {}
 	for i in slots.size():
@@ -807,10 +827,12 @@ func file_selected(path):
 	if pending.is_empty():
 		notify_user("지원하지 않거나 손상된 파일입니다. 현재 진도는 유지됩니다.")
 		return
-	confirm_load.dialog_text="현재 완료   %d / 35     →     불러올 기록   %d / 35\n\n작성 코드와 진도를 교체합니다.\n기존 기록은 자동으로 백업합니다." % [completed.size(),pending.completed.size()]
+	confirm_load.dialog_text="현재 완료   %d / 35     →     불러올 기록   %d / 35\n\n과제와 자유 실습 코드, 진도를 교체합니다.\n기존 기록은 자동으로 백업합니다." % [completed.size(),pending.completed.size()]
 	confirm_load.popup_centered()
 
 func apply_record(record):
+	scratch=record.scratch
+	scratch_pos=Vector2i.ZERO
 	profile=record.profile
 	stage=record.stage
 	completed=record.completed
@@ -839,7 +861,7 @@ func check_transfer():
 	var backup="user://test-backup.clsave"
 	var ok=write_record(file)
 	var record=read_record(file)
-	ok=ok and record.get("stage")==34 and record.completed.size()==35
+	ok=ok and record.get("stage")==34 and record.completed.size()==35 and record.scratch==scratch
 	var bad=snapshot()
 	bad.slots[0][1]=123
 	ok=ok and unpack(bad).is_empty()
@@ -958,6 +980,7 @@ func enroll(unit,exam):
 func go_to(index):
 	commit_input()
 	save_progress()
+	playground=false
 	stage=index
 	question()
 	save_progress()
@@ -973,6 +996,8 @@ func forward():
 func load_progress():
 	var config=ConfigFile.new()
 	if config.load(save_path)==OK:
+		var practice=config.get_value("course","scratch",SAMPLE)
+		if practice is String: scratch=practice
 		var saved=read_profile(config.get_value("course","profile",{}))
 		if not saved.is_empty(): profile=saved
 		stage=clampi(config.get_value("course","stage",0),0,34)
@@ -982,9 +1007,15 @@ func load_progress():
 
 func save_progress():
 	save_delay.stop()
-	drafts[stage]=editor.text
+	var pos=Vector2i(editor.get_caret_column(),editor.get_caret_line())
+	if playground:
+		scratch=editor.text
+		scratch_pos=pos
+	else:
+		drafts[stage]=editor.text
+		positions[stage]=pos
 	var config=ConfigFile.new()
-	positions[stage]=Vector2i(editor.get_caret_column(),editor.get_caret_line())
+	config.set_value("course","scratch",scratch)
 	config.set_value("course","profile",profile)
 	config.set_value("course","positions",positions)
 	config.set_value("course","stage",stage)
@@ -1043,12 +1074,14 @@ func interface():
 	var target=panel(bg,28,277,342,150)
 	target.get_theme_stylebox("panel").bg_color=Color("0a1c2c")
 	skin.rule(target,18,43,306,1)
-	words(target,"목표 출력",17,8,270,16).modulate=Color("75e7c8")
+	target_title=words(target,"목표 출력",17,8,270,16)
+	target_title.modulate=Color("75e7c8")
 	tip=words(target,"",17,51,305,19)
 	tip.size.y=86
 	tip.vertical_alignment=VERTICAL_ALIGNMENT_TOP
 	help_buttons.append(button(bg,"힌트",28,444,152,func(): show_tip(false)))
 	help_buttons.append(button(bg,"풀이 보기",191,444,178,func(): show_tip(true)))
+	practice_button=button(bg,"자유 실습실    F4",28,518,341,switch_practice)
 	previous=button(bg,"← 이전",28,594,132,backward)
 	next_button=button(bg,"다음 문제  →",174,594,195,forward)
 	skin.badge(bg,"code",414,96)
@@ -1087,12 +1120,12 @@ func interface():
 	editor.indent_automatic=true
 	editor.indent_automatic_prefixes=PackedStringArray([":"])
 	editor.auto_brace_completion_enabled=true
-	editor.auto_brace_completion_pairs={"(":")"}
+	editor.auto_brace_completion_pairs={"(":")","[":"]","{":"}"}
 	editor.gutters_draw_line_numbers=true
 	editor.wrap_mode=TextEdit.LINE_WRAPPING_BOUNDARY
 	var colors=CodeHighlighter.new()
-	for keyword in ["if","else","in","for","True","False"]: colors.add_keyword_color(keyword,Color("e7a4ff"))
-	for keyword in ["print","range"]: colors.add_keyword_color(keyword,Color("7cdfff"))
+	for keyword in ["if","else","elif","in","for","True","False","while","break","continue","class","def","return","import","from","as","None","not","and","or","pass"]: colors.add_keyword_color(keyword,Color("e7a4ff"))
+	for keyword in ["print","range","len","list","str","int","float","dict","sum","tuple","set","sorted","enumerate"]: colors.add_keyword_color(keyword,Color("7cdfff"))
 	for quote in ["'",'"']: colors.add_color_region(quote,quote,Color("a1eac0"))
 	colors.add_color_region("#","",Color("91a4b8"),true)
 	colors.symbol_color=Color("d7e9ff")
@@ -1107,7 +1140,7 @@ func interface():
 	output.add_theme_font_size_override("normal_font_size",18)
 	output.selection_enabled=true
 	skin.decorate(button(bg,"코드 초기화",400,594,160,reset_code),"quiet")
-	button(bg,"실행",760,594,132,func(): submit(false))
+	run_button=button(bg,"실행",760,594,132,func(): submit(false))
 	send_button=button(bg,"제출    Ctrl + Enter",906,594,278,submit)
 	skin.decorate(send_button,"primary")
 	add_child(preferences)
@@ -1126,15 +1159,22 @@ func toggle():
 		save_progress()
 		if life.back_to!="": life.resume()
 
+func switch_practice():
+	commit_input()
+	if not save_progress(): return
+	playground=not playground
+	question()
+
 func reset_code():
 	commit_input()
-	if editor.text==tasks[stage][2]:
+	var starter=SAMPLE if playground else tasks[stage][2]
+	if editor.text==starter:
 		editor.grab_focus()
 		return
 	editor.begin_complex_operation()
 	editor.select_all()
 	editor.delete_selection()
-	editor.insert_text_at_caret(tasks[stage][2])
+	editor.insert_text_at_caret(starter)
 	editor.end_complex_operation()
 	place_cursor(false)
 	editor.grab_focus()
@@ -1176,10 +1216,21 @@ func move(delta):
 
 func update_progress():
 	refresh_roster()
+	practice_button.text="수업으로 돌아가기    F4" if playground else "자유 실습실    F4"
+	target_title.text="실행 제한" if playground else "목표 출력"
+	run_button.visible=not playground
+	previous.visible=not playground
+	next_button.visible=not playground
+	send_button.text="실행    Ctrl + Enter" if playground else "제출    Ctrl + Enter"
+	if playground:
+		title.text="자유 실습실    /    Python 3.15.3"
+		header.text="main.py    ·    채점 없이 실행"
+		for b in help_buttons: b.hide()
+		return
 	var exam=stage>=30
 	var label="단원 시험" if exam else "실습 %d / 6" % (stage%6+1)
 	title.text="%d일차    /    %s     ·     %s     %s" % [chapter()+1,levels[chapter()],label,"✓ 완료" if completed.has(stage) else ""]
-	header.text="main.py    /    시험 중에는 힌트와 풀이가 없어요." if exam else "main.py    /    Python 3.13"
+	header.text="main.py    /    시험 중에는 힌트와 풀이가 없어요." if exam else "main.py    /    Python 3.15.3"
 	for b in help_buttons: b.visible=not exam
 	previous.text="시간표" if exam else "← 이전"
 	previous.disabled=stage==0
@@ -1192,7 +1243,10 @@ func place_cursor(restore):
 	var col=line.length()
 	for pair in ['""',"''","()"," )"]:
 		if line.contains(pair): col=line.rfind(pair)+1; break
-	if restore and positions.has(stage):
+	if restore and playground:
+		last=clampi(scratch_pos.y,0,last)
+		col=clampi(scratch_pos.x,0,editor.get_line(last).length())
+	elif restore and positions.has(stage):
 		last=clampi(positions[stage].y,0,last)
 		col=clampi(positions[stage].x,0,editor.get_line(last).length())
 	editor.set_caret_line(last)
@@ -1202,32 +1256,63 @@ func place_cursor(restore):
 
 func question():
 	var task=tasks[stage]
-	hint.text=task[0]
-	guide.text=task[1]
-	tip.text=task[5]
+	hint.text="내 코드 연습장" if playground else task[0]
+	guide.text="리스트, 딕셔너리, 반복문, 함수와 클래스를 연습해 보세요. math 모듈을 쓸 수 있어요. 과제와 별도로 자동 저장돼요." if playground else task[1]
+	tip.text="2초   ·   4,096자\n출력 100회 / 8,000자\n파일·네트워크 사용 불가" if playground else task[5]
 	editor.deselect()
-	editor.text=drafts.get(stage,task[2])
+	editor.text=scratch if playground else drafts.get(stage,task[2])
 	editor.clear_undo_history()
 	place_cursor(true)
 	if lesson.visible: editor.grab_focus.call_deferred()
-	output.text="단원 시험    ·    다시 풀어도 감점은 없어요." if stage>=30 else "코드를 직접 써 보세요. 막히면 힌트를 열어 보세요."
+	if playground: output.text="Ctrl + Enter로 실행하세요. input() 대신 코드 안에서 직접 값을 지정하세요."
+	elif stage>=30: output.text="단원 시험    ·    다시 풀어도 감점은 없어요."
+	else: output.text="코드를 직접 써 보세요. 막히면 힌트를 열어 보세요."
 	update_progress()
 
 func evaluate(source):
 	if python_path.is_empty(): return {"error":"내장 Python을 준비하지 못했어요. 저장 공간을 확인하세요."}
 	if source.strip_edges().is_empty(): return {"error":"먼저 코드를 입력하세요."}
-	if source.length()>1200: return {"error":"1200자까지 입력할 수 있어요."}
+	if source.length()>4096: return {"error":"4096자까지 입력할 수 있어요."}
 	var lines=[]
-	var status=OS.execute(python_path,["-I","-S","-c",program,Marshalls.utf8_to_base64(source)],lines)
+	var status=OS.execute(python_path,["-I","-S",program,Marshalls.utf8_to_base64(source)],lines)
 	if status==0 and lines.size():
 		var parsed=JSON.parse_string(lines[0])
 		if parsed is Dictionary: return parsed
 	return {"error":"내장 Python 실행 실패. 게임을 다시 열어 주세요."}
 
+func _exit_tree():
+	if job.is_started(): job.wait_to_finish()
+
+func finish_execution():
+	if not job.is_started() or job.is_alive(): return
+	var result=job.wait_to_finish()
+	var context=job_context
+	job_context=[]
+	run_button.disabled=false
+	send_button.disabled=false
+	if result==null: result={"error":"실행을 마치지 못했어요."}
+	if context[0]==stage and context[1]==playground and context[2]==editor.text:
+		display_result(result,context[3])
+
 func submit(grade=true):
+	if job.is_started(): return
 	if editor.has_ime_text(): editor.apply_ime()
 	editor.grab_focus()
-	var result=evaluate(editor.text)
+	grade=grade and not playground
+	if testing and not playground:
+		display_result(evaluate(editor.text),grade)
+		return
+	job_context=[stage,playground,editor.text,grade]
+	if job.start(evaluate.bind(editor.text))!=OK:
+		job_context=[]
+		result_state("실행을 시작하지 못했어요","ffad9b")
+		return
+	send_button.disabled=true
+	run_button.disabled=true
+	result_state("실행 중…")
+	output.text=""
+
+func display_result(result,grade):
 	if result.has("error"):
 		result_state("실행 오류","ffad9b")
 		output.text=result.error
@@ -1394,6 +1479,50 @@ void fragment(){ALBEDO=COLOR.rgb;ROUGHNESS=1.;}"""
 		batch.set_instance_transform(i,Transform3D(Basis(Vector3.FORWARD,randf_range(-0.6,0.6)).scaled(Vector3.ONE*randf_range(0.65,1.35)),pos))
 		batch.set_instance_color(i,Color("568e36").lerp(Color("dbee77"),.42*randf()+.29+.15*sin(x*2.)+.14*cos(pos.z*1.7)))
 	grass.multimesh=batch
+
+func verify_practice():
+	var saved_source=editor.text
+	var event=InputEventKey.new()
+	event.pressed=true
+	event.keycode=KEY_F4
+	get_viewport().push_input(event,true)
+	var ok=playground and not help_buttons[0].visible
+	var code="""import math
+class Group:
+    def __init__(self, scores):
+        self.scores = scores
+    def total(self):
+        return sum(self.scores)
+data = {"학점": [1, 2, 3]}
+group = Group(data["학점"])
+i = 0
+while i < 2:
+    i += 1
+print(group.total(), math.sqrt(9), i)
+""".replace("\r", "")
+	editor.text=code
+	submit()
+	while job.is_started(): await get_tree().process_frame
+	ok=ok and output.text=="6 3.0 2" and completed.is_empty()
+	print("PRACTICE ",ok)
+	get_viewport().push_input(event,true)
+	ok=ok and not playground and editor.text==saved_source and scratch==code
+	var portable=snapshot()
+	ok=ok and unpack(portable).scratch==code
+	portable.erase("scratch")
+	ok=ok and unpack(portable).scratch==SAMPLE
+	var memory=evaluate("x = [0] * 20000000")
+	ok=ok and memory.has("error")
+	print("MEMORY ",memory.get("error","missing").left(40))
+	var failure=evaluate("a = []\nprint(a[1])")
+	ok=ok and "IndexError" in failure.get("error","") and "2행" in failure.error
+	ok=ok and "SyntaxError" in evaluate("if True").get("error","")
+	ok=ok and evaluate("import os").has("error") and evaluate("open('x')").has("error")
+	var timeout=evaluate("while True: pass")
+	ok=ok and "TimeoutError" in timeout.get("error","")
+	ok=ok and evaluate("print(42)").get("text")=="42"
+	print("LIMITS ",ok)
+	return ok
 
 func verify_life():
 	await get_tree().process_frame
@@ -1582,6 +1711,8 @@ func verify_life():
 	life.leave()
 	ok=ok and profile.style==2
 	toggle()
+	var practice_ok=await verify_practice()
+	ok=ok and practice_ok
 	for i in 35:
 		go_to(i)
 		editor.text=tasks[i][4]

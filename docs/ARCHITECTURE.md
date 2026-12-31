@@ -15,7 +15,7 @@
 | [study_ui.gd](../game/scripts/study_ui.gd) | 공용 버튼 스타일, 진행 막대와 구분선, 인물 아이콘 배치. 버튼별 스타일 변경은 공유 자원을 직접 수정하지 않고 decorate로 교체한다. |
 | [settings.gd](../game/scripts/settings.gd) | 게임 화면 밝기 필터, 창 크기 및 PC별 환경 설정. 저장 데이터 버튼은 campus.gd의 transfer_controls를 호출한다. |
 | [lessons.txt](../game/course/lessons.txt) | 한 줄에 제목, 지시, 시작 코드, 힌트, 풀이, 목표 출력, 필수 구문을 세로줄로 구분한다. 줄바꿈은 문자 그대로 `\n`이다. |
-| [runner.py](../game/course/runner.py) | 내장 Python 프로세스에서 구문 트리를 검사하고 허용한 문법을 실행한다. 출력과 구문 태그 또는 오류를 반환한다. OS 샌드박스가 아니다. |
+| [runner.py](../game/course/runner.py) | 내장 Python 프로세스에서 구문 트리를 검사하고 허용한 문법을 실행한다. 출력과 구문 태그 또는 오류를 반환한다. 작업 프로세스에 2초와 128MiB 제한을 둔다. OS 샌드박스가 아니다. |
 | [모델](../game/models/) · [생성기](../tools/models.py) | GLB와 import 설정은 Git에 있다. Blender 4.3.2로 재생성하면 두 모델 파일을 덮어쓴다. 일반 빌드에는 Blender가 필요 없다. |
 
 ## 새 Windows PC에서 빌드
@@ -36,7 +36,7 @@ Get-Content verify.log -Tail 10
 if ($test.ExitCode -ne 0 -or -not (Select-String -Quiet -Path verify.log -Pattern 'LIFE true completed=35')) { throw 'Smoke test failed' }
 ```
 
-이 절차는 새 복제본용이다. 기존 EXE를 교체할 때는 별도 이름으로 먼저 빌드하고 검증 후 교체한다. [Python 준비 스크립트](../tools/prepare_python.ps1)는 Python 3.13.12 내장 패키지를 game/python.bin에 내려받고 해시를 확인한다. 편집기에서만 실행할 때는 이 단계 후 game/project.godot을 열고 F5를 누른다.
+이 절차는 새 복제본용이다. 기존 EXE를 교체할 때는 별도 이름으로 먼저 빌드하고 검증 후 교체한다. [Python 준비 스크립트](../tools/prepare_python.ps1)는 Python 3.15.3 내장 패키지를 game/python.bin에 내려받고 해시를 확인한다. 편집기에서만 실행할 때는 이 단계 후 game/project.godot을 열고 F5를 누른다.
 
 ## 렌더링과 구역 전환
 
@@ -53,3 +53,5 @@ if ($test.ExitCode -ne 0 -or -not (Select-String -Quiet -Path verify.log -Patter
 ## 릴리스
 
 [tools/VERSION](../tools/VERSION) 또는 Windows 워크플로 자체가 main에 변경되면 빌드와 릴리스가 시작된다. 새 릴리스에만 사용하지 않은 태그를 지정한다. 워크플로는 EXE 크기와 내보내기 결과를 확인하며 게임 자동 검증은 별도로 실행해야 한다. 문서 검사는 [별도 워크플로](../.github/workflows/handoff.yml)다.
+
+자유 실습 코드는 progress.cfg와 .clsave의 선택 항목 scratch에 기록한다. 이전 파일에 이 항목이 없으면 예제로 시작한다.

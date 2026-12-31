@@ -1,69 +1,173 @@
-# Validated introductory Python subset. Never pass unchecked text to exec.
-import ast as a
-import json, sys, base64, operator
+"""CODE LIFE: restricted learning environment. Not an OS security sandbox."""
+import ast
+import base64
+import builtins
+import json
+import math
+import subprocess
+import sys
+
+MAX_CODE = 4096
+TIMEOUT = 2
+ALLOWED = (
+    ast.Module, ast.Expr, ast.Assign, ast.AugAssign, ast.Load, ast.Store,
+    ast.Name, ast.Constant, ast.Call, ast.keyword, ast.BinOp, ast.UnaryOp,
+    ast.Add, ast.Sub, ast.Mult, ast.Div, ast.Mod, ast.FloorDiv, ast.Pow,
+    ast.USub, ast.UAdd, ast.Not, ast.If, ast.IfExp, ast.BoolOp, ast.And,
+    ast.Or, ast.For, ast.While, ast.Break, ast.Continue, ast.Pass,
+    ast.Compare, ast.Lt, ast.LtE, ast.Gt, ast.GtE, ast.Eq, ast.NotEq,
+    ast.In, ast.NotIn, ast.Is, ast.IsNot, ast.List, ast.Tuple, ast.Set,
+    ast.Dict, ast.Subscript, ast.Slice, ast.Attribute, ast.JoinedStr,
+    ast.FormattedValue, ast.FunctionDef, ast.Return, ast.arguments, ast.arg,
+    ast.ClassDef, ast.ListComp, ast.DictComp, ast.SetComp, ast.comprehension,
+    ast.Import, ast.ImportFrom, ast.alias,
+)
+SAFE_NAMES = (
+    "abs all any bool dict enumerate float int len list max min pow range "
+    "reversed round set sorted str sum tuple zip isinstance ord chr divmod"
+).split()
+
 
 class Feedback(Exception):
     pass
 
-ops={a.Add:operator.add,a.Sub:operator.sub,a.Mult:operator.mul,a.FloorDiv:operator.floordiv,a.Div:operator.truediv,a.Mod:operator.mod}
-allowed=(a.Module,a.Assign,a.Expr,a.Name,a.Load,a.Store,a.Constant,a.Call,a.BinOp,a.UnaryOp,a.USub,a.UAdd,a.If,a.For,a.Compare,a.Lt,a.LtE,a.Gt,a.GtE,a.Eq,a.NotEq,*ops)
 
-def checked(op,l,r):
-    if isinstance(l,str) or isinstance(r,str):
-        if op!='Add' or not isinstance(l,str) or not isinstance(r,str):
-            raise Feedback('문자열끼리는 +로 이어 보세요. 숫자에는 따옴표를 붙이지 않아요.')
-    v=ops[getattr(a,op)](l,r)
-    if (isinstance(v,str) and len(v)>500) or (not isinstance(v,str) and abs(v)>10**12):
-        raise Feedback('계산 결과가 너무 커요. 더 작은 값으로 연습하세요.')
-    return v
+def limit_memory():
+    """Attach this worker to a Windows job before processing student input."""
+    import ctypes as c
 
-class Guard(a.NodeTransformer):
-    def visit_BinOp(self,n):
-        self.generic_visit(n)
-        return a.copy_location(a.Call(a.Name('_calc',a.Load()),[a.Constant(type(n.op).__name__),n.left,n.right],[]),n)
+    class Basic(c.Structure):
+        _fields_ = [
+            ("times", c.c_int64 * 2), ("flags", c.c_uint32),
+            ("working_set", c.c_size_t * 2), ("active", c.c_uint32),
+            ("affinity", c.c_size_t), ("priority", c.c_uint32),
+            ("schedule", c.c_uint32),
+        ]
+
+    class Extended(c.Structure):
+        _fields_ = [
+            ("basic", Basic), ("io", c.c_uint64 * 6),
+            ("process_memory", c.c_size_t), ("other", c.c_size_t * 3),
+        ]
+
+    kernel = c.WinDLL("kernel32", use_last_error=True)
+    kernel.CreateJobObjectW.restype = c.c_void_p
+    job = c.c_void_p(kernel.CreateJobObjectW(None, None))
+    limits = Extended()
+    limits.basic.flags = 0x100  # JOB_OBJECT_LIMIT_PROCESS_MEMORY
+    limits.process_memory = 128 * 1024 * 1024
+    if not (job and kernel.SetInformationJobObject(job, 9, c.byref(limits), c.sizeof(limits))
+            and kernel.AssignProcessToJobObject(job, c.c_void_p(-1))):
+        raise Feedback("실행 메모리 제한을 설정하지 못해 중단했어요. Windows 환경을 확인하세요.")
+
+
+def math_only(name, globals=None, locals=None, fromlist=(), level=0):
+    if name != "math" or level:
+        raise Feedback("현재 가져올 수 있는 모듈은 math예요.")
+    return math
+
+
+def validate(tree):
+    nodes = list(ast.walk(tree))
+    if len(nodes) > 1100:
+        raise Feedback("코드를 더 짧은 예제로 나눠 주세요.")
+    for n in nodes:
+        if type(n) not in ALLOWED:
+            raise Feedback(f"{type(n).__name__} 문법은 아직 이 실습실에서 지원하지 않아요.")
+        if isinstance(n, ast.Constant) and type(n.value) not in (str, int, float, bool, type(None)):
+            raise Feedback("문자열, 숫자, 참·거짓, None을 사용할 수 있어요.")
+        if isinstance(n, ast.Import) and any(alias.name != "math" for alias in n.names):
+            raise Feedback("현재 가져올 수 있는 모듈은 math예요.")
+        if isinstance(n, ast.ImportFrom) and (n.module != "math" or n.level):
+            raise Feedback("from math import sqrt처럼 math 모듈만 사용할 수 있어요.")
+        if isinstance(n, ast.alias) and (n.name == "*" or n.name.startswith("_")):
+            raise Feedback("가져올 함수 이름을 직접 적어 주세요.")
+        if isinstance(n, ast.Attribute) and (n.attr.startswith("_") or n.attr in ("format", "format_map")):
+            raise Feedback("내부 속성은 사용할 수 없어요. 문자열 조합에는 f-string을 써 보세요.")
+        if isinstance(n, ast.Name) and n.id.startswith("__"):
+            raise Feedback("내부 이름은 사용할 수 없어요.")
+        if isinstance(n, (ast.FunctionDef, ast.ClassDef)):
+            if n.decorator_list or (n.name.startswith("__") and n.name != "__init__"):
+                raise Feedback("기본 함수와 __init__을 사용한 클래스로 연습하세요.")
+            if isinstance(n, ast.ClassDef) and (n.bases or n.keywords):
+                raise Feedback("상속이 없는 기본 클래스부터 연습해 보세요.")
+    tags = {type(n).__name__ for n in nodes}
+    if any(isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load) and n.id not in ("print", "range") for n in nodes):
+        tags.add("Read")
+    return sorted(tags)
+
 
 def run(code):
-    if len(code)>1200: raise Feedback('한 번에 1200자까지 연습할 수 있어요.')
-    tree=a.parse(code)
-    nodes=list(a.walk(tree))
-    if len(nodes)>250 or sum(isinstance(n,a.For) for n in nodes)>1:
-        raise Feedback('한 번에 짧은 코드와 for문 한 개만 실행할 수 있어요.')
-    def require(b,msg):
-        if not b: raise Feedback(msg)
-    for n in nodes:
-        require(type(n) in allowed,'이번 실습은 print, 변수, 사칙연산, 비교, if, for와 range만 지원해요.')
-        if isinstance(n,a.Constant):
-            require(type(n.value) in (str,int,bool) and (type(n.value)!=int or abs(n.value)<=10**9),'문자열이나 작은 정수를 입력하세요.')
-        if isinstance(n,a.Name):
-            require(not n.id.startswith('_') and not (isinstance(n.ctx,a.Store) and n.id in ('print','range')),'다른 변수 이름을 사용하세요.')
-        if isinstance(n,a.Call):
-            require(isinstance(n.func,a.Name) and n.func.id in ('print','range') and not n.keywords,'print와 range만 호출할 수 있어요.')
-        if isinstance(n,a.For):
-            require(isinstance(n.iter,a.Call) and n.iter.func.id=='range','for 다음에 in range(...)를 써 보세요.')
-    lines=[]
-    def show(*args):
-        require(len(lines)<40 and all(type(x) in (str,int,bool,float) for x in args),'출력은 문자와 숫자로 40줄까지 가능해요.')
-        line=' '.join(map(str,args))
-        require(len(line)<=500,'한 줄을 더 짧게 출력해 주세요.')
-        lines.append(line)
-    def repeat(*args):
-        r=range(*args)
-        require(len(r)<=30,'반복 횟수를 30회 이내로 줄여 주세요.')
-        return r
-    tags={type(n).__name__ for n in nodes}
-    if any(isinstance(n,a.Name) and isinstance(n.ctx,a.Load) and n.id not in ('print','range') for n in nodes):tags.add('Read')
-    exec(compile(a.fix_missing_locations(Guard().visit(tree)),'main.py','exec'),{'__builtins__':{},'print':show,'range':repeat,'_calc':checked})
-    return {'text':'\n'.join(lines),'tags':sorted(tags)}
+    if len(code) > MAX_CODE:
+        raise Feedback("한 번에 4096자까지 실행할 수 있어요.")
+    tree = ast.parse(code, filename="main.py")
+    tags = validate(tree)
+    output = []
 
-def answer(code):
-    try:return run(code)
-    except Feedback as e:msg=str(e)
-    except IndentationError as e:msg=f'{e.lineno}번째 줄 앞에 공백 네 칸을 넣었는지 확인하세요.'
-    except SyntaxError as e:msg=f'{e.lineno}번째 줄의 괄호, 따옴표, 콜론을 확인하세요.'
-    except NameError as e:msg=f'{e.name} 이름을 찾지 못했어요. 먼저 값을 넣거나 글자라면 따옴표로 감싸세요.'
-    except ZeroDivisionError:msg='0으로 나눌 수 없어요.'
-    except (ValueError,TypeError,OverflowError,RecursionError):msg='계산에 쓰는 값의 종류와 범위를 확인하세요.'
-    return {'error':msg}
+    def show(*args, sep=" ", end="\n"):
+        text = sep.join(map(str, args)) + end
+        output.append(text)
+        if len(output) > 100 or sum(map(len, output)) > 8000:
+            raise Feedback("출력 제한에 도달했어요. print를 100회, 총 8000자 이내로 줄여 주세요.")
 
-if __name__=='__main__':
-    print(json.dumps(answer(base64.b64decode(sys.argv[1]).decode('utf8'))))
+    allowed = {name: getattr(builtins, name) for name in SAFE_NAMES}
+    allowed.update(print=show, __build_class__=builtins.__build_class__, __import__=math_only)
+    env = {"__builtins__": allowed, "__name__": "__main__"}
+    exec(compile(tree, "main.py", "exec"), env)
+    return {"text": "".join(output).removesuffix("\n"), "tags": tags}
+
+
+def worker():
+    try:
+        limit_memory()
+        source = sys.stdin.buffer.read().decode("utf-8")
+        return run(source)
+    except Feedback as exc:
+        return {"error": str(exc)}
+    except Exception as exc:
+        hints = {
+            IndentationError: "같은 블록의 들여쓰기 깊이를 맞춰 보세요.",
+            TabError: "탭과 공백을 섞지 말고 공백으로 맞춰 보세요.",
+            SyntaxError: "괄호, 따옴표와 콜론을 확인하세요.",
+            NameError: "변수나 함수의 이름과 정의 순서를 확인하세요.",
+            UnboundLocalError: "함수 안에서 값을 먼저 대입하세요.",
+            ZeroDivisionError: "0으로 나눌 수 없어요.",
+            IndexError: "첫 위치는 0이에요. 자료의 길이를 확인하세요.",
+            KeyError: "딕셔너리에 해당 키가 있는지 확인하세요.",
+            TypeError: "값의 자료형과 함수에 전달한 인수를 확인하세요.",
+            AttributeError: "이 자료형에 해당 기능이 있는지 확인하세요.",
+            ValueError: "변환할 값이나 함수의 입력 범위를 확인하세요.",
+            RecursionError: "재귀 호출을 멈추는 조건을 확인하세요.",
+            MemoryError: "자료 크기가 너무 커요. 더 작은 값으로 실행하세요.",
+        }
+        line = getattr(exc, "lineno", None)
+        trace = exc.__traceback__
+        while trace:
+            if trace.tb_frame.f_code.co_filename == "main.py":
+                line = trace.tb_lineno
+            trace = trace.tb_next
+        where = f"{line}행  ·  " if line else ""
+        hint = hints.get(type(exc), "오류가 발생한 줄의 식과 입력값을 확인하세요.")
+        return {"error": f"{where}{type(exc).__name__}: {str(exc)[:300]}\n{hint}"}
+
+
+def supervise(encoded):
+    try:
+        code = base64.b64decode(encoded, validate=True)
+        process = subprocess.run(
+            [sys.executable, "-I", "-S", __file__, "--worker"],
+            input=code, capture_output=True, timeout=TIMEOUT,
+            creationflags=subprocess.CREATE_NO_WINDOW,
+        )
+        if process.returncode == 0:
+            return json.loads(process.stdout)
+    except subprocess.TimeoutExpired:
+        return {"error": "TimeoutError: 실행 시간이 2초를 넘었어요.\n반복문 종료 조건과 계산량을 확인하세요."}
+    except (OSError, ValueError):
+        pass
+    return {"error": "실행이 중단됐어요. 데이터 크기와 메모리 사용량을 확인하세요."}
+
+
+if __name__ == "__main__":
+    result = worker() if sys.argv[1] == "--worker" else supervise(sys.argv[1])
+    print(json.dumps(result, ensure_ascii=True))
