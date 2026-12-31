@@ -10,8 +10,8 @@
 | [campus.gd](../game/scripts/campus.gd) | 월드와 학생, 카메라, 수업·시간표, 채점, 파일 이전, 자동 검증 |
 | [student_rig.gd](../game/scripts/student_rig.gd) | Blender 부품을 Skeleton3D에 연결한다. 몸통은 모델 기준, 나머지는 관절 기준 좌표다. 역할별로 GLB 재질 이름을 사용해 색상과 형태를 변경한다. 모델 재생성 시 NPC 색상 검사를 확인한다. |
 | [셰이더](../game/shaders) · [메뉴 아이콘](../game/scripts/menu_icon.gd) | 학생과 외곽선, 구름과 지면 재질, 벡터 메뉴 아이콘 |
-| [college.gd](../game/scripts/college.gd) · [interior.gd](../game/scripts/interior.gd) | 학생증과 대화, 3D 실내를 관리한다. 광장 위 80m에 현재 구역 하나를 생성하고 카메라 원거리 평면을 실내 25m, 거리 37m로 제한한다. 가구는 평면 사각형으로 충돌 검사한다. 퇴실하면 광장 카메라와 위치를 복원하고 실습 중에는 3D를 끈다. |
-| [district.gd](../game/scripts/district.gd) | 대학가와 1층 로비의 3D 구조, 출입 지점과 안내 데스크. 계단 12단의 높이와 폭은 interior.gd의 이동 계산과 함께 수정한다. |
+| [college.gd](../game/scripts/college.gd) · [interior.gd](../game/scripts/interior.gd) | 학생증과 대화, 3D 실내를 관리한다. 광장 위 80m에 현재 구역 하나를 생성하고 카메라 원거리 평면을 실내 25m, 거리 37m로 제한한다. 가구는 평면 사각형으로 충돌 검사한다. 퇴실하면 광장 카메라와 위치를 복원하고 실습 중에는 3D를 끈다. 축제 대화는 현재 단원과 완료한 시험 30~34를 읽고 별도 저장 필드를 만들지 않는다. |
+| [district.gd](../game/scripts/district.gd) | 대학가 건물과 나무를 묶어 interior.gd의 street_view에서 카메라와 인물 사이의 가림을 판정한다. 대학가와 1층 로비의 3D 구조, 출입 지점과 안내 데스크. 계단 12단의 높이와 폭은 interior.gd의 이동 계산과 함께 수정한다. |
 | [settings.gd](../game/scripts/settings.gd) | 게임 화면 밝기 필터, 창 크기 및 PC별 환경 설정. 저장 데이터 버튼은 campus.gd의 transfer_controls를 호출한다. |
 | [lessons.txt](../game/course/lessons.txt) | 한 줄에 제목, 지시, 시작 코드, 힌트, 풀이, 목표 출력, 필수 구문을 세로줄로 구분한다. 줄바꿈은 문자 그대로 `\n`이다. |
 | [runner.py](../game/course/runner.py) | 내장 Python 프로세스에서 구문 트리를 검사하고 허용한 문법을 실행한다. 출력과 구문 태그 또는 오류를 반환한다. OS 샌드박스가 아니다. |

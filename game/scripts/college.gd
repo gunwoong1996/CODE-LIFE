@@ -12,10 +12,48 @@ var popup
 var prompt
 var back_to=""
 var back_pos
+var back_view
 var campus_view
 var notice
 var old_angle=0.
 var old_position=Vector3.ZERO
+var replies=[]
+const EPISODES=["첫 인사","이름표","간식 예산","비 오는 날","마지막 리허설"]
+const BRIEF=[
+	"축제 날 길을 잃은 신입생에게 가장 먼저 무슨 말을 건넬까? 유나와 정문 전광판의 첫 문장을 정해 보렴.",
+	"어제 정한 인사말, 학과마다 다시 작성할 필요는 없겠지? 학과 이름만 바꿀 수 있게 만들어 보자.",
+	"축제 준비팀이 간식비를 물어왔어. 한 봉지 가격과 인원수를 알면 필요한 예산이 나오겠지?",
+	"행사 당일 비가 올 수도 있대. 날씨에 따라 광장과 공학관 중 한 곳을 안내해 주자.",
+	"오늘은 최종 리허설이야. 신입생이 늦게 와도 안내를 볼 수 있게 문장을 여러 번 보여 주면 어떨까?"
+]
+const WORKSHOP=[
+	"안내 문구를 소리 내 읽어 보렴. 글자 한 칸 때문에 ‘입구’와 ‘출구’가 붙어 읽히는 실수를 잡을 수 있어.",
+	"담당자가 바뀌어도 한 군데만 고치면 되도록 이름은 변수에 담자. 안내문이 길수록 효과가 커진단다.",
+	"주문한 빵의 수와 실제 받은 수를 따로 적어 두자. 두 수의 차를 구하면 빠진 수량이 보여.",
+	"날씨가 바뀌는 순간에도 안내는 하나만 보여야 해. 비가 올 때와 그쳤을 때를 각각 시험해 보렴.",
+	"한 번만 읽을 사람을 위해 마지막 안내 뒤에도 첫 문장이 제대로 이어지는지 확인해 보자."
+]
+const LETTERS=[
+	"내가 첫날 정문에서 한참 헤맸거든. 첫 줄에 ‘잘 찾아왔어!’라고 쓰면 어때?",
+	"미술학과 친구도 우리 전광판을 쓰고 싶대! 학과 이름을 담아 둘 변수 이름을 같이 정해 줄래?",
+	"준비팀은 여덟 명인데 빵은 일곱 개야. 아, 또 나를 빼고 셌네. 간식비 계산부터 다시 해 볼까?",
+	"빗방울이 떨어져! 광장 무대가 공학관으로 옮겨지면 정문에서 바로 알려 주자.",
+	"처음 정문에서 만나던 날 기억나? 내일은 우리가 새로 온 친구들한테 길을 알려 주는 거야."
+]
+const NOTES=[
+	"좋아. 난 그 아래에 ‘공학관은 광장 건너편’이라고 쓸게. 이제 나처럼 헤매진 않겠지?",
+	"department라고 적어 두니까 다른 친구도 바로 알아보네. 내 이름도 담당자 칸에 넣어 줘!",
+	"빵 한 개가 1,200원이니까 여덟 개면 9,600원! 남는 돈으로 안내판에 붙일 별 스티커를 사자.",
+	"비가 그쳤을 때도 시험해 보자. 그때는 다시 광장이라고 나와야 하니까.",
+	"전광판이 한 바퀴 돌 때마다 첫 줄에서 내가 웃게 돼. ‘잘 찾아왔어!’ 그 말, 나한테도 꼭 필요했거든."
+]
+const DONE=[
+	"첫 줄에 불이 들어왔어. 정문 앞에서 누군가 손을 흔들었어!",
+	"이제 다른 학과에서도 이름표만 바꿔서 쓸 수 있어.",
+	"간식 예산표를 붙였어. 이번엔 준비팀 모두가 빵을 받았대.",
+	"비가 오자 안내 장소가 바뀌었어. 우산을 쓴 친구들이 바로 공학관으로 향했어.",
+	"마지막 안내 문장이 끝나고 다시 첫 인사가 나타났어."
+]
 const TIPS=[
 	"print() 안에 따옴표로 감싼 문장을 넣어 보렴.",
 	"변수는 이름표란다. 왼쪽에 이름, 오른쪽에 값을 써 봐.",
@@ -62,6 +100,7 @@ func leave():
 func study():
 	if room:
 		back_to=room.zone
+		back_view=Vector3(room.angle,room.elevation,room.distance)
 		back_pos=host.hero.position if room.elapsed<0 else room.seat+Vector3(0,0,1.)
 	leave()
 	host.toggle()
@@ -85,6 +124,7 @@ func open(place):
 		host.hero.position=room.position+Vector3(0,1.92,-2.81)
 		host.hero.rotation.y=PI
 	elif origin=="" and place=="street":
+		room.angle=PI
 		host.hero.position=room.position+Vector3(0,0,-6.37)
 		host.hero.rotation.y=PI
 	room.follow()
@@ -94,13 +134,17 @@ func open(place):
 	host.words(tag,"%d일차   ·   %s   /   실습 %d of 6" % [host.chapter()+1,host.levels[host.chapter()],host.passed(host.chapter())],18,43,302,16)
 	host.button(self,"광장으로   Esc",1052,26,200,leave)
 	prompt=host.button(self,"WASD 이동     ·     Tab 실습",381,639,518,interact)
-	popup=host.panel(self,112,491,1056,183)
+	replies.clear()
+	popup=host.panel(self,112,411,1056,263)
 	speaker=host.words(popup,"",32,16,745,20)
 	speaker.modulate=Color("ffce7c")
 	dialog=host.words(popup,"",32,66,985,21)
 	dialog.size.y=94
 	dialog.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	host.button(popup,"닫기    F",865,12,160,dismiss)
+	replies.append(host.button(popup,"축제 준비 이야기    1",32,184,306,answer.bind(0)))
+	replies.append(host.button(popup,"수업 이야기    2",355,184,306,answer.bind(1)))
+	replies.append(host.button(popup,"다시 듣기    3",678,184,344,answer.bind(2)))
 	popup.hide()
 	if place=="intro":
 		show_message("입학 첫날   ·   새로 온 메시지","%s 학생, 입학을 축하해요! 지도 교수 한솔입니다. 오른쪽 문에서 F를 눌러 나와 대학가를 따라 정문으로 오세요. 집 컴퓨터에서도 바로 실습할 수 있어요." % host.profile.student)
@@ -110,13 +154,55 @@ func resume():
 	back_to=""
 	open(place)
 	host.hero.position=back_pos
+	room.angle=back_view.x
+	room.elevation=back_view.y
+	room.distance=back_view.z
 	room.follow()
 
 func show_message(title,text):
+	for reply in replies: reply.visible=false
+	popup.position.y=491
+	popup.size.y=183
 	speaker.text=title
 	dialog.text=text
 	prompt.hide()
 	popup.show()
+
+func story():
+	var unit=host.chapter()
+	var professor=page=="class"
+	var who="한솔 교수" if professor else "동기 유나"
+	var title="%s    /    축제 전광판 %d화   ·   %s" % [who,unit+1,EPISODES[unit]]
+	var greeting=(BRIEF if professor else LETTERS)[unit]
+	if host.completed.has(30+unit):
+		greeting=DONE[unit]
+		if exam_count()==5:
+			greeting="축제 개막    ·    "+("다섯 수업에서 배운 걸 모두 썼구나. 저기 첫 인사를 보고 웃는 학생이 보이니?" if professor else "전광판에 우리 이름이 떴어! "+(host.profile.student if host.profile.student else "너")+" 덕분에 첫날의 내가 환영받은 기분이야.")
+	elif host.passed(unit)==6:
+		greeting="연습이 끝났어. 시간표에서 단원 시험에 도전해 봐. 통과하면 전광판에 별이 하나 켜져!"
+	elif host.period==1:
+		greeting="벌써 오후네. "+greeting
+	show_message(title,greeting)
+	popup.position.y=411
+	popup.size.y=263
+	for reply in replies: reply.show()
+
+func exam_count():
+	var count=0
+	for i in 5:
+		if host.completed.has(30+i): count+=1
+	return count
+
+func answer(index):
+	var unit=host.chapter()
+	if index==2:
+		story()
+	elif index==0:
+		var line=WORKSHOP[unit] if page=="class" else NOTES[unit]
+		if page=="class": line+="  "+("시험 통과를 축하해!" if host.completed.has(30+unit) else "전광판은 실습실 앞쪽에서 확인할 수 있어.")
+		dialog.text="전광판 별   %d / 5\n%s" % [exam_count(),line]
+	else:
+		dialog.text=(TIPS if page=="class" else CHATS)[unit]
 
 func dismiss():
 	popup.hide()
@@ -140,8 +226,7 @@ func interact():
 		"bed":
 			show_message("침대   ·   잠깐 쉬기","잠깐 눈을 붙였다. 오늘은 ‘%s’까지 해 볼까?\n실습을 세 개 마치면 오후, 시험을 통과하면 저녁이 된다." % host.tasks[host.stage][0])
 		"talk":
-			if page=="class": show_message("한솔 교수",TIPS[host.chapter()])
-			else: show_message("동기 유나",CHATS[host.chapter()])
+			story()
 		"pc":
 			prompt.hide()
 			room.sit(action)
@@ -150,16 +235,25 @@ func interact():
 func handle(event):
 	if room and room.elapsed<0 and not popup.visible:
 		if event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_RIGHT:
-			room.angle=clamp(room.angle-event.relative.x*.00005*host.preferences.values.sensitivity,-.54,.54)
+			var turn=event.relative*.00005*host.preferences.values.sensitivity
+			if room.zone=="street":
+				room.angle=wrapf(room.angle-turn.x,-PI,PI)
+				room.elevation=clampf(room.elevation+turn.y,.13,.94)
+			else:
+				room.angle=clampf(room.angle-turn.x,-.54,.54)
 		if event is InputEventMouseButton and event.pressed:
 			if event.button_index==MOUSE_BUTTON_WHEEL_UP: room.distance=max(.69,room.distance-.06)
 			if event.button_index==MOUSE_BUTTON_WHEEL_DOWN: room.distance=min(1.15,room.distance+.06)
 	if not event is InputEventKey or not event.pressed or event.echo: return
-	if event.keycode==KEY_TAB:
+	if room and popup.visible and replies[0].visible and event.keycode in [KEY_1,KEY_2,KEY_3]:
+		answer(event.keycode-KEY_1)
+	elif event.keycode==KEY_TAB:
 		study()
 	elif event.keycode==KEY_ESCAPE:
 		if room and popup.visible: dismiss()
 		else: leave()
+	elif room and room.zone=="street" and event.keycode==KEY_Q:
+		room.angle=wrapf(room.angle+PI,-PI,PI)
 	elif room and event.keycode==KEY_F: interact()
 	else: return
 	host.get_viewport().set_input_as_handled()
@@ -171,7 +265,9 @@ func advance(dt):
 		return
 	room.advance(dt)
 	var action=room.nearby()
-	prompt.text="F    "+action[1] if not action.is_empty() else "WASD 이동   ·   우클릭 시점   ·   F 대화/사용   ·   Tab 실습"
+	var guide="WASD 이동   ·   우클릭 시점   ·   F 대화/사용   ·   Tab 실습"
+	if room.zone=="street": guide="우클릭 드래그 360°   ·   Q 뒤돌아보기   ·   F 출입"
+	prompt.text="F    "+action[1] if not action.is_empty() else guide
 
 func student_card():
 	old_angle=host.hero.rotation.y

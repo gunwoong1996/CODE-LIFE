@@ -159,7 +159,7 @@ func opening():
 	main.add_theme_font_size_override("font_size",22)
 	button(welcome,"캠퍼스   Enter",80,496,204,begin.bind(false))
 	button(welcome,"설정   Esc",296,496,144,preferences.open)
-	words(welcome,"CODE LIFE     /     v0.6.5",81,638,380,15).modulate=Color("b2c9d5")
+	words(welcome,"CODE LIFE     /     v0.6.7",81,638,380,15).modulate=Color("b2c9d5")
 	preview_camera()
 
 func refresh_banner():
@@ -913,7 +913,14 @@ func refresh_roster():
 	elif period==1:
 		sun.rotation_degrees=Vector3(-54,22,0)
 		sun.light_color=Color("fff5df")
-	rig.lighting(sun)
+	env.sky.sky_material.set_shader_parameter("dusk",float(period==2))
+	env.ambient_light_color=Color("c6b8df" if period==2 else "d6e5ff")
+	env.ambient_light_energy=.39 if period==2 else .47
+	mats["41809c"].albedo_color=Color("ffc16f" if period==2 else "41809c")
+	for key in ["41809c","ffe49a"]:
+		mats[key].emission_enabled=period==2
+		mats[key].emission=Color("ffb758")
+		mats[key].emission_energy_multiplier=.42
 	env.sky.sky_material.set_shader_parameter("horizon",Vector3(horizon.r,horizon.g,horizon.b))
 	var overcast=chapter()==2
 	env.sky.sky_material.set_shader_parameter("storm",float(overcast))
@@ -1374,7 +1381,37 @@ func verify_life():
 	hero.position=Vector3(0,0,9.3)
 	get_viewport().push_input(entrance,true)
 	ok=ok and life.page=="street"
-	for i in 124: life.room.move_by(Vector3(0,0,.1))
+	var street=life.room
+	var drag=InputEventMouseMotion.new()
+	drag.button_mask=MOUSE_BUTTON_MASK_RIGHT
+	drag.relative=Vector2(PI/(.00005*preferences.values.sensitivity),0)
+	var reverse=InputEventKey.new()
+	reverse.keycode=KEY_Q
+	reverse.pressed=true
+	var camera_ok=street.relative_motion(Vector3.FORWARD).z>.99
+	get_viewport().push_input(drag,true)
+	street.follow()
+	camera_ok=camera_ok and camera.position.z>hero.position.z
+	get_viewport().push_input(reverse,true)
+	street.follow()
+	camera_ok=camera_ok and camera.position.z<hero.position.z
+	for step in 32:
+		drag.relative=Vector2(PI/(16*.00005*preferences.values.sensitivity),0)
+		get_viewport().push_input(drag,true)
+		street.follow()
+		var forward=-camera.global_basis.z
+		forward.y=0
+		camera_ok=camera_ok and forward.normalized().dot(street.relative_motion(Vector3.FORWARD))>.999
+	# Verify that a wall behind the camera cuts away and returns when we turn.
+	street.angle=PI/2
+	street.follow()
+	var hidden=street.blockers.filter(func(entry): return not entry[0].visible)
+	street.angle=PI
+	street.follow()
+	camera_ok=camera_ok and not hidden.is_empty() and hidden.any(func(entry): return entry[0].visible)
+	print("ORBIT ",camera_ok)
+	ok=ok and camera_ok
+	for i in 124: life.room.move_by(street.relative_motion(Vector3.FORWARD)*.1)
 	for i in 35: life.room.move_by(Vector3(-.1,0,0))
 	life.interact()
 	ok=ok and life.page=="home"
@@ -1403,7 +1440,14 @@ func verify_life():
 			ok=ok and start!=life.room.actor.position
 			hero.position=life.room.actor.global_position+Vector3.RIGHT
 			life.interact()
-			ok=ok and life.popup.visible
+			ok=ok and life.popup.visible and life.replies[0].visible
+			var greeting=life.dialog.text
+			life.answer(0)
+			ok=ok and life.dialog.text!=greeting
+			life.answer(1)
+			ok=ok and life.dialog.text!=greeting
+			life.answer(2)
+			ok=ok and life.dialog.text==greeting
 			life.dismiss()
 	# Walk around the right side of the desks, then approach a chair.
 	hero.position=life.room.position+Vector3(4.4,0,-2.8)
@@ -1453,6 +1497,23 @@ func verify_life():
 		submit()
 		if not completed.has(i): print("FAILED TASK ",i,output.text)
 	ok=ok and completed.size()==35 and period==2 and check_transfer() and profile.style==2
+	toggle()
+	life.open("lab")
+	life.story()
+	var finale=life.dialog.text.contains("축제 개막") and life.exam_count()==5
+	for day in 5:
+		stage=30+day
+		life.story()
+		finale=finale and life.speaker.text.contains(life.EPISODES[day])
+		for choice in 3:
+			life.answer(choice)
+			finale=finale and not life.dialog.text.is_empty()
+	life.leave()
+	life.open("street")
+	var dusk=mats["ffe49a"].emission_enabled and life.room.blockers.size()>10
+	life.leave()
+	print("STORY ",finale," DUSK ",dusk)
+	ok=ok and finale and dusk
 	print("LIFE ",ok," completed=",completed.size())
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
 	get_tree().quit(0 if ok else 1)

@@ -24,6 +24,35 @@ var walking_time=0.
 var saved_far
 var saved_env
 var angle=0.
+var elevation=.49
+var blockers=[]
+var last_view=[]
+
+func register_group(first,bounds):
+	var group=Node3D.new()
+	var end=get_child_count()
+	add_child(group)
+	for child in get_children().slice(first,end):
+		child.reparent(group,false)
+	blockers.append([group,bounds])
+
+func street_view():
+	var center=game.hero.position+Vector3.UP*1.13
+	var arm=Vector3(0,sin(elevation),cos(elevation)).rotated(Vector3.UP,angle)
+	var eye=center+arm*5.93*distance
+	game.camera.position=eye
+	game.camera.look_at(center)
+	# Only cut away foreground objects between the camera and the player.
+	if last_view==[center,eye]: return
+	last_view=[center,eye]
+	for pair in blockers:
+		var from=eye-position
+		var to=center-position
+		pair[0].visible=not (pair[1].intersects_segment(from,to)!=null or pair[1].intersects_segment(from,to+Vector3.UP*.78)!=null)
+
+func relative_motion(dir):
+	return dir.rotated(Vector3.UP,angle) if zone=="street" else dir
+
 var distance=1.
 
 func piece(x,y,z,w,h,d,c,kind="box"):
@@ -184,6 +213,14 @@ func build(owner_game,place):
 		piece(-.25,2.28,-3.54,4.65,2.07,.11,"205454")
 		label("Python    /    "+game.levels[game.chapter()],-.25,2.55,-3.45,.008)
 		label("print('Hello, campus!')",-.25,1.95,-3.45,.0058)
+		if zone=="lab":
+			piece(-.25,3.96,-3.56,4.79,.81,.15,INK)
+			var stars=""
+			for index in 5:
+				var lit=game.completed.has(30+index)
+				stars+="★  " if lit else "☆  "
+			var board=label("축제 전광판    "+stars,-.25,3.97,-3.44,.0058)
+			board.modulate=Color("ffdc88")
 		for x in [-3.86,-.95,1.96]: desk(x,-.54,zone=="lab")
 		visitor(zone=="class")
 	follow()
@@ -222,11 +259,12 @@ func follow():
 	var p=game.hero.position
 	var focus=position+Vector3(p.x*.78,.97,p.z*.76-.42)
 	if zone=="street":
-		focus=Vector3(p.x*.83,p.y+1.06,p.z-.82)
+		street_view()
+		return
 	elif zone=="lobby":
 		focus.y=p.y+.94
 	var safe_angle=clamp(angle,(-5.55-focus.x)/6.7,(5.55-focus.x)/6.7)
-	var offset=Vector3(0,3.24,5.22) if zone=="street" else Vector3(0,4.43,5.73)
+	var offset=Vector3(0,4.43,5.73)
 	game.camera.position=focus+offset.rotated(Vector3.UP,safe_angle)*distance
 	game.camera.look_at(focus)
 
@@ -266,6 +304,7 @@ func move_by(delta):
 func advance(dt):
 	walking_time+=dt
 	var dir=Vector3(int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A)),0,int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W))).normalized()
+	dir=relative_motion(dir)
 	var run=Input.is_key_pressed(KEY_SHIFT)
 	if dir.length()>0:
 		game.hero.rotation.y=lerp_angle(game.hero.rotation.y,atan2(-dir.x,-dir.z),min(1.,dt*14.))

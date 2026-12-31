@@ -8,50 +8,96 @@ const ROSE="b74736"
 
 static func street(r):
 	r.game.camera.environment=null
-	r.game.camera.far=37.
+	r.game.camera.far=45.
+	# Both ends of the lane are visible with the free orbit camera.
+	for i in 18:
+		var a=TAU*i/18
+		r.piece(24*cos(a),-1.8,24*sin(a),18,9+5*sin(a*3),15,["548c91","639c89","8ab770"][i%3],"ball")
+	r.piece(0,-.14,13,27,.17,4,"579eac")
+	for i in 13:
+		r.piece(i*1.5-9,.54,9.86,.12,1.1,.15,COAL)
+	for y in [.34,.98]: r.piece(0,y,9.86,19,.11,.13,PINE)
+	for i in 9:
+		var x=i*2.15-8.6
+		r.piece(x,.72,15,.94,4.3+cos(i*1.65),1.14,"387964","ball")
+	for i in 2:
+		r.piece(-6+12*i,3.1,17,2.7,6.4,2.7,CREAM,"pole")
+		r.piece(-6+12*i,7.48,17,3.73,3,3.73,ROSE,"cone")
 	r.piece(0,-.32,0,32,.5,32,"82ab64")
-	r.piece(0,-.056,0,10,.1,24,"d9bc91")
-	for i in 24:
+	r.piece(0,-.056,0,10,.1,20,"d9bc91")
+	for i in 22:
 		r.piece(0,-.027,i-11.5,5.8,.05,.975,["ccab85","dbbc92","d2b38f"][i%3])
 	for s in [-1,1]:
 		r.piece(s*3,.035,0,.18,.074,23,CREAM)
 		for i in 3:
+			var first=r.get_child_count()
 			var z=6-i*5.4
 			var facade=["e9ae7a","ffdf9c","acd2c1"][(i+(1 if s>0 else 0))%3]
 			var trim=[PINE,ROSE,"497490"][i]
 			r.piece(s*6.98,2.52,z,4.6,5.1,5.25,facade)
 			r.piece(s*6.98,5.15,z,5.2,.28,5.44,CREAM)
-			r.piece(s*6.98,5.47,z,5.32,.54,5.52,trim)
+			r.piece(s*6.98,5.47,z,5.32,.32,5.52,trim)
+			for side in [-1,1]:
+				r.piece(s*6.98+side*1.27,6.24,z,3.12,.19,5.5,trim).rotation.z=-side*.49
+			r.piece(s*6.98,6.99,z,.26,.24,5.57,BRASS)
+			r.piece(s*7.91,6.89,z-.92,.53,2.11,.57,ROSE)
+			r.piece(s*7.91,7.91,z-.92,.69,.17,.73,CREAM)
 			for j in [-1,1]:
 				for y in [1.46,3.86]:
 					r.piece(s*4.67,y,z+1.44*j,.14,1.65,1.44,CREAM)
-					r.piece(s*4.55,y,z+1.44*j,.1,1.43,1.24,"39768a")
+					r.piece(s*4.55,y,z+1.44*j,.1,1.43,1.24,"ffe49a" if r.game.period==2 else "39768a")
 					r.piece(s*4.47,y,z+1.44*j,.08,1.46,.075,CREAM)
 					r.piece(s*4.47,y+.21,z+1.44*j,.08,.072,1.25,CREAM)
+				r.piece(s*4.31,3.06,z+j*1.44,.4,.23,1.54,ROSE)
+				for k in 5:
+					r.piece(s*4.28,3.24,z+j*1.44+(k-2)*.28,.33,.26,.37,"5d9947","ball")
+					r.piece(s*4.13,3.34,z+j*1.44+(k-2)*.28,.16,.18,.18,["ff9883","fff2a3","fda1ba"][k%3],"ball")
 			r.piece(s*4.61,1.15,z,.21,2.3,1.19,trim)
 			r.piece(s*4.45,1.08,z+.32,.13,.13,.13,BRASS,"ball")
+			r.piece(s*4.3,1.96,z-.76,.29,.43,.28,"ffe49a")
+			r.piece(s*4.3,2.22,z-.76,.38,.21,.39,COAL,"cone")
+			if r.game.period==2 and i==1:
+				var glow=OmniLight3D.new()
+				r.add_child(glow)
+				glow.position=Vector3(s*3.8,1.96,z-.76)
+				glow.omni_range=4.
+				glow.light_energy=.76
+				glow.light_color=Color("ffbd71")
+			r.register_group(first,AABB(Vector3(4.14 if s>0 else -9.9,0,z-2.75),Vector3(5.76,8.1,5.5)))
+			var shade_start=r.get_child_count()
 			for j in 11:
 				r.piece(s*4.12,2.68,z+(j-5)*.42,1.39,.12,.419,trim if j%2==0 else CREAM).rotation.z=s*.29
+			r.register_group(shade_start,AABB(Vector3(3.32 if s>0 else -4.85,2.35,z-2.4),Vector3(1.53,.73,4.8)))
 			if s==-1 and i==0:
 				r.item("home","자취방으로",-3.72,z)
-				r.label("나의 자취방",-3.52,3.08,z,.0055)
+				r.label("나의 자취방",-3.52,3.08,z,.0055).billboard=BaseMaterial3D.BILLBOARD_ENABLED
 				r.piece(-3.83,.021,z,1.31,.042,1.78,ROSE)
+
 		for z in [-6.8,-1.93,3.28]:
+			var tree_start=r.get_child_count()
 			var x=3.37*s
 			r.piece(x,1.34,z,.19,2.68,.19,"804e38","pole")
 			r.solid(x,z,.36,.36)
 			for j in 4:
 				r.piece(x+.58*cos(j*1.7),2.85+j*.24,z+.49*sin(j*1.7),1.74,1.48,1.81,["387951","529657","7fb850","b6d761"][j],"ball")
+			for k in 7:
+				var a=TAU*k/7
+				r.piece(x+.99*cos(a),3.25+.52*sin(3*a),z+.99*sin(a),.89,.64,.85,["81bd60","a8ce68","f2ac9b"][k%3],"ball")
+			r.register_group(tree_start,AABB(Vector3(x-1.34,1.85,z-1.34),Vector3(2.68,2.82,2.68)))
+		var column_start=r.get_child_count()
 		r.piece(s*2.51,1.85,-8.64,.76,3.7,.78,CREAM)
 		r.piece(s*2.51,3.68,-8.64,1.14,.27,1.12,PINE)
 		r.piece(s*2.51,4.08,-8.64,.61,.61,.61,BRASS,"ball")
 		r.piece(s*5.89,.74,-8.64,6.2,1.48,.44,"cf9361")
 		r.piece(s*5.89,1.54,-8.64,6.3,.17,.6,CREAM)
+		r.register_group(column_start,AABB(Vector3(1.85 if s>0 else -9.2,0,-9.24),Vector3(7.35,4.48,1.21)))
 		for i in 5:
 			r.piece(s*(2+i*1.7),1,-12,.94,5+sin(i),1.6,"347760","ball")
+	var arch_start=r.get_child_count()
 	r.piece(0,3.33,-8.69,4.8,.73,.39,PINE)
 	r.piece(0,3.76,-8.69,5.56,.13,.62,BRASS)
 	r.label("코드대학교    ·    정문",0,3.33,-8.45,.007)
+	r.register_group(arch_start,AABB(Vector3(-2.84,2.8,-9.2),Vector3(5.68,1.18,1.12)))
 	r.item("gate","정문으로 들어가기",0,-7.5)
 
 static func lobby(r):
