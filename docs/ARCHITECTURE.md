@@ -10,6 +10,7 @@
 | [campus.gd](../game/scripts/campus.gd) | 월드와 학생, 카메라, 수업·시간표, 채점, 파일 이전, 자동 검증 |
 | [student_rig.gd](../game/scripts/student_rig.gd) | Blender 부품을 Skeleton3D에 연결한다. 몸통은 모델 기준, 나머지는 관절 기준 좌표다. |
 | [셰이더](../game/shaders) · [메뉴 아이콘](../game/scripts/menu_icon.gd) | 학생과 외곽선, 구름과 지면 재질, 벡터 메뉴 아이콘 |
+| [college.gd](../game/scripts/college.gd) · [interior.gd](../game/scripts/interior.gd) | 학생증, 대화, 실내 2D 장면을 담당한다. 실습과 실내에서는 광장 3D를 끈다. |
 | [settings.gd](../game/scripts/settings.gd) | 게임 화면 밝기 필터, 창 크기 및 PC별 환경 설정. 저장 데이터 버튼은 campus.gd의 transfer_controls를 호출한다. |
 | [lessons.txt](../game/course/lessons.txt) | 한 줄에 제목, 지시, 시작 코드, 힌트, 풀이, 목표 출력, 필수 구문을 세로줄로 구분한다. 줄바꿈은 문자 그대로 `\n`이다. |
 | [runner.py](../game/course/runner.py) | 내장 Python 프로세스에서 구문 트리를 검사하고 허용한 문법을 실행한다. 출력과 구문 태그 또는 오류를 반환한다. OS 샌드박스가 아니다. |
@@ -27,10 +28,10 @@ $engine = '.\.tools\Godot_v4.4.1-stable_win64_console.exe'
 if ($LASTEXITCODE) { throw 'Import failed' }
 & $engine --headless --path game --export-release Windows ../dist/CodeLife.exe
 if ($LASTEXITCODE) { throw 'Export failed' }
-$test = Start-Process .\dist\CodeLife.exe -ArgumentList '--log-file verify.log -- --check-campus' -WindowStyle Hidden -PassThru
+$test = Start-Process .\dist\CodeLife.exe -ArgumentList '--headless --log-file verify.log -- --check-life' -WindowStyle Hidden -PassThru
 if (-not $test.WaitForExit(60000)) { throw 'Test timeout' }
 Get-Content verify.log -Tail 10
-if ($test.ExitCode -ne 0 -or -not (Select-String -Quiet -Path verify.log -Pattern 'CHECK true completed=35')) { throw 'Smoke test failed' }
+if ($test.ExitCode -ne 0 -or -not (Select-String -Quiet -Path verify.log -Pattern 'LIFE true completed=35')) { throw 'Smoke test failed' }
 ```
 
 이 절차는 새 복제본용이다. 기존 EXE를 교체할 때는 별도 이름으로 먼저 빌드하고 검증 후 교체한다. [Python 준비 스크립트](../tools/prepare_python.ps1)는 Python 3.13.12 내장 패키지를 game/python.bin에 내려받고 해시를 확인한다. 편집기에서만 실행할 때는 이 단계 후 game/project.godot을 열고 F5를 누른다.
@@ -38,7 +39,7 @@ if ($test.ExitCode -ne 0 -or -not (Select-String -Quiet -Path verify.log -Patter
 ## 기록과 호환성
 
 - 사용자 폴더는 `%APPDATA%\Godot\app_userdata\CODE LIFE`이다. progress.cfg는 진도, settings.cfg는 PC별 설정이다. 불러오기는 기존 데이터를 백업한 뒤 교체한다.
-- .clsave 형식 1은 문제 배열 위치를 식별자로 쓴다. 실습 0~29와 시험 30~34가 고정돼 있다. 순서나 개수를 바꾸면 기존 기록 변환, 메뉴 잠금, 점수, 테스트를 함께 검토한다.
+- .clsave 형식 1의 선택 필드 profile에 student(0~12자)와 style(0~2)을 저장한다. 누락 시 빈 이름과 0을 사용한다. 문제 배열 위치를 식별자로 쓴다. 실습 0~29와 시험 30~34가 고정돼 있다. 순서나 개수를 바꾸면 기존 기록 변환, 메뉴 잠금, 점수, 테스트를 함께 검토한다.
 - 자동 검증은 테스트용 설정과 진도 파일을 사용한다. 실제 입력기 조합, F11, 저장 대화상자, 3D 화면은 별도로 확인한다.
 
 ## 릴리스

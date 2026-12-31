@@ -76,7 +76,7 @@ func bind_student(source):
 	add_child(instance)
 	instance.skeleton=NodePath("..")
 	instance.custom_aabb=AABB(Vector3(-1,-.4,-1),Vector3(2,3,2))
-	source.queue_free()
+	source.free()
 
 func piece(source,label,bone,neighbor="",height=0.,ankle=""):
 	var mesh=source.find_child("CL_"+label,true,false).mesh
@@ -140,3 +140,7 @@ func walk(dt,moving,run,tick):
 		rotate_joint("foot"+t,(knee-hip)*.8-.47*swing)
 		rotate_joint("arm"+t,-wave*.64-.13-stride*.23,0,side*(.16+.025*idle))
 		rotate_joint("elbow"+t,.26+stride*(.95 if run else .26)+.10*wave)
+
+func uniform(index):
+	var palette=[Vector3(.09,.49,.53),Vector3(.64,.18,.27),Vector3(.32,.25,.61)]
+	paint.set_shader_parameter("jacket",palette[index])

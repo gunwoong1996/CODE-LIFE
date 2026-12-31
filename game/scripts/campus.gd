@@ -5,6 +5,13 @@ var body = Node3D.new()
 var camera = Camera3D.new()
 
 var mats = {}
+var orb=SphereMesh.new()
+var cube=BoxMesh.new()
+var life=preload("res://scripts/college.gd").new()
+var profile={"student":"","style":0}
+var inactive=false
+var active_until=0
+var period=0
 var obstacles = []
 var yaw = -0.27
 var pitch = 0.078
@@ -23,21 +30,19 @@ var stage = 0
 var send_button
 var next_button
 var font = SystemFont.new()
-var testing = "--check-campus" in OS.get_cmdline_user_args()
+var testing = "--check-campus" in OS.get_cmdline_user_args() or "--check-life" in OS.get_cmdline_user_args()
 
 func part(parent, pos, size, color, kind="box"):
 	var m = MeshInstance3D.new()
 	match kind:
 		"ball":
-			m.mesh = SphereMesh.new()
-			m.mesh.radial_segments = 12
-			m.mesh.rings = 7
+			m.mesh=orb
 		"cone","pole":
 			m.mesh = CylinderMesh.new()
 			m.mesh.height = 1
 			m.mesh.radial_segments = 8
 			if kind=="cone": m.mesh.top_radius=0
-		_: m.mesh = BoxMesh.new()
+		_: m.mesh=cube
 	if not mats.has(color):
 		var mat = StandardMaterial3D.new()
 		mat.albedo_color = Color(color)
@@ -55,6 +60,8 @@ func block(x,y,z,w,h,d,c,k="box"):
 
 func _ready():
 	seed(82)
+	orb.radial_segments=12
+	orb.rings=7
 	font.font_names = PackedStringArray(["Malgun Gothic","맑은 고딕"])
 	var env = Environment.new()
 	env.background_mode = Environment.BG_SKY
@@ -93,7 +100,10 @@ func _ready():
 	fill.light_energy=0.24
 	interface()
 	opening()
-	if testing: verify()
+	add_child(life)
+	life.setup(self)
+	if "--check-life" in OS.get_cmdline_user_args(): verify_life()
+	elif testing: verify()
 
 var welcome=CanvasLayer.new()
 var sun=DirectionalLight3D.new()
@@ -149,7 +159,7 @@ func opening():
 	main.add_theme_font_size_override("font_size",22)
 	button(welcome,"캠퍼스   Enter",80,496,204,begin.bind(false))
 	button(welcome,"설정   Esc",296,496,144,preferences.open)
-	words(welcome,"CODE LIFE     /     v0.5.8",81,638,380,15).modulate=Color("b2c9d5")
+	words(welcome,"CODE LIFE     /     v0.6.0",81,638,380,15).modulate=Color("b2c9d5")
 	preview_camera()
 
 func refresh_banner():
@@ -166,6 +176,7 @@ func begin(study):
 	hud.show()
 	_process(0.0)
 	if study: toggle()
+	elif profile.student.is_empty(): life.open("profile")
 	var curtain=CanvasLayer.new()
 	add_child(curtain)
 	curtain.layer=8
@@ -396,7 +407,7 @@ func student():
 	hero.position=Vector3(-1.65,0,6)
 	hero.add_child(body)
 	body.add_child(rig)
-	rig.bind_student(preload("res://models/student.glb").instantiate())
+	rig.bind_student(load("res://models/student.glb").instantiate())
 	rig.lighting(sun)
 
 func animate(dt,moving,run):
@@ -416,13 +427,15 @@ func batch_scenery():
 		var batch=MultiMesh.new()
 		batch.transform_format=MultiMesh.TRANSFORM_3D
 		batch.mesh=nodes[0].mesh
-		batch.mesh.material=nodes[0].material_override
+		var material=nodes[0].material_override
+
 		batch.instance_count=nodes.size()
 		for i in nodes.size():
 			batch.set_instance_transform(i,nodes[i].transform)
-			nodes[i].queue_free()
+			nodes[i].free()
 		var group=MultiMeshInstance3D.new()
 		group.multimesh=batch
+		group.material_override=material
 		add_child(group)
 	leaves.clear()
 
@@ -456,6 +469,14 @@ func arcade():
 var preferences=preload("res://scripts/settings.gd").new()
 
 func _input(event):
+	if event is InputEventKey or event is InputEventMouseButton or event is InputEventMouseMotion:
+		active_until=Time.get_ticks_msec()+1100
+	if life.visible:
+		if event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_ESCAPE,KEY_TAB]:
+			get_viewport().set_input_as_handled()
+			if event.keycode==KEY_TAB: life.study()
+			else: life.leave()
+		return
 	if not is_instance_valid(chooser) or chooser.visible or confirm_load.visible or message_box.visible: return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode==KEY_F11:
@@ -489,7 +510,10 @@ func _input(event):
 			elif event.ctrl_pressed and event.keycode==KEY_ENTER:
 				get_viewport().set_input_as_handled()
 				submit()
-		elif event.keycode==KEY_TAB or (event.keycode==KEY_F and near()):
+		elif event.keycode==KEY_H or (event.keycode==KEY_F and near()):
+			get_viewport().set_input_as_handled()
+			life.open("home" if event.keycode==KEY_H else "lab")
+		elif event.keycode==KEY_TAB:
 			get_viewport().set_input_as_handled()
 			toggle()
 	if lesson.visible: return
@@ -504,7 +528,16 @@ func near():
 	return hero.position.distance_to(Vector3(0,0,-7))<2.9
 
 func _process(dt):
-	if lesson.visible or transcript.visible or preferences.visible: return
+	var reading=lesson.visible or transcript.visible or preferences.visible or life.visible
+	var dormant=inactive or (DisplayServer.get_name()!="headless" and get_window().mode==Window.MODE_MINIMIZED)
+	var fps=60
+	if dormant: fps=5
+	elif reading and Time.get_ticks_msec()>active_until: fps=15
+	elif welcome.visible and not reading: fps=30
+	if Engine.max_fps!=fps: Engine.max_fps=fps
+	var suspend=lesson.visible or dormant or (life.visible and life.page!="profile")
+	if get_viewport().disable_3d!=suspend: get_viewport().disable_3d=suspend
+	if reading or dormant: return
 	tick+=dt
 	breeze(dt)
 	if welcome.visible:
@@ -615,7 +648,11 @@ func prepare():
 		if not path in ["python.exe","python313.dll","python313.zip","python313._pth","vcruntime140.dll","vcruntime140_1.dll","LICENSE.txt","_socket.pyd","select.pyd","_hashlib.pyd","binascii.pyd","unicodedata.pyd"]: continue
 		var dest=folder+path
 		var data=archive.read_file(path)
-		if FileAccess.file_exists(dest) and FileAccess.get_file_as_bytes(dest)==data: continue
+		if FileAccess.file_exists(dest):
+			var hash=HashingContext.new()
+			hash.start(HashingContext.HASH_SHA256)
+			hash.update(data)
+			if FileAccess.get_sha256(dest)==hash.finish().hex_encode(): continue
 		var stream=FileAccess.open(dest,FileAccess.WRITE)
 		if not stream: return
 		stream.store_buffer(data)
@@ -693,10 +730,15 @@ func snapshot():
 	for i in tasks.size():
 		var pos=positions.get(i,Vector2i.ZERO)
 		slots.append([completed.has(i),drafts.get(i,null),pos.x,pos.y])
-	return {"format":"code-life-python","version":1,"stage":stage,"slots":slots}
+	return {"format":"code-life-python","version":1,"profile":profile.duplicate(),"stage":stage,"slots":slots}
 
 func index_ok(n,maximum):
 	return typeof(n) in [TYPE_FLOAT,TYPE_INT] and n>=0 and n<=maximum and int(n)==n
+
+func read_profile(value):
+	if value is Dictionary and value.get("student") is String and value.student.length()<=12 and not value.student.contains("\n") and not value.student.contains("\r") and index_ok(value.get("style"),2):
+		return {"student":value.student.strip_edges(),"style":int(value.style)}
+	return {}
 
 func unpack(data):
 	if not data is Dictionary or data.get("format")!="code-life-python" or data.get("version")!=1: return {}
@@ -704,6 +746,8 @@ func unpack(data):
 	var slots=data.get("slots")
 	if not slots is Array or slots.size()!=tasks.size(): return {}
 	var record={"stage":int(data.stage),"completed":{},"drafts":{},"positions":{}}
+	record.profile=read_profile(data.get("profile",{"student":"","style":0}))
+	if record.profile.is_empty(): return {}
 	for i in slots.size():
 		var row=slots[i]
 		if not row is Array or row.size()!=4 or not row[0] is bool: return {}
@@ -739,7 +783,7 @@ func file_selected(path):
 	if chooser.file_mode==FileDialog.FILE_MODE_SAVE_FILE:
 		if path.get_extension().to_lower()!="clsave": path+=".clsave"
 		if write_record(path):
-			notify_user("내보내기 완료\n"+path+"\n\n작성한 코드가 포함된 파일입니다. 개인적으로 보관하세요.")
+			notify_user("내보내기 완료\n"+path+"\n\n학생 이름과 작성한 코드가 포함된 파일입니다. 개인적으로 보관하세요.")
 		else: notify_user("파일을 저장하지 못했어요. 저장 위치와 여유 공간을 확인하세요.")
 		return
 	pending=read_record(path)
@@ -750,6 +794,7 @@ func file_selected(path):
 	confirm_load.popup_centered()
 
 func apply_record(record):
+	profile=record.profile
 	stage=record.stage
 	completed=record.completed
 	positions=record.positions
@@ -842,13 +887,23 @@ func refresh_roster():
 	var xp=total*10+tests*40
 	var rank="학기 수료" if tests==5 else "Lv. %d" % (1+int(xp/100.0))
 	points_label.text="%s      %d XP      /      실습 %d / 30      ·      시험 %d / 5" % [rank,xp,total,tests]
-	goal.text="%s    ·    %d XP" % [rank,xp]
+	period=2 if completed.has(30+chapter()) else (1 if passed(chapter())>=3 else 0)
+	goal.text="%s   ·   %s   ·   %d XP" % [["아침","오후","저녁"][period],rank,xp]
+	rig.uniform(profile.style)
 	campus_status.text="%d일차    /    %s    ·    %d / 6" % [chapter()+1,levels[chapter()],passed(chapter())]
 	refresh_banner()
 	sun.rotation_degrees=Vector3([-43,-54,-61,-41,-29][chapter()],[-37,-21,12,30,48][chapter()],0)
 	sun.light_color=Color(["fff2d5","ffe9bd","fffaf2","ffdba6","ffb388"][chapter()])
 	var env=get_viewport().world_3d.environment
 	var horizon=Color(day_colors[chapter()])
+	if period==2:
+		sun.rotation_degrees=Vector3(-18,56,0)
+		sun.light_color=Color("ffae76")
+		horizon=Color("ff987c")
+	elif period==1:
+		sun.rotation_degrees=Vector3(-54,22,0)
+		sun.light_color=Color("fff5df")
+	rig.lighting(sun)
 	env.sky.sky_material.set_shader_parameter("horizon",Vector3(horizon.r,horizon.g,horizon.b))
 	var overcast=chapter()==2
 	env.sky.sky_material.set_shader_parameter("storm",float(overcast))
@@ -889,6 +944,8 @@ func forward():
 func load_progress():
 	var config=ConfigFile.new()
 	if config.load(save_path)==OK:
+		var saved=read_profile(config.get_value("course","profile",{}))
+		if not saved.is_empty(): profile=saved
 		stage=clampi(config.get_value("course","stage",0),0,34)
 		positions=config.get_value("course","positions",{})
 		completed=config.get_value("course","completed",{})
@@ -899,6 +956,7 @@ func save_progress():
 	drafts[stage]=editor.text
 	var config=ConfigFile.new()
 	positions[stage]=Vector2i(editor.get_caret_column(),editor.get_caret_line())
+	config.set_value("course","profile",profile)
 	config.set_value("course","positions",positions)
 	config.set_value("course","stage",stage)
 	config.set_value("course","completed",completed)
@@ -921,6 +979,8 @@ func interface():
 	campus_status=words(card,"CODE LIFE    /    PYTHON",20,10,300,16)
 	campus_status.modulate=Color("ffda87")
 	goal=words(card,"",20,48,310,21)
+	button(hud,"자취방   H",1030,208,220,life.open.bind("home"))
+	button(hud,"학생증",1030,268,220,life.open.bind("profile"))
 	button(hud,"설정   Esc",1030,148,220,preferences.open)
 	button(hud,"시간표   /   성적",1030,88,220,show_roster)
 	button(hud,"Tab    이어서 실습",1030,28,220,toggle)
@@ -1023,6 +1083,8 @@ func changed():
 	save_delay.start()
 
 func _notification(what):
+	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and DisplayServer.get_name()!="headless": inactive=true
+	if what==NOTIFICATION_APPLICATION_FOCUS_IN: inactive=false
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and is_instance_valid(editor) and editor.has_focus():
 		commit_input()
 		save_progress()
@@ -1243,3 +1305,62 @@ void fragment(){ALBEDO=COLOR.rgb;ROUGHNESS=1.;}"""
 		batch.set_instance_transform(i,Transform3D(Basis(Vector3.FORWARD,randf_range(-0.6,0.6)).scaled(Vector3.ONE*randf_range(0.65,1.35)),pos))
 		batch.set_instance_color(i,Color("568e36").lerp(Color("dbee77"),.42*randf()+.29+.15*sin(x*2.)+.14*cos(pos.z*1.7)))
 	grass.multimesh=batch
+
+func verify_life():
+	await get_tree().process_frame
+	begin(false)
+	await get_tree().process_frame
+	var ok=life.visible and life.page=="profile"
+	life.name_box.text="테스트"
+	life.choose(2)
+	life.register_student()
+	ok=ok and life.page=="intro" and profile.style==2
+	var legacy=snapshot()
+	legacy.erase("profile")
+	ok=ok and unpack(legacy).profile.student==""
+	var bad=snapshot()
+	bad.profile.style=4
+	ok=ok and unpack(bad).is_empty()
+	profile={}
+	load_progress()
+	ok=ok and profile.student=="테스트" and profile.style==2
+	for i in 8:
+		life.open("home")
+		life.talk(1)
+		life.open("lab")
+		await get_tree().process_frame
+	var tab=InputEventKey.new()
+	tab.keycode=KEY_TAB
+	tab.pressed=true
+	get_viewport().push_input(tab,true)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	ok=ok and Engine.max_fps==60 and lesson.visible
+	active_until=0
+	await get_tree().process_frame
+	await get_tree().process_frame
+	ok=ok and lesson.visible and get_viewport().disable_3d and Engine.max_fps==15
+	print("IDLE ",Engine.max_fps," 3D off ",get_viewport().disable_3d)
+	inactive=true
+	await get_tree().process_frame
+	await get_tree().process_frame
+	ok=ok and Engine.max_fps==5
+	inactive=false
+	toggle()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	ok=ok and not get_viewport().disable_3d and Engine.max_fps==60
+	life.open("profile")
+	life.choose(1)
+	life.leave()
+	ok=ok and profile.style==2
+	toggle()
+	for i in 35:
+		go_to(i)
+		editor.text=tasks[i][4]
+		submit()
+		if not completed.has(i): print("FAILED TASK ",i,output.text)
+	ok=ok and completed.size()==35 and period==2 and check_transfer() and profile.style==2
+	print("LIFE ",ok," completed=",completed.size())
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
+	get_tree().quit(0 if ok else 1)
