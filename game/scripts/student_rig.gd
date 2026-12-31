@@ -144,3 +144,18 @@ func walk(dt,moving,run,tick):
 func uniform(index):
 	var palette=[Vector3(.09,.49,.53),Vector3(.64,.18,.27),Vector3(.32,.25,.61)]
 	paint.set_shader_parameter("jacket",palette[index])
+
+func sit(t):
+	stride=0.
+	set_bone_pose_position(ids.hips,Vector3(0,.824-.25*t,0))
+	rotate_joint("hips",0.)
+	rotate_joint("spine",-.1*t)
+	rotate_joint("head",.05*t)
+	set_bone_pose_scale(ids.blink,Vector3.ONE)
+	for side in [-1,1]:
+		var suffix=str(side+1)
+		rotate_joint("thigh"+suffix,1.48*t)
+		rotate_joint("shin"+suffix,-1.48*t)
+		rotate_joint("foot"+suffix,0.)
+		rotate_joint("arm"+suffix,.46*t,0,side*.12)
+		rotate_joint("elbow"+suffix,1.13*t)

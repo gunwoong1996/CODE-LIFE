@@ -159,7 +159,7 @@ func opening():
 	main.add_theme_font_size_override("font_size",22)
 	button(welcome,"캠퍼스   Enter",80,496,204,begin.bind(false))
 	button(welcome,"설정   Esc",296,496,144,preferences.open)
-	words(welcome,"CODE LIFE     /     v0.6.0",81,638,380,15).modulate=Color("b2c9d5")
+	words(welcome,"CODE LIFE     /     v0.6.1",81,638,380,15).modulate=Color("b2c9d5")
 	preview_camera()
 
 func refresh_banner():
@@ -389,7 +389,7 @@ func campus():
 	block(0,3.99,-7.73,4.1,0.93,0.27,"174855")
 	var label=Label3D.new()
 	add_child(label)
-	label.text="PYTHON  ·  실습실"
+	label.text="PYTHON  ·  본관"
 	label.font=font
 	label.font_size=76
 	label.pixel_size=0.006
@@ -472,10 +472,7 @@ func _input(event):
 	if event is InputEventKey or event is InputEventMouseButton or event is InputEventMouseMotion:
 		active_until=Time.get_ticks_msec()+1100
 	if life.visible:
-		if event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_ESCAPE,KEY_TAB]:
-			get_viewport().set_input_as_handled()
-			if event.keycode==KEY_TAB: life.study()
-			else: life.leave()
+		life.handle(event)
 		return
 	if not is_instance_valid(chooser) or chooser.visible or confirm_load.visible or message_box.visible: return
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -512,7 +509,7 @@ func _input(event):
 				submit()
 		elif event.keycode==KEY_H or (event.keycode==KEY_F and near()):
 			get_viewport().set_input_as_handled()
-			life.open("home" if event.keycode==KEY_H else "lab")
+			life.open("home" if event.keycode==KEY_H else "hall")
 		elif event.keycode==KEY_TAB:
 			get_viewport().set_input_as_handled()
 			toggle()
@@ -528,17 +525,20 @@ func near():
 	return hero.position.distance_to(Vector3(0,0,-7))<2.9
 
 func _process(dt):
-	var reading=lesson.visible or transcript.visible or preferences.visible or life.visible
+	var reading=lesson.visible or transcript.visible or preferences.visible or (life.visible and not life.room)
 	var dormant=inactive or (DisplayServer.get_name()!="headless" and get_window().mode==Window.MODE_MINIMIZED)
 	var fps=60
 	if dormant: fps=5
 	elif reading and Time.get_ticks_msec()>active_until: fps=15
 	elif welcome.visible and not reading: fps=30
 	if Engine.max_fps!=fps: Engine.max_fps=fps
-	var suspend=lesson.visible or dormant or (life.visible and life.page!="profile")
+	var suspend=lesson.visible or dormant
 	if get_viewport().disable_3d!=suspend: get_viewport().disable_3d=suspend
 	if reading or dormant: return
 	tick+=dt
+	if life.visible:
+		life.advance(dt)
+		return
 	breeze(dt)
 	if welcome.visible:
 		animate(dt,0,false)
@@ -567,7 +567,7 @@ func _process(dt):
 			offset*=max(0.28,t-0.16)
 	camera.position=focus+offset
 	camera.look_at(focus)
-	prompt.text="F   실습실 입장" if near() else "WASD   이동     Shift   달리기     우클릭 드래그   시점     휠   확대"
+	prompt.text="F   본관 복도 입장" if near() else "WASD   이동     Shift   달리기     우클릭 드래그   시점     휠   확대"
 
 func ui(parent,node,x,y,w,h,sz=18):
 	parent.add_child(node)
@@ -995,7 +995,7 @@ func interface():
 	save_note=words(bg,"",586,18,142,15)
 	button(bg,"설정",736,12,126,preferences.open)
 	button(bg,"시간표",878,12,140,show_roster)
-	button(bg,"Esc   광장",1034,12,150,toggle)
+	button(bg,"Esc   돌아가기",1034,12,150,toggle)
 	hint=words(bg,"",30,84,342,23)
 	guide=words(bg,"",30,137,338,18)
 	guide.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
@@ -1071,7 +1071,9 @@ func toggle():
 	lesson.visible=not lesson.visible
 	hud.visible=not lesson.visible
 	if lesson.visible: editor.grab_focus.call_deferred()
-	else: save_progress()
+	else:
+		save_progress()
+		if life.back_to!="": life.resume()
 
 func show_tip(solution):
 	output.text=("풀이 예시\n"+tasks[stage][4]) if solution else ("힌트   ·   "+tasks[stage][3])
@@ -1324,11 +1326,48 @@ func verify_life():
 	profile={}
 	load_progress()
 	ok=ok and profile.student=="테스트" and profile.style==2
-	for i in 8:
-		life.open("home")
-		life.talk(1)
-		life.open("lab")
+	life.dismiss()
+	await get_tree().process_frame
+	ok=ok and not get_viewport().disable_3d and life.room.zone=="home"
+	var campus_pos=life.old_position
+	hero.position=life.room.position+Vector3(-3.15,0,0)
+	life.room.move_by(Vector3(-.15,0,0))
+	ok=ok and hero.position.x> -3.2
+	life.interact()
+	ok=ok and life.popup.visible
+	life.dismiss()
+	for zone in ["hall","class","hall","lab"]:
+		for action in life.room.actions:
+			if action[0]==zone:
+				hero.position=life.room.position+action[2]
+				life.interact()
+				break
 		await get_tree().process_frame
+		ok=ok and life.page==zone
+		if life.room.actor:
+			var start=life.room.actor.position
+			life.advance(.04)
+			ok=ok and start!=life.room.actor.position
+			hero.position=life.room.actor.global_position+Vector3.RIGHT
+			life.interact()
+			ok=ok and life.popup.visible
+			life.dismiss()
+	# Walk around the right side of the desks, then approach a chair.
+	hero.position=life.room.position+Vector3(4.4,0,-2.8)
+	for i in 49: life.room.move_by(Vector3(0,0,.1))
+	for i in 24: life.room.move_by(Vector3(-.1,0,0))
+	for i in 8: life.room.move_by(Vector3(0,0,-.1))
+	var pc=life.room.nearby()
+	ok=ok and not pc.is_empty() and pc[0]=="pc"
+	life.interact()
+	for i in 26: life.advance(.05)
+	ok=ok and lesson.visible and life.back_to=="lab"
+	toggle()
+	ok=ok and life.visible and life.page=="lab" and life.room.clear_at(hero.position-life.room.position)
+	life.leave()
+	ok=ok and hero.position==campus_pos
+	print("ROOMS ",ok)
+	life.open("home")
 	var tab=InputEventKey.new()
 	tab.keycode=KEY_TAB
 	tab.pressed=true

@@ -1,78 +1,283 @@
-extends Node2D
-# A static illustrated room. Canvas drawing is cached until the location changes.
-var lab=false
-var period=0
-const INK="203448"
-const OAK="925039"
-const PAPER="fff1c9"
+extends Node3D
 
-func rect(x,y,w,h,c):
-	draw_rect(Rect2(x,y,w,h),Color(c))
+# Room coordinates are local. Keep the campus outside the indoor camera's far plane.
+const WOOD="874633"
+const HONEY="c98248"
+const CREAM="fff1cf"
+const INK="233649"
+const TEAL="22646a"
+const GOLD="ffbf56"
+const FLOOR=80.
+var game
+var zone
+var walls=[]
+var actions=[]
+var actor
+var patrol=0.
+var seat=Vector3.ZERO
+var elapsed=-1.
+var camera_start
+var target_start
+var walking_time=0.
+var saved_far
+var saved_env
+var angle=0.
+var distance=1.
 
-func dot(x,y,r,c):
-	draw_circle(Vector2(x,y),r,Color(c),true,-1,true)
+func piece(x,y,z,w,h,d,c,kind="box"):
+	return game.part(self,Vector3(x,y,z),Vector3(w,h,d),c,kind)
 
-func _draw():
-	rect(0,0,1280,720,"578786" if lab else "dcab7a")
-	for x in range(0,1280,64): rect(x,0,3,500,"13294810")
-	rect(0,316,1280,300,"314757" if lab else "84503b")
-	for x in range(0,1280,94): rect(x,320,4,200,"15263335")
-	# Arch window and rolling hills
-	var sky=["78cfe9","66abdf","bb7892"][period]
-	dot(462,189,181,OAK)
-	rect(281,189,362,150,OAK)
-	dot(462,189,166,sky)
-	rect(296,189,332,139,sky)
-	dot(537,118+period*40,32,"ffedb2")
-	for i in 7:
-		dot(342+i*40,254+17*sin(i),45,"617d89")
-		dot(338+i*41,292+14*cos(i),42,"376961")
-	for x in [356,454,551]: rect(x,70 if x!=454 else 16,12,262,PAPER)
-	rect(294,174,335,12,PAPER)
-	rect(262,316,394,22,"f9cd89")
-	if lab:
-		rect(672,56,507,260,OAK)
-		rect(682,66,487,240,"214f52")
+func solid(x,z,w,d):
+	walls.append(Rect2(x-w*.5-.26,z-d*.5-.26,w+.52,d+.52))
+
+func label(text,x,y,z,size=.006):
+	var sign=Label3D.new()
+	sign.font=game.font
+	sign.text=text
+	sign.pixel_size=size
+	sign.font_size=48
+	sign.outline_size=7
+	sign.position=Vector3(x,y,z)
+	add_child(sign)
+	return sign
+
+func item(id,text,x,z):
+	actions.append([id,text,Vector3(x,0,z)])
+
+func portal(x,id,text):
+	piece(x,1.45,-3.82,1.96,2.9,.25,WOOD)
+	piece(x,1.33,-3.65,1.65,2.65,.14,TEAL)
+	piece(x,1.91,-3.56,1.31,.79,.05,"81bbc2")
+	for dx in [-.43,0,.43]: piece(x+dx,1.91,-3.51,.046,.8,.05,CREAM)
+	piece(x+.55,1.04,-3.49,.18,.18,.19,GOLD,"ball")
+	piece(x,.018,-3.07,1.96,.03,1.02,"c06443")
+	label(text,x,3.22,-3.56)
+	item(id,text,x,-3.05)
+
+func casement(x):
+	piece(x,2.27,-3.8,2.62,2.82,.18,WOOD)
+	piece(x,2.27,-3.68,2.39,2.59,.08,["90daeb","67bdea","e68f74"][game.period])
+	piece(x+.6,2.92-game.period*.28,-3.6,.54,.54,.04,"fff4bf","ball")
+	for i in 6:
+		piece(x-.94+i*.38,1.47,-3.58,.57,.76+.48*sin(i),.06,"57968b","ball")
+	for dx in [-1.18,0,1.18]: piece(x+dx,2.27,-3.5,.09,2.62,.1,CREAM)
+	for y in [1,2.22,3.54]: piece(x,y,-3.5,2.48,.09,.1,CREAM)
+	piece(x,.94,-3.5,2.84,.14,.49,HONEY)
+	for side in [-1,1]:
 		for i in 3:
-			draw_string(ThemeDB.fallback_font,Vector2(721,143+i*51),["# Python  /  01","print('Hello!')","_"][i],HORIZONTAL_ALIGNMENT_LEFT,-1,26,Color("f6eec5"))
-		rect(697,292,88,7,PAPER)
-	else:
-		for row in 2:
-			var y=140+row*130
-			rect(795,y,395,16,OAK)
-			for i in 11:
-				var h=42+(i*17+row*9)%43
-				rect(820+i*29,y-h,26,h,["39616a","ffce72","9f443d","547672",PAPER][(i+row)%5])
-				rect(822+i*29,y-h+11,22,3,"ffe6ad")
-		rect(0,310,277,101,"efc09b")
-		rect(0,334,268,88,"3f7580")
-		for i in 9: rect(i*30,334,6,88,"72b2ac")
-	# Potted leaves
+			piece(x+side*(1.18+i*.127),2.16,-3.39,.18,2.99,.21,["327b80","439093","286c77"][i],"pole")
+
+func fern(x,z):
+	piece(x,.29,z,.63,.58,.63,"bc6444","pole")
+	piece(x,.56,z,.7,.12,.7,HONEY,"pole")
 	for i in 9:
-		var end=Vector2(1102+71*cos(i*2.),253-72*abs(sin(i)))
-		draw_line(Vector2(1102,337),end,Color("286457"),5)
-		dot(end.x,end.y,18,"6baa73" if i%2 else "367c67")
-	rect(1065,315,74,66,"c26244")
-	rect(1057,308,90,15,"fdab65")
-	rect(0,380,1280,123,"bf7748")
-	rect(0,385,1280,7,"f8ba76")
-	for x in ([236,640,1044] if lab else [637]):
-		rect(x-33,305,66,110,INK)
-		rect(x-84,405,168,14,INK)
-		rect(x-171,158,342,217,INK)
-		rect(x-157,172,314,180,"153343")
-		for i in 3: dot(x-136+i*14,189,4,["fe7664","ffcb6c","5bdab5"][i])
-		for i in 6:
-			rect(x-130+int(i%3)*15,216+i*19,64+((i+2)*37)%110,6,["70dfc3","ffd88b","ee9598"][i%3])
-		rect(x-124,430,248,34,INK)
-		for i in 15:
-			for j in 2: rect(x-116+i*16,435+j*12,13,9,"91b4b3")
-	if not lab:
-		dot(902,401,26,PAPER)
-		dot(902,401,16,"bf7748")
-		rect(833,375,59,63,PAPER)
-		rect(839,379,47,7,OAK)
-		rect(212,406,172,44,"f7dcaa")
-		rect(295,406,4,44,OAK)
-	rect(0,472,1280,248,INK)
-	if period==2: rect(0,0,1280,720,"622c5940")
+		var a=i*2.4
+		var leaf=piece(x+.28*cos(a),.95+.17*cos(i),z+.28*sin(a),.29,1.05,.24,["387860","78af57","519341"][i%3],"ball")
+		leaf.quaternion=Quaternion(Vector3.UP,Vector3(cos(a),1.2,sin(a)).normalized())
+	solid(x,z,.65,.65)
+
+func bookcase(x):
+	piece(x,1.4,-3.55,2,2.8,.56,WOOD)
+	for j in 4:
+		piece(x,.13+j*.65,-3.21,2.06,.09,.28,HONEY)
+		for i in 10:
+			var h=.34+.18*abs(sin(i*4+j))
+			piece(x-.82+i*.18,.18+j*.65+h*.5,-3.22,.15,h,.24,[TEAL,GOLD,"b34f46",CREAM,"457989"][(i+j*3)%5])
+	solid(x,-3.49,2,.9)
+
+func desk(x,z,pc):
+	piece(x,.81,z,2.12,.13,1.04,HONEY)
+	piece(x,.72,z,2.04,.08,.96,WOOD)
+	for s in [-1,1]:
+		piece(x+s*.9,.36,z,.13,.72,.88,TEAL)
+		piece(x+s*.32,.22,z+1.02,.08,.44,.51,WOOD)
+	piece(x,.46,z+1.02,.76,.12,.65,"328485")
+	piece(x,.76,z+1.32,.78,.65,.09,WOOD)
+	solid(x,z,2.12,1.04)
+	solid(x,z+1.02,.76,.7)
+	if not pc:
+		piece(x,.91,z,.72,.08,.48,CREAM)
+		piece(x,.96,z,.025,.025,.48,WOOD)
+		return
+	piece(x,1.09,z-.22,.15,.43,.14,INK)
+	piece(x,1.47,z-.22,1.51,.88,.1,INK)
+	piece(x,1.47,z-.153,1.4,.77,.035,"123445")
+	label(">>> Python",x,1.64,z-.12,.0039)
+	for i in 3: piece(x-.16+i*.05,1.46-.098*i,z-.12,.82-i*.13,.033,.018,["71dcc6",GOLD,CREAM][i])
+	piece(x,.91,z+.27,.86,.057,.28,INK)
+	for i in 11: piece(x-.36+i*.072,.944,z+.27,.055,.015,.2,"779396")
+	piece(x+.6,.92,z+.29,.12,.083,.2,CREAM,"ball")
+	item("pc","컴퓨터에 앉기",x,z+1.65)
+	label("실습  ◆",x,2.24,z,.0048)
+
+func build(owner_game,place):
+	game=owner_game
+	zone=place
+	position.y=FLOOR
+	saved_far=game.camera.far
+	saved_env=game.camera.environment
+	game.camera.far=25
+	var env=Environment.new()
+	env.background_mode=Environment.BG_COLOR
+	env.background_color=Color("1b3444")
+	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color=Color("ffe5cd" if game.period==2 else "fff3db")
+	env.ambient_light_energy=.58
+	game.camera.environment=env
+	game.hero.position=position+Vector3(0,0,2.64)
+	game.hero.rotation.y=0.
+	piece(0,-.18,0,12.4,.29,8.35,WOOD)
+	for j in 16:
+		piece(0,-.035,j*.5-3.75,12,.07,.492,["cc915f","d59961","e3ad74"][j%3])
+	piece(0,2.29,-4,12.4,4.6,.21,"f3d7a1" if zone=="home" else "adcfbd")
+	for x in [-6,6]:
+		piece(x,1.93,0,.19,3.86,8,"e1bd88")
+		for z in [-3.85,.1,3.85]: piece(x,1.97,z,.28,3.94,.24,WOOD)
+		for y in [.21,3.8]: piece(x,y,0,.24,.23,8.1,WOOD)
+	for y in [.21,3.88,4.46]: piece(0,y,-3.85,12.1,.18,.21,WOOD)
+	var light=OmniLight3D.new()
+	add_child(light)
+	light.position=Vector3(-2,3.2,-1)
+	light.light_color=Color("ffc07c")
+	light.light_energy=.52
+	light.omni_range=7.
+	if zone=="home":
+		casement(-4.1)
+		bookcase(1.63)
+		portal(4.35,"hall","학교 복도")
+		desk(-1.15,-2.6,true)
+		piece(-4.48,.32,-.7,2.05,.64,3.52,WOOD)
+		piece(-4.48,.68,-.7,2,.28,3.48,CREAM)
+		piece(-4.48,.87,-1.89,1.63,.36,.83,"fffcef","ball")
+		piece(-4.48,.82,-.13,2.04,.22,2.31,"428e96")
+		for z in [.56,.71]: piece(-4.48,.94,z,2.04,.02,.068,GOLD)
+		solid(-4.48,-.7,2.05,3.52)
+		item("bed","침대에서 쉬기",-3.11,.07)
+		piece(1,.015,1.37,4.46,.025,2.77,"a04b3d")
+		piece(1,.033,1.37,4.2,.018,2.52,"f3ca85")
+		piece(1,.046,1.37,4,.016,2.32,"bb6046")
+		fern(5.17,1.38)
+	elif zone=="hall":
+		portal(-4.18,"class","강의실")
+		portal(0,"lab","컴퓨터 실습실")
+		portal(4.18,"home","자취방")
+		for x in [-2.14,2.14]: fern(x,-3)
+		piece(0,.012,.22,11.7,.024,2.36,TEAL)
+		for z in [-.82,1.26]: piece(0,.03,z,11.7,.02,.055,GOLD)
+		for x in [-4.6,4.6]:
+			piece(x,.43,2.85,2,.17,.69,WOOD)
+			for dx in [-.78,.78]: piece(x+dx,.2,2.85,.15,.4,.55,HONEY)
+			solid(x,2.85,2,.69)
+	else:
+		portal(4.42,"hall","복도")
+		casement(-4.22)
+		piece(-.25,2.28,-3.68,4.89,2.29,.2,WOOD)
+		piece(-.25,2.28,-3.54,4.65,2.07,.11,"205454")
+		label("Python    /    "+game.levels[game.chapter()],-.25,2.55,-3.45,.008)
+		label("print('Hello, campus!')",-.25,1.95,-3.45,.0058)
+		for x in [-3.86,-.95,1.96]: desk(x,-.54,zone=="lab")
+		visitor(zone=="class")
+	follow()
+
+func visitor(professor):
+	actor=preload("res://scripts/student_rig.gd").new()
+	add_child(actor)
+	actor.bind_student(load("res://models/student.glb").instantiate())
+	actor.uniform(2 if professor else 1)
+	actor.lighting(game.sun)
+	actor.scale=Vector3.ONE*(1.09 if professor else .96)
+	actor.position=Vector3(-.6,0,-2.1)
+	var accessory=BoneAttachment3D.new()
+	actor.add_child(accessory)
+	accessory.bone_name="head"
+	if professor:
+		for side in [-1,1]:
+			var glasses=TorusMesh.new()
+			glasses.inner_radius=.056
+			glasses.outer_radius=.064
+			glasses.rings=22
+			glasses.ring_segments=5
+			var frame=game.part(accessory,Vector3(side*.08,-.024,-.222),Vector3.ONE,INK)
+			frame.mesh=glasses
+			frame.rotation.x=PI/2
+		game.part(accessory,Vector3(0,-.02,-.222),Vector3(.052,.009,.009),GOLD)
+	else:
+		for side in [-1,1]:
+			game.part(accessory,Vector3(.19+side*.054,.18,-.162),Vector3(.13,.098,.072),"ffe4a0","ball").rotation.z=.38*side
+		game.part(accessory,Vector3(.19,.18,-.19),Vector3.ONE*.07,"be4658","ball")
+	var tag=label("한솔 교수" if professor else "유나",0,2.22,0,.005)
+	tag.reparent(actor,false)
+	tag.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+
+func follow():
+	var p=game.hero.position
+	var focus=position+Vector3(p.x*.78,.97,p.z*.76-.42)
+	var safe_angle=clamp(angle,(-5.55-focus.x)/6.7,(5.55-focus.x)/6.7)
+	game.camera.position=focus+Vector3(0,4.43,5.73).rotated(Vector3.UP,safe_angle)*distance
+	game.camera.look_at(focus)
+
+func restore():
+	game.camera.far=saved_far
+	game.camera.environment=saved_env
+
+func nearby():
+	var p=game.hero.position-position
+	if actor and p.distance_to(actor.position)<1.95:
+		return ["talk","한솔 교수와 대화" if zone=="class" else "유나와 대화"]
+	var best=[]
+	var distance=1.54
+	for action in actions:
+		var gap=p.distance_to(action[2])
+		if action[0]=="pc" and (abs(p.x-action[2].x)>1.05 or p.z<action[2].z-.04): continue
+		if gap<distance:
+			best=action
+			distance=gap
+	return best
+
+func clear_at(p):
+	for rect in walls:
+		if rect.has_point(Vector2(p.x,p.z)): return false
+	return not actor or actor.position.distance_to(p)>.62
+
+func move_by(delta):
+	var p=game.hero.position-position
+	for step in [Vector3(delta.x,0,0),Vector3(0,0,delta.z)]:
+		var next=(p+step).clamp(Vector3(-5.53,0,-3.27),Vector3(5.53,0,3.48))
+		if clear_at(next): p=next
+	game.hero.position=position+p
+
+func advance(dt):
+	walking_time+=dt
+	var dir=Vector3(int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A)),0,int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W))).normalized()
+	var run=Input.is_key_pressed(KEY_SHIFT)
+	if dir.length()>0:
+		game.hero.rotation.y=lerp_angle(game.hero.rotation.y,atan2(-dir.x,-dir.z),min(1.,dt*14.))
+		move_by(dir*min(dt,.05)*(5.1 if run else 3.05))
+	game.animate(dt,dir.length(),run)
+	if actor:
+		var close=actor.position.distance_to(game.hero.position-position)<1.95
+		if not close:
+			patrol+=dt*.58
+			actor.position.x=-.6+2.14*sin(patrol)
+		var look=game.hero.position-actor.global_position if close else Vector3(sign(cos(patrol)),0,0)
+		actor.rotation.y=lerp_angle(actor.rotation.y,atan2(-look.x,-look.z),min(1.,dt*7.))
+		actor.walk(dt,0. if close else abs(cos(patrol)),false,walking_time)
+	follow()
+
+func sit(action):
+	seat=position+action[2]-Vector3(0,0,.63)
+	camera_start=game.camera.position
+	target_start=game.hero.position
+	elapsed=0.
+
+func zoom_in(dt):
+	elapsed+=dt
+	var t=smoothstep(0.,.49,elapsed)
+	game.hero.position=target_start.lerp(seat,t)
+	game.hero.rotation.y=lerp_angle(game.hero.rotation.y,0.,t)
+	game.rig.sit(t)
+	var f=smoothstep(.21,1.18,elapsed)
+	var screen=seat+Vector3(0,1.47,-1.17)
+	game.camera.position=camera_start.lerp(screen+Vector3(.03,.015,.78),f)+Vector3(1.34*sin(f*PI),.56*sin(f*PI),0)
+	game.camera.look_at((seat+Vector3.UP).lerp(screen,f))
+	return f>=1.

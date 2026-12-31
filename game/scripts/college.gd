@@ -7,6 +7,12 @@ var selected=0
 var options=[]
 var dialog
 var speaker
+var room
+var popup
+var prompt
+var back_to=""
+var back_pos
+var campus_view
 var notice
 var old_angle=0.
 var old_position=Vector3.ZERO
@@ -31,6 +37,14 @@ func setup(game):
 	hide()
 
 func leave():
+	if room:
+		room.restore()
+		room.queue_free()
+		room=null
+		host.hero.position=old_position
+		host.hero.rotation.y=old_angle
+		host.rig.sit(0.)
+		host.camera.global_transform=campus_view
 	if page=="profile":
 		host.hero.rotation.y=old_angle
 		host.hero.position=old_position
@@ -46,6 +60,9 @@ func leave():
 	host.hud.show()
 
 func study():
+	if room:
+		back_to=room.zone
+		back_pos=host.hero.position if room.elapsed<0 else room.seat+Vector3(0,0,1.)
 	leave()
 	host.toggle()
 
@@ -57,42 +74,89 @@ func open(place):
 	if page=="profile":
 		student_card()
 		return
-	var art=preload("res://scripts/interior.gd").new()
-	art.lab=page=="lab"
-	art.period=host.period
-	add_child(art)
-	var monitor=Button.new()
-	monitor.flat=true
-	monitor.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
-	monitor.tooltip_text="컴퓨터로 실습 시작 (Tab)"
-	monitor.pressed.connect(study)
-	host.ui(self,monitor,466,158,342,217)
-	var tag=host.panel(self,54,40,402,94)
-	var location="파이썬 실습실" if art.lab else "나의 자취방"
-	host.words(tag,"%s    /    %d일차    ·    %s" % [location,host.chapter()+1,["아침","오후","저녁"][host.period]],22,10,365,20).modulate=Color("ffe1a3")
-	host.words(tag,"%s    ·    %s    /    실습 %d of 6" % [host.profile.student if host.profile.student else "신입생",host.levels[host.chapter()],host.passed(host.chapter())],22,48,365,16)
-	host.button(self,"광장으로   Esc",1032,44,190,leave)
-	var box=host.panel(self,64,470,1152,214)
-	speaker=host.words(box,"",32,16,1000,20)
+	old_position=host.hero.position
+	old_angle=host.hero.rotation.y
+	campus_view=host.camera.global_transform
+	room=preload("res://scripts/interior.gd").new()
+	host.add_child(room)
+	room.build(host,"home" if page=="intro" else page)
+	var names={"home":"자취방","hall":"학교 복도","class":"강의실","lab":"컴퓨터 실습실"}
+	var tag=host.panel(self,26,24,342,88)
+	host.words(tag,names[room.zone]+"    /    "+["아침","오후","저녁"][host.period],18,8,306,20).modulate=Color("ffdf94")
+	host.words(tag,"%d일차   ·   %s   /   실습 %d of 6" % [host.chapter()+1,host.levels[host.chapter()],host.passed(host.chapter())],18,43,302,16)
+	host.button(self,"광장으로   Esc",1052,26,200,leave)
+	prompt=host.button(self,"WASD 이동     ·     Tab 실습",381,639,518,interact)
+	popup=host.panel(self,112,491,1056,183)
+	speaker=host.words(popup,"",32,16,745,20)
 	speaker.modulate=Color("ffce7c")
-	dialog=host.words(box,"",32,57,1084,21)
-	dialog.size.y=76
+	dialog=host.words(popup,"",32,66,985,21)
+	dialog.size.y=94
 	dialog.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	host.button(box,"교수님께 질문",32,141,213,talk.bind(0))
-	host.button(box,"동기와 이야기",259,141,216,talk.bind(1))
-	host.button(box,"자취방으로" if art.lab else "실습실로",490,141,220,open.bind("home" if art.lab else "lab"))
-	host.button(box,"컴퓨터로 실습 시작     Tab",727,141,390,study)
+	host.button(popup,"닫기    F",865,12,160,dismiss)
+	popup.hide()
 	if place=="intro":
-		speaker.text="입학 첫날   ·   새로 온 메시지"
-		dialog.text="%s 학생, 입학을 축하해요! 저는 지도 교수 한솔입니다. 실습실 컴퓨터에 첫 과제를 올려 뒀어요. 막히면 언제든 질문해요." % host.profile.student
-	elif art.lab: talk(0)
-	else:
-		speaker.text="책상 위의 학습 노트"
-		dialog.text=["오늘의 과제는 ‘%s’. 수업 전에 동기 유나에게 연락해 볼까?" % host.tasks[host.stage][0],"실습을 세 개 이상 풀었다. 여섯 개를 끝내면 시간표에서 시험을 볼 수 있다.","시험을 통과했다! 오늘 쓴 코드를 복습하거나 시간표에서 다른 수업을 골라 보자."][host.period]
+		show_message("입학 첫날   ·   새로 온 메시지","%s 학생, 입학을 축하해요! 지도 교수 한솔입니다. 오른쪽 문에서 F를 눌러 학교로 오세요. 집 컴퓨터에서도 바로 실습할 수 있어요." % host.profile.student)
 
-func talk(who):
-	speaker.text="한솔 교수   ·   오늘의 조언" if who==0 else "동기 유나   ·   학과 채팅"
-	dialog.text=(TIPS if who==0 else CHATS)[host.chapter()]
+func resume():
+	var place=back_to
+	back_to=""
+	open(place)
+	host.hero.position=back_pos
+	room.follow()
+
+func show_message(title,text):
+	speaker.text=title
+	dialog.text=text
+	prompt.hide()
+	popup.show()
+
+func dismiss():
+	popup.hide()
+	prompt.show()
+
+func interact():
+	if not room or room.elapsed>=0: return
+	if popup.visible:
+		dismiss()
+		return
+	var action=room.nearby()
+	if action.is_empty(): return
+	match action[0]:
+		"bed":
+			show_message("침대   ·   잠깐 쉬기","잠깐 눈을 붙였다. 오늘은 ‘%s’까지 해 볼까?\n실습을 세 개 마치면 오후, 시험을 통과하면 저녁이 된다." % host.tasks[host.stage][0])
+		"talk":
+			if page=="class": show_message("한솔 교수",TIPS[host.chapter()])
+			else: show_message("동기 유나",CHATS[host.chapter()])
+		"pc":
+			prompt.hide()
+			room.sit(action)
+		_: open(action[0])
+
+func handle(event):
+	if room and room.elapsed<0 and not popup.visible:
+		if event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_RIGHT:
+			room.angle=clamp(room.angle-event.relative.x*.00005*host.preferences.values.sensitivity,-.54,.54)
+		if event is InputEventMouseButton and event.pressed:
+			if event.button_index==MOUSE_BUTTON_WHEEL_UP: room.distance=max(.69,room.distance-.06)
+			if event.button_index==MOUSE_BUTTON_WHEEL_DOWN: room.distance=min(1.15,room.distance+.06)
+	if not event is InputEventKey or not event.pressed or event.echo: return
+	if event.keycode==KEY_TAB:
+		study()
+	elif event.keycode==KEY_ESCAPE:
+		if room and popup.visible: dismiss()
+		else: leave()
+	elif room and event.keycode==KEY_F: interact()
+	else: return
+	host.get_viewport().set_input_as_handled()
+
+func advance(dt):
+	if not room or popup.visible: return
+	if room.elapsed>=0:
+		if room.zoom_in(dt): study()
+		return
+	room.advance(dt)
+	var action=room.nearby()
+	prompt.text="F    "+action[1] if not action.is_empty() else "WASD 이동   ·   우클릭 시점   ·   F 대화/사용   ·   Tab 실습"
 
 func student_card():
 	old_angle=host.hero.rotation.y
