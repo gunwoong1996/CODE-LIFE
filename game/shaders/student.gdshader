@@ -12,7 +12,7 @@ void vertex(){
 void fragment(){
 	vec3 n=normalize(world_normal);
 	vec3 pigment=COLOR.rgb;
-	if (pigment.g>pigment.r*2. && pigment.b>.4 && height<1.32) {pigment=jacket;}
+	if (COLOR.a>.9 && pigment.g>pigment.r*2. && pigment.b>.4 && height<1.32) {pigment=jacket;}
 	float incidence=dot(n,normalize(key));
 	float wrap=0.18*max(n.y,0.0);
 	float band=incidence+wrap;
@@ -22,9 +22,18 @@ void fragment(){
 	vec3 base=mix(cool,pigment*vec3(0.97,0.96,0.99),shade);
 	base=mix(base,pigment*1.07+vec3(.038,.025,.012),glow);
 	float rim=smoothstep(.56,.92,1.0-abs(dot(NORMAL,VIEW)));
-	float strands=smoothstep(1.53,1.63,height)*(1.-smoothstep(.04,.14,abs(n.y-.45)));
-	base+=vec3(.115,.052,.022)*strands*shade;
-	base+=rim*vec3(.23,.16,.07)*smoothstep(.05,.6,band);
+	if(COLOR.a<.38){
+		float shine=smoothstep(.09,.18,band)*smoothstep(.16,.24,1.-abs(n.y));
+		float ribbon=1.-smoothstep(.016,.032,abs(height-1.695-.019*n.x+.012*n.z));
+		base+=vec3(.18,.087,.052)*ribbon*shine;
+		base+=vec3(.042,.011,.01)*smoothstep(1.52,1.82,height);
+	} else if(COLOR.a<.62){
+		float lit=smoothstep(-.46,-.35,band);
+		base=pigment*mix(vec3(.94,.76,.78),vec3(1.,1.,1.025),lit);
+	} else if(COLOR.a<.88){
+		base=pigment;
+	}
+	base+=rim*vec3(.21,.15,.064)*smoothstep(.05,.6,band);
 	base*=mix(vec3(1.),sunlight,.45);
 	ALBEDO=OUTPUT_IS_SRGB ? base : pow(base,vec3(2.2));
 }

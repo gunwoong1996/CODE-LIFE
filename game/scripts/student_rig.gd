@@ -113,16 +113,28 @@ func attach_skin(mesh):
 		scarf_tail.position=Vector3(.16,.34,.16)
 		for i in 2:
 			var cloth=MeshInstance3D.new()
-			var strip=BoxMesh.new()
-			strip.size=Vector3(.078,.032,.29-i*.08)
+			var strip=SurfaceTool.new()
+			strip.begin(Mesh.PRIMITIVE_TRIANGLES)
+			for j in 10:
+				var t=j/9.
+				for edge in 3:
+					var x=(edge-1)*(.034+.017*t)
+					var y=.023*sin(t*5.+i)-.01*abs(edge-1)
+					var z=t*(.32-i*.075)-(.055 if j==9 and edge==1 else 0.)
+					strip.add_vertex(Vector3(x,y,z))
+					if j and edge:
+						var k=j*3+edge
+						for idx in [k-4,k-1,k,k-4,k,k-3]: strip.add_index(idx)
+			strip.generate_normals()
 			var dye=StandardMaterial3D.new()
 			dye.albedo_color=Color("ffb23f" if i==0 else "e57235")
 			dye.diffuse_mode=BaseMaterial3D.DIFFUSE_TOON
 			dye.specular_mode=BaseMaterial3D.SPECULAR_DISABLED
-			strip.material=dye
-			cloth.mesh=strip
+			dye.cull_mode=BaseMaterial3D.CULL_DISABLED
+			strip.set_material(dye)
+			cloth.mesh=strip.commit()
 			scarf_tail.add_child(cloth)
-			cloth.position=Vector3(.032+i*.069,0,.13-i*.04)
+			cloth.position=Vector3(.032+i*.056,0,.0)
 			cloth.rotation.y=.27+i*.45
 
 func piece(source,label,bone,neighbor="",height=0.,ankle=""):
@@ -158,6 +170,16 @@ func piece(source,label,bone,neighbor="",height=0.,ankle=""):
 			if role=="professor" and label=="torso" and v[idx].y<.92:
 				v[idx].y-=.13*smoothstep(.0,.14,.92-v[idx].y)
 				v[idx].x*=1.09
+			if label in ["head","eyes"]:
+				# Keep pupils and lashes registered to the face in every pose.
+				v[idx].x*=.91
+				v[idx].z*=.95
+				if label=="eyes": v[idx].z-=.004
+				if hair and role=="student":
+					var curl=smoothstep(.015,.2,-v[idx].y)
+					v[idx].x*=1.+.09*curl
+					v[idx].z+=.038*curl
+					v[idx].y-=.048*curl
 			v[idx]+=origin
 			var other=neighbor
 			var w=0.
@@ -169,7 +191,7 @@ func piece(source,label,bone,neighbor="",height=0.,ankle=""):
 				if ankle!="" and v[idx].y<.2:
 					w=1.-smoothstep(.106,.2,v[idx].y)
 					other=ankle
-			colors.append(tint)
+			colors.append(Color(tint.r,tint.g,tint.b,.25 if hair else (.5 if key=="ffd2a9" else (.75 if label=="eyes" else 1.))))
 			bones.append_array(PackedInt32Array([ids[bone],ids.get(other,0),0,0]))
 			weights.append_array(PackedFloat32Array([1.-w,w,0.,0.]))
 		var fine=label=="eyes" or (label=="head" and v.size()<130)

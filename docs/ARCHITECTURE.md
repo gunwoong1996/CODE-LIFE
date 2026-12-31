@@ -55,3 +55,5 @@ if ($test.ExitCode -ne 0 -or -not (Select-String -Quiet -Path verify.log -Patter
 [tools/VERSION](../tools/VERSION) 또는 Windows 워크플로 자체가 main에 변경되면 빌드와 릴리스가 시작된다. 새 릴리스에만 사용하지 않은 태그를 지정한다. 워크플로는 EXE 크기와 내보내기 결과를 확인하며 게임 자동 검증은 별도로 실행해야 한다. 문서 검사는 [별도 워크플로](../.github/workflows/handoff.yml)다.
 
 자유 실습 코드는 progress.cfg와 .clsave의 선택 항목 scratch에 기록한다. 이전 파일에 이 항목이 없으면 예제로 시작한다.
+
+[야외 지형](../game/scripts/hills.gd)은 광장과 대학가에서 같은 시드로 세 겹의 능선을 생성한다. 광장의 풀과 수관은 MultiMesh로 그린다.

@@ -8,11 +8,8 @@ const ROSE="b74736"
 
 static func street(r):
 	r.game.camera.environment=null
-	r.game.camera.far=45.
-	# Both ends of the lane are visible with the free orbit camera.
-	for i in 18:
-		var a=TAU*i/18
-		r.piece(24*cos(a),-1.8,24*sin(a),18,9+5*sin(a*3),15,["548c91","639c89","8ab770"][i%3],"ball")
+	r.game.camera.far=76.
+	preload("res://scripts/hills.gd").build(r,23.,10.)
 	r.piece(0,-.14,13,27,.17,4,"579eac")
 	for i in 13:
 		r.piece(i*1.5-9,.54,9.86,.12,1.1,.15,COAL)

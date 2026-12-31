@@ -4,7 +4,7 @@ var hero = Node3D.new()
 var body = Node3D.new()
 var camera = Camera3D.new()
 
-const VERSION="v0.6.10"
+const VERSION="v0.6.11"
 var skin=preload("res://scripts/study_ui.gd").new()
 var hud_bar
 var welcome_bar
@@ -127,7 +127,7 @@ func opening():
 	add_child(welcome)
 	welcome.layer=3
 	hud.hide()
-	hero.rotation.y=PI+.10
+	hero.rotation.y=PI-.34
 	var veil=TextureRect.new()
 	welcome.add_child(veil)
 	veil.size=Vector2(1280,720)
@@ -181,11 +181,13 @@ func refresh_banner():
 		banner.text="%d일차    ·    %s     /     %s" % [chapter()+1,levels[chapter()],tasks[stage][0]]
 
 func preview_camera():
-	camera.position=hero.position+Vector3(.45,1.26,2.54)
-	camera.look_at(hero.position+Vector3(-1.0,.999,.16))
+	camera.fov=40.
+	camera.position=hero.position+Vector3(-1.11+.06*sin(tick*.37),1.29,2.14)
+	camera.look_at(hero.position+Vector3(-.79,1.13,-.39))
 
 func begin(study):
 	welcome.hide()
+	camera.fov=58.
 	hero.rotation.y=0
 	hud.show()
 	_process(0.0)
@@ -264,21 +266,20 @@ func foliage():
 	var leaf=SphereMesh.new()
 	leaf.radial_segments=5
 	leaf.rings=2
-	var paint=StandardMaterial3D.new()
-	paint.vertex_color_use_as_albedo=true
-	paint.diffuse_mode=BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
+	var paint=ShaderMaterial.new()
+	paint.shader=preload("res://shaders/canopy.gdshader")
 	leaf.material=paint
 	batch.transform_format=MultiMesh.TRANSFORM_3D
 	batch.use_colors=true
 	batch.mesh=leaf
-	batch.instance_count=leaves.size()*19
+	batch.instance_count=leaves.size()*34
 	for i in batch.instance_count:
-		var cluster=leaves[i/19]
-		var a=randf_range(0,TAU)
+		var cluster=leaves[i/34]
+		var a=i*2.39996
 		var h=randf_range(-.78,.95)
 		var r=1.31*sqrt(1-h*h)
 		var pos=cluster.position+Vector3(r*cos(a),h,r*sin(a))
-		var basis=Basis(Vector3.FORWARD,randf_range(-.6,.6)).scaled(Vector3(.74,.45,.72))
+		var basis=Basis(Vector3.FORWARD,randf_range(-.6,.6)).scaled(Vector3(.68,.36,.64))
 		batch.set_instance_transform(i,Transform3D(basis,pos))
 		var c=Color("225846").lerp(Color("b4d94e"),clamp((pos.y-2.9)/4.4+randf_range(-.19,.19),0,1))
 		batch.set_instance_color(i,c)
@@ -308,8 +309,10 @@ void fragment(){
 	vec2 q=abs(fract(tile)-.5)-vec2(.40,.35);
 	float edge=length(max(q,vec2(0.)))+min(max(q.x,q.y),0.);
 	float border=smoothstep(.086,.104,edge);
-	vec3 sandstone=mix(vec3(.52,.32,.19),vec3(.82,.68,.46),.6*hash(floor(tile))+.4*grain);
-	ALBEDO=mix(sandstone,vec3(.39,.32,.21),border*.62)*(.79+.35*grain);
+	vec3 sandstone=mix(vec3(.59,.49,.36),vec3(.94,.84,.64),.6*hash(floor(tile))+.4*grain);
+	ALBEDO=mix(sandstone,vec3(.39,.32,.21),border*.56)*(.81+.35*grain);
+	float shade=wash(p*.47+vec2(.09*TIME,0.))+.19*wash(p*3.);
+	ALBEDO*=mix(vec3(.66,.76,.86),vec3(1.04,1.02,.97),smoothstep(.34,.47,shade));
 	ROUGHNESS=1.;
 }"""
 	var path=block(0,0,0,4.8,0.052,25,"dec39c")
@@ -324,17 +327,7 @@ func campus():
 		var a=i*TAU/28
 		block(18*cos(a),-1,18*sin(a),12,5+2*sin(7*a),12,"91c457","ball").material_override=wash
 	block(0,-2,0,260,0.1,260,"46add0")
-	for i in 46:
-		var a=i*2.4
-		var x=cos(a)
-		var z=sin(a)
-		block(x*63,-6,z*63,randf_range(30,44),randf_range(23,42),29,"668db6","ball")
-		block(x*48,-6,z*48,25,randf_range(13,24),25,["578fa0","558f95"].pick_random(),"ball")
-	for i in 100:
-		var a=i*2.4
-		var h=randf_range(2,6)
-		var r=randf_range(31,37)
-		block(cos(a)*r,-1,sin(a)*r,4,h*2,4,["368581","50887c","448770"].pick_random(),"ball")
+	preload("res://scripts/hills.gd").build(self,23.,10.)
 	cobbles()
 	for side in [-1,1]:
 		for i in 5:
@@ -1457,8 +1450,20 @@ func meadow():
 	var blade=ArrayMesh.new()
 	var arrays=[]
 	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX]=PackedVector3Array([Vector3(-.044,-.11,0),Vector3(0,.14,0),Vector3(.044,-.11,0),Vector3(0,-.11,-.04),Vector3(.04,.102,0),Vector3(0,-.11,.04)])
-	arrays[Mesh.ARRAY_NORMAL]=PackedVector3Array([Vector3.UP,Vector3.UP,Vector3.UP,Vector3.UP,Vector3.UP,Vector3.UP])
+	var points=PackedVector3Array()
+	var normals=PackedVector3Array()
+	for j in 5:
+		var a=j*2.4
+		var out=Vector3(cos(a),0,sin(a))
+		var width=Vector3(-out.z,0,out.x)*.026
+		var root=out*.063-Vector3.UP*.11
+		var middle=root+out*.032+Vector3.UP*.16
+		var tip=middle+out*.062+Vector3.UP*(.11+.052*sin(a))
+		for v in [root-width,root+width,middle-width*.72,middle-width*.72,root+width,middle+width*.72,middle-width*.72,middle+width*.72,tip]:
+			points.append(v)
+			normals.append(Vector3.UP)
+	arrays[Mesh.ARRAY_VERTEX]=points
+	arrays[Mesh.ARRAY_NORMAL]=normals
 	blade.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
 	var paint=ShaderMaterial.new()
 	paint.shader=Shader.new()
@@ -1467,15 +1472,17 @@ render_mode cull_disabled;
 void vertex(){
 	float tip=smoothstep(-.08,.12,VERTEX.y);
 	VERTEX.x+=tip*(.052*sin(TIME*2.2+MODEL_MATRIX[3].x*1.5+MODEL_MATRIX[3].z)+.035);
-	COLOR.rgb*=mix(.6,1.28,tip);
+	COLOR.rgb=mix(COLOR.rgb*vec3(.45,.62,.58),COLOR.rgb*1.12+vec3(.08,.045,.0),tip);
 }
 void fragment(){ALBEDO=COLOR.rgb;ROUGHNESS=1.;}"""
 	blade.surface_set_material(0,paint)
 	batch.mesh=blade
-	batch.instance_count=14000
+	batch.instance_count=6800
 	for i in batch.instance_count:
-		var x=randf_range(2.42,12)*(1 if i%2 else -1)
-		var pos=Vector3(x,0.048,randf_range(-10,12))
+		var z=randf_range(-10,10.5)
+		var edge=2.35+.095*sin(z*1.7)+.065*cos(z*4.1)
+		var x=(edge+9.5*pow(randf(),1.48))*(1 if i%2 else -1)
+		var pos=Vector3(x,0.048,z)
 		batch.set_instance_transform(i,Transform3D(Basis(Vector3.FORWARD,randf_range(-0.6,0.6)).scaled(Vector3.ONE*randf_range(0.65,1.35)),pos))
 		batch.set_instance_color(i,Color("568e36").lerp(Color("dbee77"),.42*randf()+.29+.15*sin(x*2.)+.14*cos(pos.z*1.7)))
 	grass.multimesh=batch
