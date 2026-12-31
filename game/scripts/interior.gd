@@ -1,6 +1,7 @@
 extends Node3D
 
 # Room coordinates are local. Keep the campus outside the indoor camera's far plane.
+const District=preload("res://scripts/district.gd")
 const WOOD="874633"
 const HONEY="c98248"
 const CREAM="fff1cf"
@@ -18,6 +19,7 @@ var seat=Vector3.ZERO
 var elapsed=-1.
 var camera_start
 var target_start
+var facing_start
 var walking_time=0.
 var saved_far
 var saved_env
@@ -92,7 +94,7 @@ func desk(x,z,pc):
 		piece(x+s*.9,.36,z,.13,.72,.88,TEAL)
 		piece(x+s*.32,.22,z+1.02,.08,.44,.51,WOOD)
 	piece(x,.46,z+1.02,.76,.12,.65,"328485")
-	piece(x,.76,z+1.32,.78,.65,.09,WOOD)
+	if not pc: piece(x,.76,z+1.32,.78,.65,.09,WOOD)
 	solid(x,z,2.12,1.04)
 	solid(x,z+1.02,.76,.7)
 	if not pc:
@@ -126,6 +128,11 @@ func build(owner_game,place):
 	game.camera.environment=env
 	game.hero.position=position+Vector3(0,0,2.64)
 	game.hero.rotation.y=0.
+	if zone=="street":
+		District.street(self)
+		game.hero.position=position+Vector3(-2.38,0,6)
+		follow()
+		return
 	piece(0,-.18,0,12.4,.29,8.35,WOOD)
 	for j in 16:
 		piece(0,-.035,j*.5-3.75,12,.07,.492,["cc915f","d59961","e3ad74"][j%3])
@@ -144,7 +151,7 @@ func build(owner_game,place):
 	if zone=="home":
 		casement(-4.1)
 		bookcase(1.63)
-		portal(4.35,"hall","학교 복도")
+		portal(4.35,"street","대학가 거리")
 		desk(-1.15,-2.6,true)
 		piece(-4.48,.32,-.7,2.05,.64,3.52,WOOD)
 		piece(-4.48,.68,-.7,2,.28,3.48,CREAM)
@@ -157,10 +164,12 @@ func build(owner_game,place):
 		piece(1,.033,1.37,4.2,.018,2.52,"f3ca85")
 		piece(1,.046,1.37,4,.016,2.32,"bb6046")
 		fern(5.17,1.38)
+	elif zone=="lobby":
+		District.lobby(self)
 	elif zone=="hall":
 		portal(-4.18,"class","강의실")
 		portal(0,"lab","컴퓨터 실습실")
-		portal(4.18,"home","자취방")
+		portal(4.18,"lobby","1층 계단")
 		for x in [-2.14,2.14]: fern(x,-3)
 		piece(0,.012,.22,11.7,.024,2.36,TEAL)
 		for z in [-.82,1.26]: piece(0,.03,z,11.7,.02,.055,GOLD)
@@ -182,7 +191,7 @@ func build(owner_game,place):
 func visitor(professor):
 	actor=preload("res://scripts/student_rig.gd").new()
 	add_child(actor)
-	actor.bind_student(load("res://models/student.glb").instantiate())
+	actor.bind_student(load("res://models/student.glb").instantiate(),"professor" if professor else "yuna")
 	actor.uniform(2 if professor else 1)
 	actor.lighting(game.sun)
 	actor.scale=Vector3.ONE*(1.09 if professor else .96)
@@ -212,8 +221,13 @@ func visitor(professor):
 func follow():
 	var p=game.hero.position
 	var focus=position+Vector3(p.x*.78,.97,p.z*.76-.42)
+	if zone=="street":
+		focus=Vector3(p.x*.83,p.y+1.06,p.z-.82)
+	elif zone=="lobby":
+		focus.y=p.y+.94
 	var safe_angle=clamp(angle,(-5.55-focus.x)/6.7,(5.55-focus.x)/6.7)
-	game.camera.position=focus+Vector3(0,4.43,5.73).rotated(Vector3.UP,safe_angle)*distance
+	var offset=Vector3(0,3.24,5.22) if zone=="street" else Vector3(0,4.43,5.73)
+	game.camera.position=focus+offset.rotated(Vector3.UP,safe_angle)*distance
 	game.camera.look_at(focus)
 
 func restore():
@@ -228,6 +242,7 @@ func nearby():
 	var distance=1.54
 	for action in actions:
 		var gap=p.distance_to(action[2])
+		if zone=="lobby" and action[0]=="hall" and p.y<1.84: continue
 		if action[0]=="pc" and (abs(p.x-action[2].x)>1.05 or p.z<action[2].z-.04): continue
 		if gap<distance:
 			best=action
@@ -243,6 +258,8 @@ func move_by(delta):
 	var p=game.hero.position-position
 	for step in [Vector3(delta.x,0,0),Vector3(0,0,delta.z)]:
 		var next=(p+step).clamp(Vector3(-5.53,0,-3.27),Vector3(5.53,0,3.48))
+		if zone=="street": next=(p+step).clamp(Vector3(-4,0,-7.79),Vector3(4,0,8.08))
+		if zone=="lobby" and abs(next.x)<1.5: next.y=clamp((1.65-next.z)/.35,0.,12.)*.16
 		if clear_at(next): p=next
 	game.hero.position=position+p
 
@@ -252,7 +269,7 @@ func advance(dt):
 	var run=Input.is_key_pressed(KEY_SHIFT)
 	if dir.length()>0:
 		game.hero.rotation.y=lerp_angle(game.hero.rotation.y,atan2(-dir.x,-dir.z),min(1.,dt*14.))
-		move_by(dir*min(dt,.05)*(5.1 if run else 3.05))
+		move_by(dir*min(dt,.05)*lerpf(3.05,5.1,game.rig.sprint))
 	game.animate(dt,dir.length(),run)
 	if actor:
 		var close=actor.position.distance_to(game.hero.position-position)<1.95
@@ -268,15 +285,16 @@ func sit(action):
 	seat=position+action[2]-Vector3(0,0,.63)
 	camera_start=game.camera.position
 	target_start=game.hero.position
+	facing_start=game.hero.rotation.y
 	elapsed=0.
 
 func zoom_in(dt):
 	elapsed+=dt
-	var t=smoothstep(0.,.49,elapsed)
-	game.hero.position=target_start.lerp(seat,t)
-	game.hero.rotation.y=lerp_angle(game.hero.rotation.y,0.,t)
+	var t=smoothstep(.23,.87,elapsed)
+	game.hero.position=target_start.lerp(seat,smoothstep(0.,.81,elapsed))
+	game.hero.rotation.y=lerp_angle(facing_start,0.,smoothstep(0.,.39,elapsed))
 	game.rig.sit(t)
-	var f=smoothstep(.21,1.18,elapsed)
+	var f=smoothstep(.56,1.58,elapsed)
 	var screen=seat+Vector3(0,1.47,-1.17)
 	game.camera.position=camera_start.lerp(screen+Vector3(.03,.015,.78),f)+Vector3(1.34*sin(f*PI),.56*sin(f*PI),0)
 	game.camera.look_at((seat+Vector3.UP).lerp(screen,f))

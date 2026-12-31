@@ -16,7 +16,17 @@ func joint(label,parent,origin):
 	set_bone_rest(id,Transform3D(Basis.IDENTITY,origin))
 	set_bone_pose_position(id,origin)
 
-func bind_student(source):
+var role="student"
+var sprint=0.
+var custom_colors=0
+var scarf_tail
+const HAIR=["512335","562538","682a35","753336","602438","752c36","8f3d38","9a443c","873638","793035","662639","712838","85343b"]
+const SATCHEL=["60322c","ad6740","582e34","bd5e32","e49446","833d29","592635","ffdb82","ffd469"]
+const FORMAL={"e98336":"efdfc2","b54b28":"542c36","ffb544":"b88048","ed8d33":"d4af76","143e59":"34354a","c74c34":"492e2e","238b88":"956044"}
+const BERRY={"e98336":"ffc692","b54b28":"84364e","143e59":"802d50","238b88":"61428b","c74c34":"952949","bd5e32":"664777","e49446":"ac7794"}
+
+func bind_student(source,identity="student"):
+	role=identity
 	paint.shader=preload("res://shaders/student.gdshader")
 	var ink=ShaderMaterial.new()
 	ink.shader=preload("res://shaders/ink.gdshader")
@@ -77,6 +87,26 @@ func bind_student(source):
 	instance.skeleton=NodePath("..")
 	instance.custom_aabb=AABB(Vector3(-1,-.4,-1),Vector3(2,3,2))
 	source.free()
+	if role=="student":
+		var pin=BoneAttachment3D.new()
+		add_child(pin)
+		pin.bone_name="spine"
+		scarf_tail=Node3D.new()
+		pin.add_child(scarf_tail)
+		scarf_tail.position=Vector3(.16,.34,.16)
+		for i in 2:
+			var cloth=MeshInstance3D.new()
+			var strip=BoxMesh.new()
+			strip.size=Vector3(.078,.032,.29-i*.08)
+			var dye=StandardMaterial3D.new()
+			dye.albedo_color=Color("ffb23f" if i==0 else "e57235")
+			dye.diffuse_mode=BaseMaterial3D.DIFFUSE_TOON
+			dye.specular_mode=BaseMaterial3D.SPECULAR_DISABLED
+			strip.material=dye
+			cloth.mesh=strip
+			scarf_tail.add_child(cloth)
+			cloth.position=Vector3(.032+i*.069,0,.13-i*.04)
+			cloth.rotation.y=.27+i*.45
 
 func piece(source,label,bone,neighbor="",height=0.,ankle=""):
 	var mesh=source.find_child("CL_"+label,true,false).mesh
@@ -85,11 +115,32 @@ func piece(source,label,bone,neighbor="",height=0.,ankle=""):
 	for i in mesh.get_surface_count():
 		var arrays=mesh.surface_get_arrays(i)
 		var v=arrays[Mesh.ARRAY_VERTEX]
-		var tint=mesh.surface_get_material(i).albedo_color
+		var material=mesh.surface_get_material(i)
+		var tint=material.albedo_color
+		var key=material.resource_name.to_lower()
+		var hair=label=="head" and key in HAIR
+		if role=="professor" and label=="torso" and key in SATCHEL: continue
+		if role!="student":
+			var palette=FORMAL if role=="professor" else BERRY
+			if hair:
+				tint=Color("364157" if role=="professor" else "cd7741").lightened(tint.r*.19)
+				custom_colors+=1
+			elif palette.has(key):
+				tint=Color(palette[key])
+				custom_colors+=1
 		var colors=PackedColorArray()
 		var weights=PackedFloat32Array()
 		var bones=PackedInt32Array()
 		for idx in v.size():
+			if role=="professor" and label in ["head","eyes"]:
+				v[idx].x*=.94
+				if hair and v[idx].z>0: v[idx].y=max(v[idx].y,-.066)
+			elif role=="yuna" and hair and v[idx].z>.025:
+				v[idx].y-=.135*smoothstep(.0,.15,-v[idx].y)
+				v[idx].z+=.043
+			if role=="professor" and label=="torso" and v[idx].y<.92:
+				v[idx].y-=.13*smoothstep(.0,.14,.92-v[idx].y)
+				v[idx].x*=1.09
 			v[idx]+=origin
 			var other=neighbor
 			var w=0.
@@ -118,44 +169,51 @@ func rotate_joint(label,x,y=0.,z=0.):
 	set_bone_pose_rotation(ids[label],Quaternion.from_euler(Vector3(x,y,z)))
 
 func walk(dt,moving,run,tick):
-	stride=move_toward(stride,moving,dt*6.)
-	phase+=dt*(12.6 if run else 8.9)*stride
+	stride=lerpf(stride,moving,1.-exp(-11.*dt))
+	sprint=move_toward(sprint,1. if run and moving>0. else 0.,dt*4.3)
+	phase=fmod(phase+dt*lerpf(8.9,12.6,sprint)*stride,TAU)
 	var step=sin(phase)*stride
 	var idle=sin(tick*2.3)*(1.-stride)
-	var bob=(.036 if run else .021)*cos(phase*2.)*stride
+	var bob=lerpf(.023,.042,sprint)*cos(phase*2.)*stride
+	if scarf_tail:
+		scarf_tail.rotation.x=.86-.69*stride+.11*sin(tick*3.)+.16*step
+		scarf_tail.rotation.y=.14*sin(tick*2.)+.23*step
 	set_bone_pose_position(ids.hips,Vector3(.023*step,.824+bob+.004*idle,0))
 	rotate_joint("hips",0,-step*.11,.035*step)
-	rotate_joint("spine",-.04-stride*(.19 if run else .03),step*.24+.035*idle,-.06*step)
+	rotate_joint("spine",-.04-stride*lerpf(.03,.19,sprint),step*.24+.035*idle,-.06*step)
 	rotate_joint("head",.035+.023*idle+stride*.04,-.11*step+.15*sin(tick*1.32)*(1.-stride),.025*idle)
 	var blink=abs(fmod(tick+1.,3.7)-1.8)
 	set_bone_pose_scale(ids.blink,Vector3(1,max(.075,smoothstep(.01,.095,blink)),1))
 	for side in [-1,1]:
 		var t=str(side+1)
 		var wave=side*step
-		var swing=max(0.,side*cos(phase))*stride
-		var knee=.06+swing*(1.24 if run else .72)
-		var hip=wave*(.73 if run else .49)+knee*.46
+		var swing=pow(max(0.,side*cos(phase)),1.5)*stride
+		var knee=.06+swing*lerpf(.72,1.24,sprint)
+		var hip=wave*lerpf(.49,.73,sprint)+knee*.46
 		rotate_joint("thigh"+t,hip)
 		rotate_joint("shin"+t,-knee)
 		rotate_joint("foot"+t,(knee-hip)*.8-.47*swing)
 		rotate_joint("arm"+t,-wave*.64-.13-stride*.23,0,side*(.16+.025*idle))
-		rotate_joint("elbow"+t,.26+stride*(.95 if run else .26)+.10*wave)
+		rotate_joint("elbow"+t,.26+stride*lerpf(.26,.95,sprint)+.10*wave)
 
 func uniform(index):
 	var palette=[Vector3(.09,.49,.53),Vector3(.64,.18,.27),Vector3(.32,.25,.61)]
-	paint.set_shader_parameter("jacket",palette[index])
+	paint.set_shader_parameter("jacket",Vector3(.17,.22,.32) if role=="professor" else palette[index])
 
 func sit(t):
 	stride=0.
-	set_bone_pose_position(ids.hips,Vector3(0,.824-.25*t,0))
+	sprint=0.
+	var lean=sin(t*PI)
+	if scarf_tail: scarf_tail.rotation.x=.86
+	set_bone_pose_position(ids.hips,Vector3(0,.824-.25*t,-.065*lean))
 	rotate_joint("hips",0.)
-	rotate_joint("spine",-.1*t)
-	rotate_joint("head",.05*t)
+	rotate_joint("spine",-.1*t-.29*lean)
+	rotate_joint("head",.05*t+.17*lean)
 	set_bone_pose_scale(ids.blink,Vector3.ONE)
 	for side in [-1,1]:
 		var suffix=str(side+1)
 		rotate_joint("thigh"+suffix,1.48*t)
 		rotate_joint("shin"+suffix,-1.48*t)
 		rotate_joint("foot"+suffix,0.)
-		rotate_joint("arm"+suffix,.46*t,0,side*.12)
+		rotate_joint("arm"+suffix,.46*t+.32*lean,0,side*(.12+.18*lean))
 		rotate_joint("elbow"+suffix,1.13*t)

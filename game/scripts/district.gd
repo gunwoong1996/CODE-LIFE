@@ -1,0 +1,85 @@
+extends RefCounted
+
+const CREAM="fff0ce"
+const COAL="25394a"
+const PINE="255961"
+const BRASS="ffbe61"
+const ROSE="b74736"
+
+static func street(r):
+	r.game.camera.environment=null
+	r.game.camera.far=37.
+	r.piece(0,-.32,0,32,.5,32,"82ab64")
+	r.piece(0,-.056,0,10,.1,24,"d9bc91")
+	for i in 24:
+		r.piece(0,-.027,i-11.5,5.8,.05,.975,["ccab85","dbbc92","d2b38f"][i%3])
+	for s in [-1,1]:
+		r.piece(s*3,.035,0,.18,.074,23,CREAM)
+		for i in 3:
+			var z=6-i*5.4
+			var facade=["e9ae7a","ffdf9c","acd2c1"][(i+(1 if s>0 else 0))%3]
+			var trim=[PINE,ROSE,"497490"][i]
+			r.piece(s*6.98,2.52,z,4.6,5.1,5.25,facade)
+			r.piece(s*6.98,5.15,z,5.2,.28,5.44,CREAM)
+			r.piece(s*6.98,5.47,z,5.32,.54,5.52,trim)
+			for j in [-1,1]:
+				for y in [1.46,3.86]:
+					r.piece(s*4.67,y,z+1.44*j,.14,1.65,1.44,CREAM)
+					r.piece(s*4.55,y,z+1.44*j,.1,1.43,1.24,"39768a")
+					r.piece(s*4.47,y,z+1.44*j,.08,1.46,.075,CREAM)
+					r.piece(s*4.47,y+.21,z+1.44*j,.08,.072,1.25,CREAM)
+			r.piece(s*4.61,1.15,z,.21,2.3,1.19,trim)
+			r.piece(s*4.45,1.08,z+.32,.13,.13,.13,BRASS,"ball")
+			for j in 11:
+				r.piece(s*4.12,2.68,z+(j-5)*.42,1.39,.12,.419,trim if j%2==0 else CREAM).rotation.z=s*.29
+			if s==-1 and i==0:
+				r.item("home","자취방으로",-3.72,z)
+				r.label("나의 자취방",-3.52,3.08,z,.0055)
+				r.piece(-3.83,.021,z,1.31,.042,1.78,ROSE)
+		for z in [-6.8,-1.93,3.28]:
+			var x=3.37*s
+			r.piece(x,1.34,z,.19,2.68,.19,"804e38","pole")
+			r.solid(x,z,.36,.36)
+			for j in 4:
+				r.piece(x+.58*cos(j*1.7),2.85+j*.24,z+.49*sin(j*1.7),1.74,1.48,1.81,["387951","529657","7fb850","b6d761"][j],"ball")
+		r.piece(s*2.51,1.85,-8.64,.76,3.7,.78,CREAM)
+		r.piece(s*2.51,3.68,-8.64,1.14,.27,1.12,PINE)
+		r.piece(s*2.51,4.08,-8.64,.61,.61,.61,BRASS,"ball")
+		r.piece(s*5.89,.74,-8.64,6.2,1.48,.44,"cf9361")
+		r.piece(s*5.89,1.54,-8.64,6.3,.17,.6,CREAM)
+		for i in 5:
+			r.piece(s*(2+i*1.7),1,-12,.94,5+sin(i),1.6,"347760","ball")
+	r.piece(0,3.33,-8.69,4.8,.73,.39,PINE)
+	r.piece(0,3.76,-8.69,5.56,.13,.62,BRASS)
+	r.label("코드대학교    ·    정문",0,3.33,-8.45,.007)
+	r.item("gate","정문으로 들어가기",0,-7.5)
+
+static func lobby(r):
+	r.portal(-4.12,"plaza","광장으로")
+	r.casement(4.15)
+	r.piece(0,.012,2.51,3.12,.023,2.67,PINE)
+	for s in [-1,1]:
+		r.piece(s*1.41,.029,2.52,.066,.017,2.63,BRASS)
+		r.piece(s*1.54,1.8,-3.66,.32,3.62,.34,CREAM,"pole")
+		r.solid(1.51*s,-.92,.16,5.48)
+		for i in 13:
+			var z=1.65-i*.35
+			r.piece(1.5*s,.51+.16*i,z,.084,1.01,.084,PINE,"pole")
+		r.piece(s*1.5,1.98,-.45,.13,.13,4.77,BRASS).rotation.x=.429
+	for i in 12:
+		var h=.16*(i+1)
+		r.piece(0,h*.5,1.475-i*.35,2.96,h,.35,"b86e46")
+		r.piece(0,h+.004,1.475-i*.35,2.98,.019,.35,CREAM)
+		r.piece(0,h+.019,1.475-i*.35,1.66,.018,.35,PINE)
+	r.piece(0,.96,-3.22,2.99,1.92,1.36,CREAM)
+	r.piece(0,3,-3.74,2.68,.69,.16,PINE)
+	r.label("2F     강의실  ·  실습실",0,3,-3.62,.0045)
+	r.item("hall","2층 복도로",0,-2.93)
+	r.actions[-1][2].y=1.92
+	r.piece(4.12,.55,-.9,2.91,1.1,1.17,PINE)
+	r.piece(4.12,1.13,-.9,3.08,.12,1.3,"bd8457")
+	r.solid(4.12,-.9,3.08,1.3)
+	r.label("안 내",4.12,.63,-.285,.005)
+	r.item("info","층별 안내",4.12,.24)
+	r.fern(-4.48,.52)
+	r.fern(5.06,1.12)

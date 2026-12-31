@@ -67,6 +67,7 @@ func study():
 	host.toggle()
 
 func open(place):
+	var origin=page
 	if visible: leave()
 	page=place
 	host.hud.hide()
@@ -80,7 +81,14 @@ func open(place):
 	room=preload("res://scripts/interior.gd").new()
 	host.add_child(room)
 	room.build(host,"home" if page=="intro" else page)
-	var names={"home":"자취방","hall":"학교 복도","class":"강의실","lab":"컴퓨터 실습실"}
+	if origin=="hall" and place=="lobby":
+		host.hero.position=room.position+Vector3(0,1.92,-2.81)
+		host.hero.rotation.y=PI
+	elif origin=="" and place=="street":
+		host.hero.position=room.position+Vector3(0,0,-6.37)
+		host.hero.rotation.y=PI
+	room.follow()
+	var names={"street":"대학가 거리","lobby":"공학관 1층 로비","home":"자취방","hall":"공학관 2층 복도","class":"강의실","lab":"컴퓨터 실습실"}
 	var tag=host.panel(self,26,24,342,88)
 	host.words(tag,names[room.zone]+"    /    "+["아침","오후","저녁"][host.period],18,8,306,20).modulate=Color("ffdf94")
 	host.words(tag,"%d일차   ·   %s   /   실습 %d of 6" % [host.chapter()+1,host.levels[host.chapter()],host.passed(host.chapter())],18,43,302,16)
@@ -95,7 +103,7 @@ func open(place):
 	host.button(popup,"닫기    F",865,12,160,dismiss)
 	popup.hide()
 	if place=="intro":
-		show_message("입학 첫날   ·   새로 온 메시지","%s 학생, 입학을 축하해요! 지도 교수 한솔입니다. 오른쪽 문에서 F를 눌러 학교로 오세요. 집 컴퓨터에서도 바로 실습할 수 있어요." % host.profile.student)
+		show_message("입학 첫날   ·   새로 온 메시지","%s 학생, 입학을 축하해요! 지도 교수 한솔입니다. 오른쪽 문에서 F를 눌러 나와 대학가를 따라 정문으로 오세요. 집 컴퓨터에서도 바로 실습할 수 있어요." % host.profile.student)
 
 func resume():
 	var place=back_to
@@ -122,6 +130,13 @@ func interact():
 	var action=room.nearby()
 	if action.is_empty(): return
 	match action[0]:
+		"gate","plaza":
+			leave()
+			host.hero.position=Vector3(0,0,7.1 if action[0]=="gate" else -5.23)
+			host.yaw=0.
+			host.hero.rotation.y=0. if action[0]=="gate" else PI
+		"info":
+			show_message("공학관    /    층별 안내","중앙 계단을 올라가세요. 2층 왼쪽은 강의실, 가운데는 컴퓨터 실습실입니다.")
 		"bed":
 			show_message("침대   ·   잠깐 쉬기","잠깐 눈을 붙였다. 오늘은 ‘%s’까지 해 볼까?\n실습을 세 개 마치면 오후, 시험을 통과하면 저녁이 된다." % host.tasks[host.stage][0])
 		"talk":

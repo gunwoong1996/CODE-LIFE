@@ -159,7 +159,7 @@ func opening():
 	main.add_theme_font_size_override("font_size",22)
 	button(welcome,"캠퍼스   Enter",80,496,204,begin.bind(false))
 	button(welcome,"설정   Esc",296,496,144,preferences.open)
-	words(welcome,"CODE LIFE     /     v0.6.1",81,638,380,15).modulate=Color("b2c9d5")
+	words(welcome,"CODE LIFE     /     v0.6.5",81,638,380,15).modulate=Color("b2c9d5")
 	preview_camera()
 
 func refresh_banner():
@@ -363,6 +363,13 @@ func campus():
 			obstacles.append(Vector3(side*3,0,z))
 	foliage()
 	courtyard()
+	# The opening between the posts lines up with the street entrance.
+	for side in [-1,1]:
+		block(side*2.52,1.54,10.54,.68,3.08,.68,"fff0ce")
+		block(side*2.52,3.1,10.54,.87,.2,.87,"255961")
+		block(side*2.52,3.49,10.54,.53,.53,.53,"ffbe61","ball")
+		block(side*6.87,.48,10.54,8.08,.96,.31,"cf9361")
+		block(side*6.87,1.01,10.54,8.13,.13,.46,"fff0ce")
 	# Academy facade and clock
 	block(0,2.65,-11,17,5.4,5,"f2dcae")
 	block(0,5.42,-11,18,0.22,6,"fff3da")
@@ -389,7 +396,7 @@ func campus():
 	block(0,3.99,-7.73,4.1,0.93,0.27,"174855")
 	var label=Label3D.new()
 	add_child(label)
-	label.text="PYTHON  ·  본관"
+	label.text="공학관  ·  PYTHON"
 	label.font=font
 	label.font_size=76
 	label.pixel_size=0.006
@@ -509,7 +516,7 @@ func _input(event):
 				submit()
 		elif event.keycode==KEY_H or (event.keycode==KEY_F and near()):
 			get_viewport().set_input_as_handled()
-			life.open("home" if event.keycode==KEY_H else "hall")
+			life.open("home" if event.keycode==KEY_H else ("street" if by_gate() else "lobby"))
 		elif event.keycode==KEY_TAB:
 			get_viewport().set_input_as_handled()
 			toggle()
@@ -521,8 +528,11 @@ func _input(event):
 		if event.button_index==4: zoom=max(2.6,zoom-0.5)
 		if event.button_index==5: zoom=min(8,zoom+0.5)
 
+func by_gate():
+	return hero.position.distance_to(Vector3(0,0,10))<2.2
+
 func near():
-	return hero.position.distance_to(Vector3(0,0,-7))<2.9
+	return by_gate() or hero.position.distance_to(Vector3(0,0,-7))<2.9
 
 func _process(dt):
 	var reading=lesson.visible or transcript.visible or preferences.visible or (life.visible and not life.room)
@@ -551,7 +561,7 @@ func _process(dt):
 	animate(dt,dir.length(),run)
 	if dir.length()>0:
 		hero.rotation.y=lerp_angle(hero.rotation.y,atan2(-dir.x,-dir.z),min(1,dt*13))
-		var p=hero.position+dir*min(dt,0.05)*(6 if run else 3.5)
+		var p=hero.position+dir*min(dt,0.05)*lerpf(3.5,6.,rig.sprint)
 		for o in obstacles:
 			if p.distance_to(o)<0.61: p=o+(p-o).normalized()*0.61
 		hero.position=p.clamp(Vector3(-10,0,-6.9),Vector3(10,0,10))
@@ -567,7 +577,7 @@ func _process(dt):
 			offset*=max(0.28,t-0.16)
 	camera.position=focus+offset
 	camera.look_at(focus)
-	prompt.text="F   본관 복도 입장" if near() else "WASD   이동     Shift   달리기     우클릭 드래그   시점     휠   확대"
+	prompt.text="F   정문 밖 대학가" if by_gate() else "F   공학관 로비" if near() else "WASD   이동     Shift   달리기     우클릭 드래그   시점     휠   확대"
 
 func ui(parent,node,x,y,w,h,sz=18):
 	parent.add_child(node)
@@ -1336,7 +1346,48 @@ func verify_life():
 	life.interact()
 	ok=ok and life.popup.visible
 	life.dismiss()
-	for zone in ["hall","class","hall","lab"]:
+	hero.position=life.room.position+Vector3(4.35,0,-3.)
+	life.interact()
+	ok=ok and life.page=="street"
+	for i in 24: life.room.move_by(Vector3(.1,0,0))
+	for i in 135: life.room.move_by(Vector3(0,0,-.1))
+	life.interact()
+	ok=ok and not life.visible and near()==false
+	hero.position=Vector3(0,0,9.3)
+	ok=ok and by_gate()
+	hero.position=Vector3(0,0,-6)
+	var entrance=InputEventKey.new()
+	entrance.keycode=KEY_F
+	entrance.pressed=true
+	get_viewport().push_input(entrance,true)
+	ok=ok and life.page=="lobby"
+	for i in 55: life.room.move_by(Vector3(0,0,-.1))
+	ok=ok and is_equal_approx(hero.position.y-life.room.position.y,1.92)
+	life.interact()
+	ok=ok and life.page=="hall"
+	# Verify descent and both entrances without resetting the game.
+	hero.position=life.room.position+Vector3(4.18,0,-3.)
+	life.interact()
+	for i in 56: life.room.move_by(Vector3(0,0,.1))
+	ok=ok and is_equal_approx(hero.position.y,life.room.position.y)
+	life.leave()
+	hero.position=Vector3(0,0,9.3)
+	get_viewport().push_input(entrance,true)
+	ok=ok and life.page=="street"
+	for i in 124: life.room.move_by(Vector3(0,0,.1))
+	for i in 35: life.room.move_by(Vector3(-.1,0,0))
+	life.interact()
+	ok=ok and life.page=="home"
+	life.leave()
+	hero.position=Vector3(0,0,-6)
+	life.open("hall")
+	print("ROUTE ",ok)
+	for i in 20: rig.walk(.02,1.,true,i*.02)
+	ok=ok and rig.sprint>.99 and rig.stride>.95
+	for i in 28: rig.walk(.02,0.,false,i*.02)
+	ok=ok and rig.sprint==0. and rig.stride<.005
+	campus_pos=life.old_position
+	for zone in ["class","hall","lab"]:
 		for action in life.room.actions:
 			if action[0]==zone:
 				hero.position=life.room.position+action[2]
@@ -1345,6 +1396,8 @@ func verify_life():
 		await get_tree().process_frame
 		ok=ok and life.page==zone
 		if life.room.actor:
+			print("NPC ",life.room.actor.role," colors ",life.room.actor.custom_colors)
+			ok=ok and life.room.actor.custom_colors>0
 			var start=life.room.actor.position
 			life.advance(.04)
 			ok=ok and start!=life.room.actor.position
@@ -1360,7 +1413,7 @@ func verify_life():
 	var pc=life.room.nearby()
 	ok=ok and not pc.is_empty() and pc[0]=="pc"
 	life.interact()
-	for i in 26: life.advance(.05)
+	for i in 34: life.advance(.05)
 	ok=ok and lesson.visible and life.back_to=="lab"
 	toggle()
 	ok=ok and life.visible and life.page=="lab" and life.room.clear_at(hero.position-life.room.position)
