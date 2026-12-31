@@ -172,13 +172,22 @@ func desk(x,z,pc):
 		piece(x,.96,z,.025,.025,.48,WOOD)
 		return
 	piece(x,1.09,z-.22,.15,.43,.14,INK)
-	piece(x,1.47,z-.22,1.51,.88,.1,INK)
-	piece(x,1.47,z-.153,1.4,.77,.035,"123445")
+	var gear=game.town.data.active if zone=="home" else []
+	var wide=.46 if 5 in gear else 0.
+	piece(x,1.47,z-.22,1.51+wide,.88,.1,INK)
+	piece(x,1.47,z-.153,1.4+wide,.77,.035,"123445")
 	label(">>> Python",x,1.64,z-.12,.0039)
 	for i in 3: piece(x-.16+i*.05,1.46-.098*i,z-.12,.82-i*.13,.033,.018,["71dcc6",GOLD,CREAM][i])
 	piece(x,.91,z+.27,.86,.057,.28,INK)
-	for i in 11: piece(x-.36+i*.072,.944,z+.27,.055,.015,.2,"779396")
+	for i in 11: piece(x-.36+i*.072,.944,z+.27,.055,.015,.2,"ff806e" if 4 in gear else "779396")
 	piece(x+.6,.92,z+.29,.12,.083,.2,CREAM,"ball")
+	if 2 in gear:
+		piece(x-.81,1.,z+.24,.18,.24,.18,"ef765e","pole")
+		piece(x-.70,1.,z+.24,.08,.1,.04,"ef765e")
+	if 6 in gear:
+		piece(x+1.34,.48,z,.46,.96,.83,INK)
+		for j in 3: piece(x+1.34,.21+j*.26,z+.43,.21,.21,.04,"76dfcd","ball")
+		solid(x+1.34,z,.46,.83)
 	item("pc","컴퓨터에 앉기",x,z+1.65)
 	label("실습  ◆",x,2.24,z,.0048)
 
@@ -210,7 +219,9 @@ func build(owner_game,place):
 	piece(0,-.18,0,12.4,.29,8.35,WOOD)
 	for j in 16:
 		piece(0,-.035,j*.5-3.75,12,.07,.492,["cc915f","d59961","e3ad74"][j%3])
-	piece(0,2.29,-4,12.4,4.6,.21,"f3d7a1" if zone=="home" else "adcfbd")
+	var decor=game.town.data.active if zone=="home" else []
+	var sea=9 in decor
+	piece(0,2.29,-4,12.4,4.6,.21,("87bccc" if sea else "f3d7a1") if zone=="home" else "adcfbd")
 	for x in [-6,6]:
 		piece(x,1.93,0,.19,3.86,8,"e1bd88")
 		for z in [-3.85,.1,3.85]: piece(x,1.97,z,.28,3.94,.24,WOOD)
@@ -223,8 +234,29 @@ func build(owner_game,place):
 	light.light_energy=.52
 	light.omni_range=7.
 	if zone=="home":
-		casement(-4.1)
-		bookcase(1.63)
+		if sea:
+			piece(-4.1,2.34,-3.78,3.23,2.32,.12,CREAM)
+			piece(-4.1,2.34,-3.69,3.04,2.12,.06,"9de2f5")
+			piece(-4.75,2.77,-3.64,.53,.53,.035,"ffdb89","ball")
+			for j in 5:
+				piece(-4.1,1.4+j*.19,-3.62,3.04,.20,.04,["157b94","238ea6","329eb4","42b2c0","65c4ca"][j])
+				piece(-5.15+fmod(j*.85,2.25),1.4+j*.19,-3.59,.43,.025,.02,CREAM)
+			piece(-4.1,2.34,-3.55,.07,2.19,.08,CREAM)
+		else: casement(-4.1)
+		bookcase(1.3 if sea else 1.63)
+		if 1 in decor:
+			var fx=[-1.85,-.26,2.68][game.town.data.frame]
+			piece(fx,3.28,-3.74,.92,.84,.08,WOOD)
+			piece(fx,3.28,-3.68,.81,.72,.04,INK)
+			for j in 4: piece(fx,3.28,-3.64,.055,.55,.03,GOLD,"box",Basis(Vector3.BACK,j*PI/4))
+		if 3 in decor:
+			var tx=-2.94 if game.town.data.table==0 else 5.1
+			var tz=-2.96 if tx<0 else -.7
+			piece(tx,.66,tz,.77,.12,.7,HONEY)
+			for dx in [-.28,.28]: piece(tx+dx,.3,tz,.09,.6,.55,WOOD)
+			piece(tx,.86,tz,.29,.32,.29,GOLD,"ball")
+			solid(tx,tz,.77,.7)
+		if 2 in game.town.data.done: label("코드대학교    /    졸업 기념패",1.44,3.06,-3.16,.0036)
 		portal(4.35,"street","대학가 거리")
 		desk(-1.15,-2.6,true)
 		piece(-4.48,.32,-.7,2.05,.64,3.52,WOOD)
@@ -236,8 +268,8 @@ func build(owner_game,place):
 		item("bed","침대에서 쉬기",-3.11,.07)
 		piece(1,.015,1.37,4.46,.025,2.77,"a04b3d")
 		piece(1,.033,1.37,4.2,.018,2.52,"f3ca85")
-		piece(1,.046,1.37,4,.016,2.32,"bb6046")
-		fern(5.17,1.38)
+		piece(1,.046,1.37,4,.016,2.32,"278b84" if 0 in decor else "bb6046")
+		fern(4.63,2.21) if sea else fern(5.17,1.38)
 	elif zone=="lobby":
 		District.lobby(self)
 	elif zone=="hall":
@@ -268,6 +300,7 @@ func build(owner_game,place):
 			board.modulate=Color("ffdc88")
 			festival_sign=label(game.festival.board(),-.25,3.04,-3.43,.0046)
 			festival_sign.modulate=Color("93ffdc")
+			if 2 in game.town.data.done: label("졸업 축하   "+game.profile.student,-.25,1.52,-3.43,.004)
 		for x in [-3.86,-.95,1.96]: desk(x,-.54,zone=="lab")
 		visitor(zone=="class")
 	flush_geometry()

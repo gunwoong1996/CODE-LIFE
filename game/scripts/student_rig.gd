@@ -207,7 +207,7 @@ func walk(dt,moving,run,tick):
 		rotate_joint("elbow"+t,.26+stride*lerpf(.26,.95,sprint)+.10*wave)
 
 func uniform(index):
-	var palette=[Vector3(.09,.49,.53),Vector3(.64,.18,.27),Vector3(.32,.25,.61)]
+	var palette=[Vector3(.09,.49,.53),Vector3(.64,.18,.27),Vector3(.32,.25,.61),Vector3(.94,.48,.09)]
 	paint.set_shader_parameter("jacket",Vector3(.17,.22,.32) if role=="professor" else palette[index])
 
 func sit(t):

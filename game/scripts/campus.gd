@@ -4,7 +4,8 @@ var hero = Node3D.new()
 var body = Node3D.new()
 var camera = Camera3D.new()
 
-const VERSION="v0.8.6"
+const VERSION="v0.9.9"
+var town=preload("res://scripts/town.gd").new()
 var festival=preload("res://scripts/festival.gd").new()
 var academics=preload("res://scripts/academics.gd").new()
 var level_effect
@@ -487,6 +488,9 @@ func arcade():
 var preferences=preload("res://scripts/settings.gd").new()
 
 func _input(event):
+	if town.visible:
+		town.handle(event)
+		return
 	if festival.visible:
 		festival.handle(event)
 		return
@@ -559,14 +563,14 @@ func near():
 
 func _process(dt):
 	if job.is_started(): finish_execution()
-	var reading=festival.visible or lesson.visible or transcript.visible or preferences.visible or (life.visible and not life.room)
+	var reading=town.visible or festival.visible or lesson.visible or transcript.visible or preferences.visible or (life.visible and not life.room)
 	var dormant=inactive or (DisplayServer.get_name()!="headless" and get_window().mode==Window.MODE_MINIMIZED)
 	var fps=60
 	if dormant: fps=5
 	elif reading and Time.get_ticks_msec()>active_until: fps=15
 	elif not reading and (welcome.visible or preferences.values.economy): fps=30
 	if Engine.max_fps!=fps: Engine.max_fps=fps
-	var suspend=festival.visible or lesson.visible or dormant or preferences.visible or transcript.visible
+	var suspend=town.visible or festival.visible or lesson.visible or dormant or preferences.visible or transcript.visible
 	if get_viewport().disable_3d!=suspend: get_viewport().disable_3d=suspend
 	if reading or dormant: return
 	tick+=dt
@@ -830,7 +834,7 @@ func snapshot():
 	for i in tasks.size():
 		var pos=positions.get(i,Vector2i.ZERO)
 		slots.append([completed.has(i),drafts.get(i,null),pos.x,pos.y,attempts.get(i,0),missed.has(i)])
-	return {"format":"code-life-python","version":2,"festival":festival.data.duplicate(true),"scratch":scratch,"profile":profile.duplicate(),"stage":stage,"slots":slots}
+	return {"format":"code-life-python","version":2,"town":town.data.duplicate(true),"festival":festival.data.duplicate(true),"scratch":scratch,"profile":profile.duplicate(),"stage":stage,"slots":slots}
 
 func index_ok(n,maximum):
 	return typeof(n) in [TYPE_FLOAT,TYPE_INT] and n>=0 and n<=maximum and int(n)==n
@@ -866,6 +870,8 @@ func unpack(data):
 			if not row[1] is String: return {}
 			record.drafts[i]=row[1]
 			record.positions[i]=Vector2i(int(row[2]),int(row[3]))
+	record.town=town.model.parse(data.get("town",town.model.fresh()),self,record.completed)
+	if record.town.is_empty(): return {}
 	return record
 
 func read_record(path):
@@ -903,6 +909,7 @@ func file_selected(path):
 	confirm_load.popup_centered()
 
 func apply_record(record):
+	town.data=record.town.duplicate(true)
 	festival.data=record.festival.duplicate(true)
 	festival.update_world()
 	scratch=record.scratch
@@ -1040,7 +1047,7 @@ func refresh_roster():
 	hud_bar.value=passed(chapter())
 	period=2 if completed.has(exam_of(chapter())) else (1 if passed(chapter())>=3 else 0)
 	goal.text="%s   ·   %s   ·   %s" % [academics.term_name(int(academic.day/5.0)),["아침","오후","저녁"][period],rank]
-	rig.uniform(profile.style)
+	town.look()
 	campus_status.text="%d일차    /    %s    ·    %d / 6" % [chapter()+1,levels[chapter()],passed(chapter())]
 	refresh_banner()
 	sun.rotation_degrees=Vector3([-43,-54,-61,-41,-29][chapter()%5],[-37,-21,12,30,48][chapter()%5],0)
@@ -1115,6 +1122,9 @@ func load_progress():
 		positions=config.get_value("course","positions",{})
 		completed=config.get_value("course","completed",{})
 		drafts=config.get_value("course","drafts",{})
+		var state=town.model.parse(config.get_value("course","town",town.model.fresh()),self,completed)
+		town.data=town.model.fresh() if state.is_empty() else state
+		town.look()
 
 func save_progress():
 	save_delay.stop()
@@ -1128,6 +1138,7 @@ func save_progress():
 	var config=ConfigFile.new()
 	config.set_value("course","scratch",scratch)
 	config.set_value("course","festival",festival.data)
+	config.set_value("course","town",town.data)
 	config.set_value("course","profile",profile)
 	config.set_value("course","positions",positions)
 	config.set_value("course","attempts",attempts)
@@ -1142,6 +1153,8 @@ func save_progress():
 	return ok
 
 func interface():
+	add_child(town)
+	town.setup(self)
 	add_child(festival)
 	festival.setup(self)
 	add_child(save_delay)
@@ -1159,6 +1172,7 @@ func interface():
 	goal=words(card,"",21,49,280,17)
 	hud_bar=skin.bar(card,21,87,276)
 	skin.decorate(button(hud,"실습   Tab",1056,23,200,toggle),"primary")
+	skin.decorate(button(hud,"생활",354,80,150,town.open),"primary")
 	button(hud,"시간표",517,23,122,show_roster)
 	skin.decorate(button(hud,"축제",354,23,150,festival.open),"selected")
 	button(hud,"자취방 H",647,23,132,life.open.bind("home"))
@@ -1501,6 +1515,7 @@ func display_result(result,grade):
 		level_effect.tween_property(result_title,"scale",Vector2(1.08,1.08),0.16)
 		level_effect.tween_property(result_title,"scale",Vector2.ONE,0.32)
 	output.text=result.text+"\n정답!   "+("+%d XP" % reward if reward else "복습 완료")
+	if reward: output.text+="    ·    +500원"
 	if after.credits>before.credits: output.text+="    ·    3학점 취득!"
 	if int(after.day/5.0)>int(before.day/5.0): output.text+="\n새 학기 시작!   "+academics.term_name(int(after.day/5.0))
 	if is_exam(): output.text+="    ·    성적 보기에서 다음 수업을 골라 보세요."
@@ -2079,6 +2094,9 @@ func verify_life():
 	var dusk=mats["ffe49a"].emission_enabled and life.room.blockers.size()>10
 	life.leave()
 	print("STORY ",finale," DUSK ",dusk)
+	var town_ok=await verify_town()
+	print("TOWN ",town_ok)
+	ok=ok and town_ok
 	var cache_ok=npc_meshes.size()==2
 	var count_before=0
 	for cycle in 3:
@@ -2150,4 +2168,77 @@ func verify_festival():
 	festival.data=previous_data
 	festival.update_world()
 	save_progress()
+	return valid
+
+func verify_town():
+	var original=town.data.duplicate(true)
+	var m=town.model
+	var valid=m.grade(self,3,"print(3600)")!=""
+	var legacy=snapshot()
+	legacy.erase("town")
+	valid=valid and unpack(legacy).town==m.fresh()
+	var blank=m.fresh()
+	valid=valid and not m.trade(blank,{},9) and m.balance(blank,{})==20000
+	valid=valid and m.lock_reason(2,blank,14)!="" and m.lock_reason(0,blank,15)!="" and m.lock_reason(6,blank,15)!=""
+	town.open()
+	town.join_club()
+	for i in [0,1,3,4,5,6,2]:
+		valid=valid and m.lock_reason(i,town.data,15)==""
+		town.open_job(i)
+		valid=valid and town.work_id==i
+		town.field.text=m.examples()[i]
+		var old_cash=town.cash()
+		for n in (2 if i==3 else 1):
+			town.submit()
+			while town.worker.is_started(): await get_tree().process_frame
+			if i not in town.data.done:
+				print("WORK ERROR ",i," ",town.feedback.text)
+				return false
+			valid=valid and town.cash()==old_cash+m.WORK[i][1]
+		if i==2: valid=valid and town.page==4
+		town.switch_tab(0)
+	for i in 3:
+		town.visit(i)
+		town.demo_index=0
+		town.demo()
+		while town.worker.is_started(): await get_tree().process_frame
+		valid=valid and town.demo_output.text.ends_with(["4500","23500","['SSD']"][i])
+	var earned=town.cash()
+	for i in m.GOODS.size():
+		town.visit(m.GOODS[i][2])
+		town.purchase(i)
+		valid=valid and i not in town.data.owned
+		town.purchase(i)
+		valid=valid and i in town.data.active
+	var left=town.cash()
+	town.switch_tab(2)
+	town.place(1)
+	town.place(3)
+	town.equip(9)
+	town.equip(9)
+	valid=valid and town.cash()==left and left>=0 and left<earned and town.hair.visible
+	town.switch_tab(3)
+	town.switch_tab(4)
+	town.close()
+	var portable=unpack(JSON.parse_string(JSON.stringify(snapshot())))
+	valid=valid and not portable.is_empty() and portable.town==town.data
+	var bad=snapshot()
+	bad.town.done.append(3)
+	valid=valid and unpack(bad).is_empty()
+	save_progress()
+	town.data=m.fresh()
+	load_progress()
+	valid=valid and town.data.owned.size()==10 and town.cash()==left
+	life.open("home")
+	valid=valid and life.room.zone=="home"
+	life.leave()
+	life.open("street")
+	for i in 3:
+		hero.position=life.room.position+Vector3(3.72,0,6-i*5.4)
+		life.interact()
+		valid=valid and town.visible and town.store==i and town.page==1
+		town.close()
+	life.leave()
+	town.data=original
+	town.commit()
 	return valid

@@ -65,9 +65,13 @@ static func street(r):
 			for j in 11:
 				r.piece(s*4.12,2.68,z+(j-5)*.42,1.39,.12,.419,trim if j%2==0 else CREAM,"box",Basis(Vector3.BACK,s*.29))
 			r.register_group(shade_start,AABB(Vector3(3.32 if s>0 else -4.85,2.35,z-2.4),Vector3(1.53,.73,4.8)))
+			if s==1:
+				var shop=r.game.town.model.STORES[i]
+				r.item("store"+str(i),shop+" 방문",3.72,z)
+				r.label(shop+("   ✓" if i+3 in r.game.town.data.done else ""),3.56,3.08,z,.0052).billboard=BaseMaterial3D.BILLBOARD_ENABLED
 			if s==-1 and i==0:
 				r.item("home","자취방으로",-3.72,z)
-				r.label("나의 자취방",-3.52,3.08,z,.0055).billboard=BaseMaterial3D.BILLBOARD_ENABLED
+				r.label("바다 전망 스튜디오" if 9 in r.game.town.data.active else "나의 자취방",-3.52,3.08,z,.0055).billboard=BaseMaterial3D.BILLBOARD_ENABLED
 				r.piece(-3.83,.021,z,1.31,.042,1.78,ROSE)
 
 		for z in [-6.8,-1.93,3.28]:

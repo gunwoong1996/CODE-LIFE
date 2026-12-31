@@ -71,3 +71,9 @@ if ($test.ExitCode -ne 0 -or -not (Select-String -Quiet -Path verify.log -Patter
 [festival.gd](../game/scripts/festival.gd)는 별도 CodeEdit과 작업 스레드로 campus.gd의 evaluate를 호출한다. groups 또는 ticket 대입문을 한 줄 붙여 입력 세 건을 검사하고 모두 통과하면 첫 실행의 출력을 게시한다. 실습실 표지판과 광장 장식을 갱신하며 수업 슬롯은 바꾸지 않는다.
 
 저장 형식 2의 선택 필드 festival은 code(초안 두 개), bond(한솔·유나 각각 0~3), total(입장 인원), winner(당첨자)를 가진다. 이전 파일에 필드가 없으면 초기값을 사용한다. 이전 버전에서 다시 저장하면 축제 기록이 사라질 수 있다. --check-life에서 FESTIVAL true를 확인한다.
+
+## 생활과 의뢰
+
+- [town.gd](../game/scripts/town.gd)는 생활 메뉴, 편집기와 졸업식, 매장 실행을 관리한다. [town_data.gd](../game/scripts/town_data.gd)는 과제 7개와 상품 10개, 입력 검증과 잔액 계산을 담당한다. 배열의 위치를 저장 ID로 쓰므로 새 항목은 끝에 추가하고, 기존 초안 배열을 이전하는 코드를 함께 작성한다.
+- 저장 형식 2의 선택 필드 town에 동아리 가입, 최초 성공 ID, 구매 및 사용 ID, 초안, 액자와 협탁 위치를 기록한다. 이전 파일은 기본값으로 시작한다. 중복 ID, 미보유 장비 사용, 음수 잔액과 선행 조건 위반은 가져오기에서 거부한다.
+- 장착 정보는 student_rig.gd의 셔츠 색상, 머리 뼈 장식과 interior.gd의 자취방 구성에 반영된다. district.gd의 매장 입구에서 F를 누르면 같은 상점 화면이 열린다. --check-life의 TOWN true를 확인한다.

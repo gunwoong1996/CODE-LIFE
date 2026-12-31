@@ -88,7 +88,7 @@ func leave():
 	if page=="profile":
 		host.hero.rotation.y=old_angle
 		host.hero.position=old_position
-		host.rig.uniform(host.profile.style)
+		host.town.look()
 	if is_instance_valid(name_box): name_box.release_focus()
 	name_box=null
 	for child in get_children():
@@ -131,6 +131,7 @@ func open(place):
 		host.hero.rotation.y=PI
 	room.follow()
 	var names={"street":"대학가 거리","lobby":"공학관 1층 로비","home":"자취방","hall":"공학관 2층 복도","class":"강의실","lab":"컴퓨터 실습실"}
+	if room.zone=="home" and 9 in host.town.data.active: names.home="바다 전망 스튜디오"
 	var tag=host.panel(self,26,24,342,101)
 	host.skin.bar(tag,18,84,305).value=host.passed(host.chapter())
 	host.words(tag,names[room.zone]+"    /    "+["아침","오후","저녁"][host.period],18,8,306,20).modulate=Color("ffdf94")
@@ -250,6 +251,8 @@ func interact():
 	var action=room.nearby()
 	if action.is_empty(): return
 	match action[0]:
+		"store0","store1","store2":
+			host.town.open(1,int(action[0].right(1)))
 		"gate","plaza":
 			leave()
 			host.hero.position=Vector3(0,0,7.1 if action[0]=="gate" else -5.23)
