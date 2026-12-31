@@ -94,6 +94,17 @@ def validate(tree):
     tags = {type(n).__name__ for n in nodes}
     if any(isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load) and n.id not in ("print", "range") for n in nodes):
         tags.add("Read")
+    for node in nodes:
+        if isinstance(node, ast.Call):
+            if isinstance(node.func, ast.Name):
+                tags.add("@" + node.func.id)
+            elif isinstance(node.func, ast.Attribute):
+                tags.add("@" + node.func.attr)
+        if isinstance(node, ast.FunctionDef):
+            if node.name == "__init__":
+                tags.add("Init")
+            if node.args.defaults:
+                tags.add("Default")
     return sorted(tags)
 
 

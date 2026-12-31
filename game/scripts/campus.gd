@@ -4,7 +4,7 @@ var hero = Node3D.new()
 var body = Node3D.new()
 var camera = Camera3D.new()
 
-const VERSION="v0.6.13"
+const VERSION="v0.7.0"
 var skin=preload("res://scripts/study_ui.gd").new()
 var hud_bar
 var welcome_bar
@@ -638,7 +638,8 @@ func button(parent,msg,x,y,w,action):
 	return n
 
 var tasks=[]
-var levels=["출력","변수","계산","조건","반복"]
+var concepts=["print(\"봄\")처럼 글자는 따옴표로 감싸요. 숫자는 따옴표 없이 쓸 수 있어요.", "name = \"봄\"으로 값을 저장하고 print(name)으로 읽어요.", "곱셈과 나눗셈이 덧셈보다 먼저예요. 괄호로 계산 순서를 정해요.", "if 조건: 다음 줄을 네 칸 들여써요. 조건이 거짓이면 else: 아래를 실행해요.", "range(1, 4)는 1, 2, 3을 차례로 만들어요. 마지막 숫자는 포함하지 않아요.", "문자열의 첫 칸은 0번이에요. s[1:3]은 1번부터 3번 직전까지 잘라요.", "문자열 메서드는 점 뒤에 써요. \" ab \".strip()은 양끝 공백을 없애요.", "리스트는 순서가 있는 값의 모음이에요. a[0]은 첫 값, sum(a)는 합계예요.", "append는 끝에 추가해요. pop은 꺼내면서 지워요. 변경 뒤에는 목록을 따로 출력해요.", "for x in items: 아래에 들여쓴 코드는 항목마다 한 번씩 실행돼요.", "튜플은 순서대로 값을 묶어요. x, y = point처럼 한 번에 풀 수 있어요.", "집합은 중복을 없애요. 출력 순서가 필요하면 sorted로 정렬하세요.", "딕셔너리는 키와 값을 짝지어요. d[\"키\"]로 읽고 d.get(\"키\", 0)으로 기본값을 정해요.", "for k, v in d.items(): 로 키와 값을 함께 순회해요.", "문자열과 목록을 오갈 때 split으로 나누고 구분자.join(목록)으로 합쳐요.", "while은 조건이 참인 동안 반복해요. 매번 변수를 갱신해 종료 조건에 다가가세요.", "def 이름(값): 아래에 동작을 들여쓰고 이름(값)으로 호출해요.", "return은 계산한 값을 호출한 곳으로 돌려줘요. print(함수(값))로 확인해요.", "f 문자열은 따옴표 앞에 f를 쓰고 중괄호 안에 변수나 식을 넣어요.", "[식 for x in 목록]은 각 항목에 식을 적용한 새 리스트예요. 뒤에 if로 조건을 붙일 수 있어요.", "sorted는 정렬된 새 목록을 줘요. reverse=True는 큰 값부터 정렬해요.", "zip(a, b)는 같은 위치의 값들을 짝으로 묶어요. dict는 그 쌍을 사전으로 바꿔요.", "import math를 먼저 쓰고 math.sqrt(9)처럼 함수를 불러요.", "class는 객체의 설계도예요. 메서드의 첫 매개변수 self는 호출한 객체를 가리켜요.", "객체가 기억할 값은 self에 저장해요. 메서드를 호출해 값을 바꾸고 결과를 확인해요."]
+var levels=["출력", "변수", "계산", "조건", "반복", "문자열", "문자 정리", "목록 읽기", "목록 편집", "목록 반복", "튜플", "집합", "사전", "사전 반복", "중간 정리", "while 반복", "함수 기초", "반환값", "문자열 조립", "축약 표현", "정렬과 탐색", "데이터 연결", "수학 모듈", "클래스", "학기 프로젝트"]
 var completed={}
 var drafts={}
 var previous
@@ -700,12 +701,53 @@ var day_colors=["#a6e3ff","#ffe7b9","#b9deff","#f5c9b7","#ffa9a1"]
 func commit_input():
 	if editor.has_ime_text(): editor.apply_ime()
 
+# Every block keeps the original 30 practice + 5 assessment layout.
+var page_index=0
+var page_previous
+var page_next
+var page_label
+var review_button
+var attempts={}
+var missed={}
+var hint_level=0
+
+func first_of(unit):
+	return int(unit/5.0)*35+(unit%5)*6
+
+func exam_of(unit):
+	return int(unit/5.0)*35+30+unit%5
+
+func is_exam():
+	return stage%35>=30
+
 func chapter():
-	return stage-30 if stage>=30 else int(stage/6.0)
+	var local=stage%35
+	return int(stage/35.0)*5+(local-30 if is_exam() else int(local/6.0))
+
+func exam_name(unit):
+	return "중간고사" if unit==14 else ("기말고사" if unit==24 else "단원 시험")
+
+func change_page(delta):
+	page_index=clampi(page_index+delta,0,4)
+	refresh_roster()
+
+func choose_row(row,exam):
+	enroll(page_index*5+row,exam)
+
+func review_next():
+	for offset in tasks.size():
+		var idx=(stage+offset+1)%tasks.size()
+		if missed.has(idx):
+			go_to(idx)
+			hide_roster()
+			lesson.show()
+			hud.hide()
+			editor.grab_focus()
+			return
 
 func passed(unit):
 	var count=0
-	for i in range(unit*6,unit*6+6):
+	for i in range(first_of(unit),first_of(unit)+6):
 		if completed.has(i): count+=1
 	return count
 
@@ -757,8 +799,8 @@ func snapshot():
 	var slots=[]
 	for i in tasks.size():
 		var pos=positions.get(i,Vector2i.ZERO)
-		slots.append([completed.has(i),drafts.get(i,null),pos.x,pos.y])
-	return {"format":"code-life-python","version":1,"scratch":scratch,"profile":profile.duplicate(),"stage":stage,"slots":slots}
+		slots.append([completed.has(i),drafts.get(i,null),pos.x,pos.y,attempts.get(i,0),missed.has(i)])
+	return {"format":"code-life-python","version":2,"scratch":scratch,"profile":profile.duplicate(),"stage":stage,"slots":slots}
 
 func index_ok(n,maximum):
 	return typeof(n) in [TYPE_FLOAT,TYPE_INT] and n>=0 and n<=maximum and int(n)==n
@@ -769,19 +811,24 @@ func read_profile(value):
 	return {}
 
 func unpack(data):
-	if not data is Dictionary or data.get("format")!="code-life-python" or data.get("version")!=1: return {}
+	if not data is Dictionary or data.get("format")!="code-life-python" or (data.get("version")!=1 and data.get("version")!=2): return {}
 	if not index_ok(data.get("stage"),tasks.size()-1): return {}
 	var slots=data.get("slots")
-	if not slots is Array or slots.size()!=tasks.size(): return {}
-	var record={"stage":int(data.stage),"completed":{},"drafts":{},"positions":{}}
+	var legacy=data.version==1
+	if not slots is Array or slots.size()!=(35 if legacy else tasks.size()) or data.stage>=slots.size(): return {}
+	var record={"stage":int(data.stage),"completed":{},"drafts":{},"positions":{},"attempts":{},"missed":{}}
 	record.scratch=data.get("scratch",SAMPLE)
 	if not record.scratch is String: return {}
 	record.profile=read_profile(data.get("profile",{"student":"","style":0}))
 	if record.profile.is_empty(): return {}
 	for i in slots.size():
 		var row=slots[i]
-		if not row is Array or row.size()!=4 or not row[0] is bool: return {}
+		if not row is Array or row.size()!=(4 if legacy else 6) or not row[0] is bool: return {}
 		if not index_ok(row[2],LIMIT) or not index_ok(row[3],LIMIT): return {}
+		if not legacy:
+			if not index_ok(row[4],1000000000) or not row[5] is bool: return {}
+			if row[4]>0: record.attempts[i]=int(row[4])
+			if row[5]: record.missed[i]=true
 		if row[0]: record.completed[i]=true
 		if row[1]!=null:
 			if not row[1] is String: return {}
@@ -820,7 +867,7 @@ func file_selected(path):
 	if pending.is_empty():
 		notify_user("지원하지 않거나 손상된 파일입니다. 현재 진도는 유지됩니다.")
 		return
-	confirm_load.dialog_text="현재 완료   %d / 35     →     불러올 기록   %d / 35\n\n과제와 자유 실습 코드, 진도를 교체합니다.\n기존 기록은 자동으로 백업합니다." % [completed.size(),pending.completed.size()]
+	confirm_load.dialog_text="현재 완료   %d / 175     →     불러올 기록   %d / 175\n\n과제와 자유 실습 코드, 진도를 교체합니다.\n기존 기록은 자동으로 백업합니다." % [completed.size(),pending.completed.size()]
 	confirm_load.popup_centered()
 
 func apply_record(record):
@@ -829,6 +876,8 @@ func apply_record(record):
 	profile=record.profile
 	stage=record.stage
 	completed=record.completed
+	attempts=record.attempts
+	missed=record.missed
 	positions=record.positions
 	drafts=record.drafts
 	question()
@@ -852,15 +901,25 @@ func restore_file():
 func check_transfer():
 	var file="user://test-transfer.clsave"
 	var backup="user://test-backup.clsave"
-	var ok=write_record(file)
+	var old=snapshot()
+	old.version=1
+	old.slots.resize(35)
+	for row in old.slots: row.resize(4)
+	var migrated=unpack(JSON.parse_string(JSON.stringify(old)))
+	var ok=not migrated.is_empty() and migrated.stage==34 and migrated.completed.size()==35 and migrated.drafts[21]==drafts[21] and migrated.positions[21]==positions[21]
+	print("LEGACY ",ok)
+	ok=ok and write_record(file)
 	var record=read_record(file)
 	ok=ok and record.get("stage")==34 and record.completed.size()==35 and record.scratch==scratch
 	var bad=snapshot()
 	bad.slots[0][1]=123
 	ok=ok and unpack(bad).is_empty()
 	bad=snapshot()
-	bad.version=2
+	bad.version=3
 	ok=ok and unpack(bad).is_empty()
+	if not ok:
+		print("TRANSFER INVALID ",record.keys())
+		return false
 	completed={}
 	stage=3
 	drafts={3:'print("파이썬 " + "입문")'}
@@ -884,55 +943,69 @@ func roster():
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var sheet=panel(transcript,184,64,912,584)
 	sheet.get_theme_stylebox("panel").bg_color=Color("102331")
-	words(sheet,"1학기   /   파이썬 기초",36,24,460,25).modulate=Color("ffe1a3")
+	page_label=words(sheet,"",36,24,410,23)
+	page_label.modulate=Color("ffe1a3")
+	page_previous=button(sheet,"← 이전",451,22,130,change_page.bind(-1))
+	page_next=button(sheet,"다음 →",595,22,130,change_page.bind(1))
 	button(sheet,"닫기   Esc",739,22,140,hide_roster)
 	points_label=words(sheet,"",36,77,820,18)
 	for i in 5:
 		var row=panel(sheet,32,132+i*76,848,66)
 		var caption=words(row,"",18,16,292,18)
 		var progress=skin.bar(row,307,29,121,8)
-		var attend=button(row,"실습",456,9,165,enroll.bind(i,false))
-		var exam=button(row,"시험",635,9,193,enroll.bind(i,true))
+		var attend=button(row,"실습",456,9,165,choose_row.bind(i,false))
+		var exam=button(row,"시험",635,9,193,choose_row.bind(i,true))
 		rows.append([caption,attend,exam,progress,row])
-	words(sheet,"실습 6개를 마치면 단원 시험이 열려요. 재도전 횟수에는 제한이 없어요.",36,524,850,16)
+	words(sheet,"실습 6개를 마치면 시험과 다음 수업이 열려요.",36,525,520,16)
+	review_button=button(sheet,"오답 복습",599,516,280,review_next)
 	transcript.hide()
 
 func show_roster():
 	commit_input()
 	save_progress()
 	editor.release_focus()
+	page_index=int(chapter()/5.0)
 	refresh_roster()
 	transcript.show()
 
 func refresh_roster():
 	var total=0
 	var tests=0
-	for i in 5:
-		var count=passed(i)
+	var submitted=0
+	for count in attempts.values(): submitted+=count
+	page_previous.disabled=page_index==0
+	page_next.disabled=page_index==4
+	page_label.text="Python   %d / 5   ·   %s" % [page_index+1,["기초","문자와 목록","자료 구조","함수와 표현","프로젝트"][page_index]]
+	review_button.text="오답 복습   ·   %d개" % missed.size()
+	review_button.disabled=missed.is_empty()
+	for unit in levels.size():
+		var count=passed(unit)
 		total+=count
-		var done=completed.has(30+i)
+		var done=completed.has(exam_of(unit))
 		if done: tests+=1
-		rows[i][0].text="%d일차     %s     ·     실습 %d / 6" % [i+1,levels[i],count]
+		var i=unit-page_index*5
+		if i<0 or i>=5: continue
+		rows[i][0].text="%d일   %s   ·   %d / 6" % [unit+1,levels[unit],count]
 		rows[i][1].text="복습" if count==6 else "이어서 풀기"
 		rows[i][3].value=count
-		rows[i][4].get_theme_stylebox("panel").border_color=Color("ffd393" if chapter()==i else "375360")
-		skin.decorate(rows[i][1],"primary" if chapter()==i else "plain")
-		rows[i][1].disabled=i>0 and passed(i-1)<6
+		rows[i][4].get_theme_stylebox("panel").border_color=Color("ffd393" if chapter()==unit else "375360")
+		skin.decorate(rows[i][1],"primary" if chapter()==unit else "plain")
+		rows[i][1].disabled=unit>0 and passed(unit-1)<6
 		rows[i][2].disabled=count<6
-		rows[i][2].text="✓ 통과   ·   재도전" if done else ("시험 보기" if count==6 else "시험 잠김")
+		rows[i][2].text=exam_name(unit)+(" ✓" if done else (" 잠김" if count<6 else ""))
 	var xp=total*10+tests*40
-	var rank="학기 수료" if tests==5 else "Lv. %d" % (1+int(xp/100.0))
-	points_label.text="%s      %d XP      /      실습 %d / 30      ·      시험 %d / 5" % [rank,xp,total,tests]
+	var rank="학기 수료" if tests==levels.size() else "Lv. %d" % (1+int(xp/100.0))
+	points_label.text="%s    %d XP    ·    실습 %d / 150    ·    시험 %d / 25    ·    누적 제출 %d회" % [rank,xp,total,tests,submitted]
 	hud_bar.value=passed(chapter())
-	period=2 if completed.has(30+chapter()) else (1 if passed(chapter())>=3 else 0)
+	period=2 if completed.has(exam_of(chapter())) else (1 if passed(chapter())>=3 else 0)
 	goal.text="%s   ·   %s   ·   %d XP" % [["아침","오후","저녁"][period],rank,xp]
 	rig.uniform(profile.style)
 	campus_status.text="%d일차    /    %s    ·    %d / 6" % [chapter()+1,levels[chapter()],passed(chapter())]
 	refresh_banner()
-	sun.rotation_degrees=Vector3([-43,-54,-61,-41,-29][chapter()],[-37,-21,12,30,48][chapter()],0)
-	sun.light_color=Color(["fff2d5","ffe9bd","fffaf2","ffdba6","ffb388"][chapter()])
+	sun.rotation_degrees=Vector3([-43,-54,-61,-41,-29][chapter()%5],[-37,-21,12,30,48][chapter()%5],0)
+	sun.light_color=Color(["fff2d5","ffe9bd","fffaf2","ffdba6","ffb388"][chapter()%5])
 	var env=get_viewport().world_3d.environment
-	var horizon=Color(day_colors[chapter()])
+	var horizon=Color(day_colors[chapter()%5])
 	if period==2:
 		sun.rotation_degrees=Vector3(-18,56,0)
 		sun.light_color=Color("ffae76")
@@ -961,9 +1034,9 @@ func hide_roster():
 	if lesson.visible: editor.grab_focus()
 
 func enroll(unit,exam):
-	var target=unit*6
-	while target<unit*6+5 and completed.has(target) and passed(unit)<6: target+=1
-	if exam: target=30+unit
+	var target=first_of(unit)
+	while target<first_of(unit)+5 and completed.has(target) and passed(unit)<6: target+=1
+	if exam: target=exam_of(unit)
 	go_to(target)
 	transcript.hide()
 	lesson.show()
@@ -979,11 +1052,11 @@ func go_to(index):
 	save_progress()
 
 func backward():
-	if stage>=30: show_roster()
+	if is_exam(): show_roster()
 	else: move(-1)
 
 func forward():
-	if stage>=30 or stage==29: show_roster()
+	if is_exam() or stage%35==29: show_roster()
 	else: move(1)
 
 func load_progress():
@@ -993,7 +1066,9 @@ func load_progress():
 		if practice is String: scratch=practice
 		var saved=read_profile(config.get_value("course","profile",{}))
 		if not saved.is_empty(): profile=saved
-		stage=clampi(config.get_value("course","stage",0),0,34)
+		stage=clampi(config.get_value("course","stage",0),0,tasks.size()-1)
+		attempts=config.get_value("course","attempts",{})
+		missed=config.get_value("course","missed",{})
 		positions=config.get_value("course","positions",{})
 		completed=config.get_value("course","completed",{})
 		drafts=config.get_value("course","drafts",{})
@@ -1011,6 +1086,8 @@ func save_progress():
 	config.set_value("course","scratch",scratch)
 	config.set_value("course","profile",profile)
 	config.set_value("course","positions",positions)
+	config.set_value("course","attempts",attempts)
+	config.set_value("course","missed",missed)
 	config.set_value("course","stage",stage)
 	config.set_value("course","completed",completed)
 	config.set_value("course","drafts",drafts)
@@ -1071,6 +1148,7 @@ func interface():
 	target_title.modulate=Color("75e7c8")
 	tip=words(target,"",17,51,305,19)
 	tip.size.y=86
+	tip.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	tip.vertical_alignment=VERTICAL_ALIGNMENT_TOP
 	help_buttons.append(button(bg,"힌트",28,444,152,func(): show_tip(false)))
 	help_buttons.append(button(bg,"풀이 보기",191,444,178,func(): show_tip(true)))
@@ -1183,8 +1261,13 @@ func result_state(text,color="85dece"):
 	output.scroll_to_line(0)
 
 func show_tip(solution):
-	result_state("풀이 예시" if solution else "힌트","ffda87")
-	output.text=tasks[stage][4] if solution else tasks[stage][3]
+	if solution:
+		result_state("풀이 예시","ffda87")
+		output.text=tasks[stage][4]
+	else:
+		hint_level=1 if hint_level!=1 else 2
+		result_state("힌트 %d / 2" % hint_level,"ffda87")
+		output.text=concepts[chapter()]+"\n다음 힌트는 힌트 버튼을 한 번 더 누르세요." if hint_level==1 else tasks[stage][3]
 	editor.grab_focus()
 
 func changed():
@@ -1204,7 +1287,7 @@ func _notification(what):
 
 func move(delta):
 	if delta>0 and not completed.has(stage): return
-	if stage+delta<0 or stage+delta>=30: return
+	if stage%35+delta<0 or stage%35+delta>=30: return
 	go_to(stage+delta)
 
 func update_progress():
@@ -1220,14 +1303,14 @@ func update_progress():
 		header.text="main.py    ·    채점 없이 실행"
 		for b in help_buttons: b.hide()
 		return
-	var exam=stage>=30
-	var label="단원 시험" if exam else "실습 %d / 6" % (stage%6+1)
+	var exam=is_exam()
+	var label=exam_name(chapter()) if exam else "실습 %d / 6" % ((stage%35)%6+1)
 	title.text="%d일차    /    %s     ·     %s     %s" % [chapter()+1,levels[chapter()],label,"✓ 완료" if completed.has(stage) else ""]
 	header.text="main.py    /    시험 중에는 힌트와 풀이가 없어요." if exam else "main.py    /    Python 3.15.3"
 	for b in help_buttons: b.visible=not exam
 	previous.text="시간표" if exam else "← 이전"
-	previous.disabled=stage==0
-	next_button.text="성적 보기" if exam or stage==29 else "다음 문제  →"
+	previous.disabled=stage%35==0
+	next_button.text="성적 보기" if exam or stage%35==29 else "다음 문제  →"
 	next_button.disabled=not completed.has(stage)
 
 func place_cursor(restore):
@@ -1248,9 +1331,11 @@ func place_cursor(restore):
 	result_state("실행 결과")
 
 func question():
+	hint_level=0
 	var task=tasks[stage]
 	hint.text="내 코드 연습장" if playground else task[0]
 	guide.text="리스트, 딕셔너리, 반복문, 함수와 클래스를 연습해 보세요. math 모듈을 쓸 수 있어요. 과제와 별도로 자동 저장돼요." if playground else task[1]
+	tip.add_theme_font_size_override("font_size",16 if not playground and task[5].length()>23 else 19)
 	tip.text="2초   ·   4,096자\n출력 100회 / 8,000자\n파일·네트워크 사용 불가" if playground else task[5]
 	editor.deselect()
 	editor.text=scratch if playground else drafts.get(stage,task[2])
@@ -1258,7 +1343,8 @@ func question():
 	place_cursor(true)
 	if lesson.visible: editor.grab_focus.call_deferred()
 	if playground: output.text="Ctrl + Enter로 실행하세요. input() 대신 코드 안에서 직접 값을 지정하세요."
-	elif stage>=30: output.text="단원 시험    ·    다시 풀어도 감점은 없어요."
+	elif missed.has(stage): output.text="오답 복습    ·    지금까지 %d회 제출했어요. 정답을 제출하면 오답 목록에서 빠져요." % attempts.get(stage,0)
+	elif is_exam(): output.text=exam_name(chapter())+"    ·    다시 풀어도 감점은 없어요."
 	else: output.text="코드를 직접 써 보세요. 막히면 힌트를 열어 보세요."
 	update_progress()
 
@@ -1306,6 +1392,15 @@ func submit(grade=true):
 	output.text=""
 
 func display_result(result,grade):
+	if grade:
+		attempts[stage]=mini(1000000000,attempts.get(stage,0)+1)
+		var correct=not result.has("error") and result.get("text")==tasks[stage][5]
+		for tag in tasks[stage][6].split(" ",false):
+			if tag not in result.get("tags",[]): correct=false
+		if correct: missed.erase(stage)
+		else:
+			missed[stage]=true
+			save_progress()
 	if result.has("error"):
 		result_state("실행 오류","ffad9b")
 		output.text=result.error
@@ -1320,16 +1415,16 @@ func display_result(result,grade):
 	for tag in tasks[stage][6].split(" ",false):
 		if tag not in result.tags:
 			result_state("필수 문법 확인","ffcc85")
-			output.text="출력은 맞았어요! 이번엔 문제에서 요청한 방법을 써 보세요.\n"+(tasks[stage][3] if stage<30 else "")
+			output.text="출력은 맞았어요! 이번엔 문제에서 요청한 방법을 써 보세요.\n"+(tasks[stage][3] if not is_exam() else "")
 			return
-	var reward=0 if completed.has(stage) else (40 if stage>=30 else 10)
+	var reward=0 if completed.has(stage) else (40 if is_exam() else 10)
 	completed[stage]=true
 	save_progress()
 	update_progress()
 	result_state("정답   ·   다음 단계로 이동할 수 있어요")
 	output.text=result.text+"\n정답!   "+("+%d XP" % reward if reward else "복습 완료")
-	if stage>=30: output.text+="    ·    성적 보기에서 다음 수업을 골라 보세요."
-	elif stage%6==5: output.text+="    ·    시간표에서 단원 시험을 볼 수 있어요."
+	if is_exam(): output.text+="    ·    성적 보기에서 다음 수업을 골라 보세요."
+	elif (stage%35)%6==5: output.text+="    ·    시간표에서 단원 시험을 볼 수 있어요."
 
 func capture_test(name):
 	if DisplayServer.get_name()=="headless": return
@@ -1352,7 +1447,7 @@ func verify():
 	capture_test("day5.png")
 	toggle()
 	await get_tree().create_timer(0.15).timeout
-	var ok=direct and get_window().size.x<=1024 and tasks.size()==35 and editor.has_focus() and editor.get_caret_column()==7
+	var ok=direct and get_window().size.x<=1024 and tasks.size()==175 and editor.has_focus() and editor.get_caret_column()==7
 	editor.text='print("파이썬 " + "입문")'
 	await get_tree().process_frame
 	capture_test("click.png")
@@ -1743,6 +1838,41 @@ func verify_life():
 		submit()
 		if not completed.has(i): print("FAILED TASK ",i,output.text)
 	ok=ok and completed.size()==35 and period==2 and check_transfer() and profile.style==2
+	show_roster()
+	change_page(1)
+	choose_row(0,false)
+	editor.text="print(0)"
+	submit()
+	var failed_record=unpack(JSON.parse_string(JSON.stringify(snapshot())))
+	ok=ok and stage==35 and failed_record.missed.has(35) and failed_record.attempts[35]==1
+	go_to(0)
+	show_roster()
+	review_next()
+	ok=ok and stage==35 and editor.text=="print(0)"
+	show_tip(false)
+	ok=ok and output.text.contains(concepts[5])
+	show_tip(false)
+	ok=ok and output.text==tasks[35][3]
+	for i in range(35,tasks.size()):
+		go_to(i)
+		editor.text=tasks[i][4]
+		submit()
+		if not completed.has(i): print("FAILED TASK ",i,output.text)
+	var transfer_path="user://complete-test.clsave"
+	ok=ok and write_record(transfer_path)
+	var full=read_record(transfer_path)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(transfer_path))
+	load_progress()
+	ok=ok and stage==174 and attempts.get(35)==2 and completed.size()==175
+	show_roster()
+	ok=ok and page_index==4 and rows[4][2].text.contains("기말고사")
+	change_page(-2)
+	ok=ok and rows[4][2].text.contains("중간고사")
+	hide_roster()
+
+	ok=ok and full.completed.size()==175 and full.attempts[35]==2 and not full.missed.has(35) and full.stage==174 and points_label.text.contains("2500 XP")
+	print("COURSE ",ok," ",points_label.text)
+	go_to(34)
 	toggle()
 	life.open("lab")
 	life.story()

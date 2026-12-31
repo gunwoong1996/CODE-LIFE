@@ -183,6 +183,13 @@ func story():
 	var unit=host.chapter()
 	var professor=page=="class"
 	var who="한솔 교수" if professor else "동기 유나"
+	if unit>=5:
+		var note="이번 평가는 힌트 없이 도전해 보자!" if host.is_exam() else host.concepts[unit]
+		show_message(who+"    /    "+host.levels[unit],note)
+		portrait.kind="professor" if professor else "yuna"
+		portrait.queue_redraw()
+		for reply in replies: reply.hide()
+		return
 	var title="%s    /    축제 전광판 %d화   ·   %s" % [who,unit+1,EPISODES[unit]]
 	var greeting=(BRIEF if professor else LETTERS)[unit]
 	if host.completed.has(30+unit):

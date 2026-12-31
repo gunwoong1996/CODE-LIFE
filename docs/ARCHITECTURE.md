@@ -31,9 +31,9 @@ if ($LASTEXITCODE) { throw 'Import failed' }
 & $engine --headless --path game --export-release Windows ../dist/CodeLife.exe
 if ($LASTEXITCODE) { throw 'Export failed' }
 $test = Start-Process .\dist\CodeLife.exe -ArgumentList '--headless --log-file verify.log -- --check-life' -WindowStyle Hidden -PassThru
-if (-not $test.WaitForExit(60000)) { throw 'Test timeout' }
+if (-not $test.WaitForExit(180000)) { throw 'Test timeout' }
 Get-Content verify.log -Tail 10
-if ($test.ExitCode -ne 0 -or -not (Select-String -Quiet -Path verify.log -Pattern 'LIFE true completed=35')) { throw 'Smoke test failed' }
+if ($test.ExitCode -ne 0 -or -not (Select-String -Quiet -Path verify.log -Pattern 'LIFE true completed=175')) { throw 'Smoke test failed' }
 ```
 
 이 절차는 새 복제본용이다. 기존 EXE를 교체할 때는 별도 이름으로 먼저 빌드하고 검증 후 교체한다. [Python 준비 스크립트](../tools/prepare_python.ps1)는 Python 3.15.3 내장 패키지를 game/python.bin에 내려받고 해시를 확인한다. 편집기에서만 실행할 때는 이 단계 후 game/project.godot을 열고 F5를 누른다.
@@ -61,3 +61,5 @@ if ($test.ExitCode -ne 0 -or -not (Select-String -Quiet -Path verify.log -Patter
 플레이어는 [student_model.gd](../game/scripts/student_model.gd)에서 단면 곡선을 연결해 만들고 student_rig.gd의 기존 관절에 연결한다. 기존 student.glb는 NPC가 사용한다.
 
 플레이어의 머리와 눈 깜빡임 관절은 축소된 두상에 맞춘다. 옷깃은 spine에 고정하고 소매는 어깨와 팔꿈치 사이에서 관절 가중치를 섞는다.
+
+.clsave 형식 2는 35칸 묶음 5개를 저장한다. 각 묶음의 앞 30칸은 실습, 뒤 5칸은 평가다. 각 슬롯은 완료 여부, 작성 코드, 열, 행, 제출 수, 오답 여부 순서다. 형식 1은 앞 35칸을 읽고 추가 통계는 빈 상태로 시작한다.

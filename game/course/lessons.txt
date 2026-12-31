@@ -34,3 +34,143 @@
 축제 예산|3500원짜리 도시락 4개를 사고 20000원에서 남은 금액을 구하세요.||곱셈으로 합계를 구하고 예산에서 빼세요.|print(20000 - 3500 * 4)|6000|Mult Sub
 장학금 심사|90점 이상이면 장학생을 출력하세요. score에 저장된 점수를 비교하세요.|score = 93\n|이상은 >= 기호를 써요.|score = 93\nif score >= 90:\n    print("장학생")|장학생|Compare If Read
 종강 프로젝트|동아리에서 1주부터 5주까지 매주 주차 수만큼 책을 읽었어요. 반복문으로 총합을 구하세요.||합계를 0으로 시작해 반복할 때마다 더하세요.|total = 0\nfor i in range(1, 6):\n    total = total + i\nprint(total)|15|For Add Assign Read
+첫 글자|s의 첫 글자를 출력하세요.|s = "Python"\n|대괄호 안에 첫 위치인 0을 넣어 보세요.|s = "Python"\nprint(s[0])|P|Subscript
+뒤에서 찾기|s의 마지막 글자를 음수 인덱스로 읽으세요.|s = "Python"\n|끝에서 첫 번째는 -1이에요.|s = "Python"\nprint(s[-1])|n|Subscript
+강의 코드|앞 세 글자만 잘라 보세요.|s = "Python"\n|끝 번호 3은 결과에 포함되지 않아요.|s = "Python"\nprint(s[:3])|Pyt|Slice
+후반부|네 번째 글자부터 끝까지 잘라 보세요.|s = "Python"\n|시작 위치 3 뒤에 콜론만 남겨요.|s = "Python"\nprint(s[3:])|hon|Slice
+역순 간판|슬라이스의 간격을 -1로 주어 뒤집으세요.|s = "Python"\n|시작과 끝을 비우고 두 번째 콜론 뒤에 -1을 넣어요.|s = "Python"\nprint(s[::-1])|nohtyP|Slice
+이름 길이|len으로 글자 수를 세세요.|s = "Python"\n|len의 괄호 안에는 변수 s가 들어가요.|s = "Python"\nprint(len(s))|6|@len
+공백 청소|양끝 공백만 지우세요.|s = "  Code Lab  "\n|s 뒤에 .strip()을 붙이세요.|s = "  Code Lab  "\nprint(s.strip())|Code Lab|@strip
+대문자 간판|공백을 지우고 대문자로 바꾸세요.|s = "  Code Lab  "\n|strip()의 결과에 .upper()를 이어 붙여요.|s = "  Code Lab  "\nprint(s.strip().upper())|CODE LAB|@strip @upper
+소문자 계정|소문자로 바꾼 뒤 양끝의 공백을 지우세요.|s = "  Code Lab  "\n|s.lower()의 결과에 strip을 호출해요.|s = "  Code Lab  "\nprint(s.lower().strip())|code lab|@lower @strip
+실습실 이전|Lab을 Room으로 바꾸고 양끝 공백을 없애세요.|s = "  Code Lab  "\n|replace의 첫 인수는 기존 글자, 둘째는 새 글자예요.|s = "  Code Lab  "\nprint(s.replace("Lab", "Room").strip())|Code Room|@replace
+출석 확인|s 안에 Lab이 들어 있는지 in으로 확인하세요.|s = "  Code Lab  "\n|찾는 문자열을 in 왼쪽에 써요.|s = "  Code Lab  "\nprint("Lab" in s)|True|In
+빈칸 개수|count로 공백 문자의 개수를 세세요.|s = "  Code Lab  "\n|count의 인수는 따옴표로 감싼 공백 한 칸이에요.|s = "  Code Lab  "\nprint(s.count(" "))|5|@count
+두 번째 점수|scores 목록에서 두 번째 점수를 꺼내세요.|scores = [73, 91, 84, 88]\n|0부터 세니 두 번째 위치는 1이에요.|scores = [73, 91, 84, 88]\nprint(scores[1])|91|Subscript
+끝 두 점수|마지막 두 점수를 리스트로 잘라 내세요.|scores = [73, 91, 84, 88]\n|시작 위치 -2와 콜론을 써요.|scores = [73, 91, 84, 88]\nprint(scores[-2:])|[84, 88]|Slice
+수강 인원|len으로 점수 개수를 세세요.|scores = [73, 91, 84, 88]\n|len은 점수의 합이 아닌 항목 수를 돌려줘요.|scores = [73, 91, 84, 88]\nprint(len(scores))|4|@len
+최고점|가장 높은 점수를 출력하세요.|scores = [73, 91, 84, 88]\n|max에 점수 목록 전체를 전달하세요.|scores = [73, 91, 84, 88]\nprint(max(scores))|91|@max
+점수 차이|최고점에서 최저점을 빼세요.|scores = [73, 91, 84, 88]\n|max와 min의 결과 사이에 빼기를 넣어요.|scores = [73, 91, 84, 88]\nprint(max(scores) - min(scores))|18|@max @min Sub
+평균 점수|합계를 인원수로 나누세요.|scores = [73, 91, 84, 88]\n|sum(scores)를 len(scores)로 나눠요.|scores = [73, 91, 84, 88]\nprint(sum(scores) / len(scores))|84.0|@sum @len Div
+노트 추가|맨 뒤에 노트를 추가하고 목록을 출력하세요.|bag = ["책", "펜"]\n|목록을 바꾼 다음 줄에 print(bag)을 써요.|bag = ["책", "펜"]\nbag.append("노트")\nprint(bag)|['책', '펜', '노트']|@append
+맨 앞에 추가|0번 위치에 물을 넣고 목록을 출력하세요.|bag = ["책", "펜"]\n|insert의 첫 인수는 위치, 둘째는 값이에요.|bag = ["책", "펜"]\nbag.insert(0, "물")\nprint(bag)|['물', '책', '펜']|@insert
+분실물|마지막 항목을 pop으로 꺼내 출력하세요.|bag = ["책", "펜"]\n|pop()의 반환값을 바로 출력하세요.|bag = ["책", "펜"]\nprint(bag.pop())|펜|@pop
+교체하기|두 번째 물건을 연필로 바꾸고 목록을 출력하세요.|bag = ["책", "펜"]\n|bag[1]을 등호 왼쪽에 놓으세요.|bag = ["책", "펜"]\nbag[1] = "연필"\nprint(bag)|['책', '연필']|Subscript
+책 반납|remove로 책을 지우고 목록을 출력하세요.|bag = ["책", "펜"]\n|remove에는 위치 대신 지울 값을 전달해요.|bag = ["책", "펜"]\nbag.remove("책")\nprint(bag)|['펜']|@remove
+가방 합치기|리스트 덧셈으로 물과 우산을 차례로 더하세요.|bag = ["책", "펜"]\n|두 항목을 대괄호로 묶고 bag과 더해요.|bag = ["책", "펜"]\nprint(bag + ["물", "우산"])|['책', '펜', '물', '우산']|Add
+순서대로|for로 각 수를 한 줄씩 출력하세요.|nums = [2, 5, 8]\n|for n in nums: 아래에 print를 들여써요.|nums = [2, 5, 8]\nfor n in nums:\n    print(n)|2\n5\n8|For
+두 배 행사|각 수의 두 배를 한 줄씩 출력하세요.|nums = [2, 5, 8]\n|반복문 안에서 n에 2를 곱해요.|nums = [2, 5, 8]\nfor n in nums:\n    print(n * 2)|4\n10\n16|For Mult
+통과자|5 이상인 수만 한 줄씩 출력하세요.|nums = [2, 5, 8]\n|if는 네 칸, 그 안의 print는 여덟 칸 들여써요.|nums = [2, 5, 8]\nfor n in nums:\n    if n >= 5:\n        print(n)|5\n8|For If
+누적 금액|total을 0으로 두고 += 로 각 수를 더한 뒤 최종 합계를 출력하세요.|nums = [2, 5, 8]\n|반복문 안에서 total += n을 쓰고 출력은 밖에서 해요.|nums = [2, 5, 8]\ntotal = 0\nfor n in nums:\n    total += n\nprint(total)|15|For AugAssign
+등번호|enumerate(nums, 1)로 1부터 번호를 붙여 값과 함께 출력하세요.|nums = [2, 5, 8]\n|for i, n in enumerate(nums, 1): 로 시작해요.|nums = [2, 5, 8]\nfor i, n in enumerate(nums, 1):\n    print(i, n)|1 2\n2 5\n3 8|For @enumerate
+짝수 수집|반복문과 append를 써서 짝수만 새 리스트에 담아 출력하세요.|nums = [2, 5, 8]\n|n % 2가 0일 때만 새 목록에 추가해요.|nums = [2, 5, 8]\nout = []\nfor n in nums:\n    if n % 2 == 0:\n        out.append(n)\nprint(out)|[2, 8]|For Mod @append
+도서 번호|code에서 가운데 숫자 세 자리만 잘라 출력하세요.|code = "BK307A"\n|print 안에 들어갈 식을 완성하세요.\nprint(code…|code = "BK307A"\nprint(code[2:5])|307|Slice
+메일 주소|양끝 공백을 없애고 소문자로 바꾼 뒤 대시를 점으로 바꾸세요.|s = "  CS-LAB  "\n|print 안에 들어갈 식을 완성하세요.\nprint(s.strip().lower().repl…|s = "  CS-LAB  "\nprint(s.strip().lower().replace("-", "."))|cs.lab|@strip @lower @replace
+결석 제외|마지막 학생을 제외한 점수의 합계를 구하세요.|scores = [73, 91, 84, 88]\n|print 안에 들어갈 식을 완성하세요.\nprint(sum(score…|scores = [73, 91, 84, 88]\nprint(sum(scores[:-1]))|248|Slice @sum
+교재 교환|책을 빼고 맨 뒤에 태블릿을 추가한 뒤 출력하세요.|bag = ["책", "펜"]\n|시작 줄을 써 보세요.\nbag.remove("책")|bag = ["책", "펜"]\nbag.remove("책")\nbag.append("태블릿")\nprint(bag)|['펜', '태블릿']|@remove @append
+매점 정산|반복문으로 3 이상인 수만 골라 더하고 합계를 출력하세요.|nums = [1, 4, 2, 6]\n|시작 줄을 써 보세요.\ntotal = 0|nums = [1, 4, 2, 6]\ntotal = 0\nfor n in nums:\n    if n >= 3:\n        total += n\nprint(total)|10|For If
+가로 좌표|첫 번째 좌표를 읽으세요.|point = (4, 7)\n|point의 대괄호 안에 0을 넣어요.|point = (4, 7)\nprint(point[0])|4|Subscript
+좌표 풀기|x와 y에 나눠 담고 공백으로 구분해 출력하세요.|point = (4, 7)\n|등호 왼쪽에 x, y를 나란히 쓰세요.|point = (4, 7)\nx, y = point\nprint(x, y)|4 7|Tuple Assign
+좌표 전환|순서를 바꾼 튜플을 출력하세요.|point = (4, 7)\n|두 번째 값을 먼저 적고 쉼표 뒤에 첫 값을 적어요.|point = (4, 7)\nprint((point[1], point[0]))|(7, 4)|Tuple Subscript
+좌표 합|x와 y로 풀고 두 값을 더하세요.|point = (4, 7)\n|x, y = point 다음 줄에서 더하세요.|point = (4, 7)\nx, y = point\nprint(x + y)|11|Tuple Add
+위치 이동|두 좌표에 각각 1을 더한 새 튜플을 출력하세요.|point = (4, 7)\n|각 항목을 따로 더하고 소괄호 안에 쉼표로 나열해요.|point = (4, 7)\nprint((point[0] + 1, point[1] + 1))|(5, 8)|Tuple Add
+자료 변환|list로 좌표를 리스트로 바꾸세요.|point = (4, 7)\n|list의 괄호 안에 point를 넣어요.|point = (4, 7)\nprint(list(point))|[4, 7]|@list
+실인원|set과 len으로 서로 다른 번호 개수를 세세요.|ids = [3, 1, 3, 2, 1]\n|먼저 set(ids)로 중복을 없애세요.|ids = [3, 1, 3, 2, 1]\nprint(len(set(ids)))|3|@len @set
+참석 번호|중복을 없애고 오름차순으로 정렬하세요.|ids = [3, 1, 3, 2, 1]\n|sorted 안에 set의 결과를 전달하세요.|ids = [3, 1, 3, 2, 1]\nprint(sorted(set(ids)))|[1, 2, 3]|@sorted @set
+명단 대조|집합에 4가 있는지 확인하세요.|ids = [3, 1, 3, 2, 1]\n|4를 in 왼쪽, 집합을 오른쪽에 놓아요.|ids = [3, 1, 3, 2, 1]\nprint(4 in set(ids))|False|In @set
+추가 신청|집합에 5를 추가하고 정렬해 출력하세요.|ids = [3, 1, 3, 2, 1]\n|a = set(ids) 다음 줄에 a.add(5)를 써요.|ids = [3, 1, 3, 2, 1]\na = set(ids)\na.add(5)\nprint(sorted(a))|[1, 2, 3, 5]|@add @sorted
+공동 수강|두 집합의 교집합을 정렬하세요.|ids = [3, 1, 3, 2, 1]\n|intersection에 두 번째 집합을 전달해요.|ids = [3, 1, 3, 2, 1]\nprint(sorted(set(ids).intersection({2, 4})))|[2]|@intersection @sorted
+전체 신청|두 집합의 합집합을 정렬하세요.|ids = [3, 1, 3, 2, 1]\n|union의 반환값을 sorted에 넣어요.|ids = [3, 1, 3, 2, 1]\nprint(sorted(set(ids).union({2, 4})))|[1, 2, 3, 4]|@union @sorted
+재고 조회|책 수량을 키로 읽으세요.|d = {"펜": 2, "책": 5}\n|대괄호 안에 따옴표로 감싼 책을 넣어요.|d = {"펜": 2, "책": 5}\nprint(d["책"])|5|Subscript
+품목 수|키가 몇 개인지 세세요.|d = {"펜": 2, "책": 5}\n|len(d)는 사전의 키 개수예요.|d = {"펜": 2, "책": 5}\nprint(len(d))|2|@len
+없는 품목|지우개가 없으면 get으로 0을 출력하세요.|d = {"펜": 2, "책": 5}\n|get의 두 번째 인수로 기본값 0을 넣어요.|d = {"펜": 2, "책": 5}\nprint(d.get("지우개", 0))|0|@get
+재입고|펜을 += 로 3개 더하고 새 수량을 출력하세요.|d = {"펜": 2, "책": 5}\n|d["펜"] += 3으로 갱신하세요.|d = {"펜": 2, "책": 5}\nd["펜"] += 3\nprint(d["펜"])|5|AugAssign Subscript
+신규 품목|노트 4개를 등록한 뒤 노트 수량을 읽으세요.|d = {"펜": 2, "책": 5}\n|d["노트"]를 등호 왼쪽에 쓰세요.|d = {"펜": 2, "책": 5}\nd["노트"] = 4\nprint(d["노트"])|4|Subscript
+총재고|values로 모든 수량을 꺼내 합하세요.|d = {"펜": 2, "책": 5}\n|sum 안에 d.values()를 넣어요.|d = {"펜": 2, "책": 5}\nprint(sum(d.values()))|7|@sum @values
+학번 조회|사전을 반복해 키만 한 줄씩 출력하세요.|d = {"A": 80, "B": 95, "C": 70}\n|for k in d: 로 키를 하나씩 꺼내요.|d = {"A": 80, "B": 95, "C": 70}\nfor k in d:\n    print(k)|A\nB\nC|For
+성적표|items로 학번과 점수를 한 줄씩 출력하세요.|d = {"A": 80, "B": 95, "C": 70}\n|k와 v 두 변수로 짝을 풀어 받아요.|d = {"A": 80, "B": 95, "C": 70}\nfor k, v in d.items():\n    print(k, v)|A 80\nB 95\nC 70|@items For
+우수 학생|items로 90점 이상인 학생의 학번만 출력하세요.|d = {"A": 80, "B": 95, "C": 70}\n|v가 90 이상일 때 k만 출력하세요.|d = {"A": 80, "B": 95, "C": 70}\nfor k, v in d.items():\n    if v >= 90:\n        print(k)|B|For @items If
+점수 목록|모든 점수를 오름차순 리스트로 출력하세요.|d = {"A": 80, "B": 95, "C": 70}\n|d.values()를 sorted에 넘기세요.|d = {"A": 80, "B": 95, "C": 70}\nprint(sorted(d.values()))|[70, 80, 95]|@sorted @values
+보너스 점수|각 학번의 점수를 5 올린 뒤 B의 점수를 출력하세요.|d = {"A": 80, "B": 95, "C": 70}\n|for k in d: 안에서 d[k]를 갱신하세요.|d = {"A": 80, "B": 95, "C": 70}\nfor k in d:\n    d[k] += 5\nprint(d["B"])|100|For Subscript
+평균 구하기|전체 점수의 합을 학번 수로 나누고 round로 정수에 반올림하세요.|d = {"A": 80, "B": 95, "C": 70}\n|합계를 len(d)로 나눈 전체 식을 round로 감싸요.|d = {"A": 80, "B": 95, "C": 70}\nprint(round(sum(d.values()) / len(d)))|82|@round @values Div
+계절 나누기|쉼표 기준으로 문자열을 나누세요.|s = "봄,여름,봄,가을"\n|split의 구분자는 따옴표 안의 쉼표예요.|s = "봄,여름,봄,가을"\nprint(s.split(","))|['봄', '여름', '봄', '가을']|@split
+첫 계절|쉼표로 나누고 첫 항목만 출력하세요.|s = "봄,여름,봄,가을"\n|split 호출 뒤에 [0]을 붙이세요.|s = "봄,여름,봄,가을"\nprint(s.split(",")[0])|봄|@split Subscript
+등장 횟수|목록으로 나눈 후 봄이 몇 번인지 세세요.|s = "봄,여름,봄,가을"\n|split 결과에 .count("봄")을 이어 붙여요.|s = "봄,여름,봄,가을"\nprint(s.split(",").count("봄"))|2|@split @count
+고유 항목|쉼표로 나누고 서로 다른 계절 수를 구하세요.|s = "봄,여름,봄,가을"\n|나눈 목록을 set으로 감싸고 길이를 구해요.|s = "봄,여름,봄,가을"\nprint(len(set(s.split(","))))|3|@set @split @len
+새 구분자|쉼표로 나눴다가 /로 합치세요.|s = "봄,여름,봄,가을"\n|"/".join의 괄호 안에 나눈 목록을 넣어요.|s = "봄,여름,봄,가을"\nprint("/".join(s.split(",")))|봄/여름/봄/가을|@join @split
+순서 바꾸기|계절 목록을 뒤집어서 공백으로 합치세요.|s = "봄,여름,봄,가을"\n|나눈 목록 뒤에 [::-1]을 붙이고 공백으로 연결해요.|s = "봄,여름,봄,가을"\nprint(" ".join(s.split(",")[::-1]))|가을 봄 여름 봄|@join Slice
+강의실 이동|튜플을 풀어 첫 값에 2를 더하고 두 번째 값에서 1을 뺀 튜플을 출력하세요.|point = (3, 9)\n|시작 줄을 써 보세요.\nx, y = point|point = (3, 9)\nx, y = point\nprint((x + 2, y - 1))|(5, 8)|Tuple Add Sub
+미출석 번호|전체 1~5번 중 출석한 번호를 difference로 빼고 정렬하세요.|ids = [3, 1, 3, 2, 1]\n|print 안에 들어갈 식을 완성하세요.\nprint(sorted(set(range(1, 6)).d…|ids = [3, 1, 3, 2, 1]\nprint(sorted(set(range(1, 6)).difference(ids)))|[4, 5]|@difference @sorted
+판매 마감|책을 2개 팔고 남은 모든 품목의 총수량을 출력하세요.|d = {"펜": 2, "책": 5}\n|시작 줄을 써 보세요.\nd["책"] -= 2|d = {"펜": 2, "책": 5}\nd["책"] -= 2\nprint(sum(d.values()))|5|Subscript @values @sum
+보충 수업|items로 85점 미만인 학번을 리스트에 담아 출력하세요.|d = {"A": 80, "B": 95, "C": 70}\n|시작 줄을 써 보세요.\nout = []|d = {"A": 80, "B": 95, "C": 70}\nout = []\nfor k, v in d.items():\n    if v < 85:\n        out.append(k)\nprint(out)|['A', 'C']|@items @append If
+중간고사|신청 목록을 쉼표로 나누고 반복문과 사전 get으로 횟수를 집계한 뒤 A와 B의 횟수를 출력하세요.|s = "A,B,A,C,B,A"\n|시작 줄을 써 보세요.\ncounts = {}|s = "A,B,A,C,B,A"\ncounts = {}\nfor k in s.split(","):\n    counts[k] = counts.get(k, 0) + 1\nprint(counts["A"], counts["B"])|3 2|Dict @split For @get Subscript
+카운트다운|while로 n부터 1까지 출력하고 매번 1씩 줄이세요.|n = 3\n|먼저 출력하고 n -= 1로 줄이세요.|n = 3\nwhile n > 0:\n    print(n)\n    n -= 1|3\n2\n1|While
+증가 반복|while로 3부터 5까지 한 줄씩 출력하세요.|n = 3\n|n <= 5인 동안 출력하고 1씩 더해요.|n = 3\nwhile n <= 5:\n    print(n)\n    n += 1|3\n4\n5|While
+두 배 성장|while에서 n *= 2로 값을 늘려 20 이상이 되는 첫 값을 출력하세요.|n = 3\n|반복문 안에서 n *= 2를 쓰고 출력은 밖에서 해요.|n = 3\nwhile n < 20:\n    n *= 2\nprint(n)|24|While Mult
+누적 출석|while로 n부터 1까지 더한 결과만 출력하세요.|n = 3\n|total에 n을 더한 뒤 n을 줄여요.|n = 3\ntotal = 0\nwhile n > 0:\n    total += n\n    n -= 1\nprint(total)|6|While
+조기 종료|while True에서 n이 5가 되면 break하고 마지막 n만 출력하세요.|n = 3\n|n이 5인지 먼저 검사한 다음 1씩 더하세요.|n = 3\nwhile True:\n    if n == 5:\n        break\n    n += 1\nprint(n)|5|While Break
+건너뛰기|while로 3부터 1까지 내려가며 continue로 2를 건너뛰세요.|n = 3\n|continue 전에 n이 감소해야 무한 반복을 피할 수 있어요.|n = 3\nwhile n > 0:\n    n -= 1\n    if n == 1:\n        continue\n    print(n + 1)|3\n1|While Continue
+첫 함수|hello 함수를 만들어 안녕을 출력하고 한 번 호출하세요.|# 첫 함수\n|def hello(): 아래에 출력문을 쓰고 마지막에 들여쓰기 없이 hello()를 적어요.|def hello():\n    print("안녕")\nhello()|안녕|FunctionDef @hello
+두 번 호출|bell 함수를 만들어 딩을 출력하고 두 번 호출하세요.|# 두 번 호출\n|함수 정의 아래에 bell()을 두 줄 써요.|def bell():\n    print("딩")\nbell()\nbell()|딩\n딩|FunctionDef @bell
+이름 전달|greet(name)에서 name 뒤에 님을 붙여 출력하고 하늘을 전달하세요.|# 이름 전달\n|name은 따옴표 없이, 님은 따옴표 안에 써요.|def greet(name):\n    print(name + "님")\ngreet("하늘")|하늘님|FunctionDef @greet Add
+배수 표시|double(n)에서 n의 두 배를 출력하고 7을 전달하세요.|# 배수 표시\n|def double(n): 아래에서 n에 2를 곱해요.|def double(n):\n    print(n * 2)\ndouble(7)|14|FunctionDef @double Mult
+두 값 전달|add(a, b)에서 두 수의 합을 출력하고 3과 8을 전달하세요.|# 두 값 전달\n|def add(a, b): 아래에서 합을 출력해요.|def add(a, b):\n    print(a + b)\nadd(3, 8)|11|FunctionDef @add Add
+단체 인사|hi(name)으로 이름을 출력하세요. 반복문에서 봄, 별을 차례로 전달하세요.|# 단체 인사\n|반복문 안에서 hi(name)을 호출하세요.|def hi(name):\n    print(name)\nfor name in ["봄", "별"]:\n    hi(name)|봄\n별|FunctionDef @hi For
+제곱 함수|square 함수에서 제곱을 반환하고 6의 결과를 출력하세요.|# 제곱 함수\n|return n * n을 쓴 뒤 함수 밖에서 결과를 출력해요.|def square(n):\n    return n * n\nprint(square(6))|36|FunctionDef Return @square
+차이 계산|gap 함수에서 두 수 차이의 절댓값을 반환하고 4와 9로 호출하세요.|# 차이 계산\n|abs 안에 a - b를 넣어요.|def gap(a, b):\n    return abs(a - b)\nprint(gap(4, 9))|5|Return @gap @abs
+짝수 판별|even 함수가 짝수인지 반환하게 하고 8로 호출해 출력하세요.|# 짝수 판별\n|n % 2 == 0 비교식 자체를 반환해요.|def even(n):\n    return n % 2 == 0\nprint(even(8))|True|Return @even Mod
+평균 함수|avg 함수에서 목록의 평균을 반환하고 [3, 6, 9]로 호출하세요.|# 평균 함수\n|목록 합계를 항목 수로 나눈 값을 반환해요.|def avg(a):\n    return sum(a) / len(a)\nprint(avg([3, 6, 9]))|6.0|Return @avg @sum @len
+기본 매개변수|fee에 기본 인원 2를 지정하고 3000만 전달해 총액을 반환받아 출력하세요.|# 기본 매개변수\n|함수 정의에 count=2를 지정하세요.|def fee(price, count=2):\n    return price * count\nprint(fee(3000))|6000|Return @fee Default
+연속 호출|inc는 1을 더해 반환해요. 5에 두 번 중첩 호출해 출력하세요.|# 연속 호출\n|inc(5)를 다시 inc의 인수로 넣어요.|def inc(n):\n    return n + 1\nprint(inc(inc(5)))|7|Return @inc Add
+명찰 출력|f 문자열로 이름 뒤에 님을 붙이세요.|name = "유나"\nscore = 87\n|f 다음에 따옴표를 쓰고 그 안의 이름 자리에 {name}을 넣어요.|name = "유나"\nscore = 87\nprint(f"{name}님")|유나님|JoinedStr FormattedValue
+점수 단위|f 문자열에 점수와 점을 붙이세요.|name = "유나"\nscore = 87\n|{score} 바로 뒤에 단위를 붙이세요.|name = "유나"\nscore = 87\nprint(f"{score}점")|87점|FormattedValue
+개인 성적표|f 문자열로 이름과 점수를 한 줄에 표시하세요.|name = "유나"\nscore = 87\n|{name}과 {score} 사이에 한 칸 띄워요.|name = "유나"\nscore = 87\nprint(f"{name} {score}점")|유나 87점|FormattedValue
+추가 점수|f 문자열 안에서 5점을 더하고 점을 붙이세요.|name = "유나"\nscore = 87\n|중괄호 안에 score + 5를 써요.|name = "유나"\nscore = 87\nprint(f"{score + 5}점")|92점|FormattedValue Add
+접수 번호|점수를 세 자리로 만들고 빈 앞자리에 0을 채우세요. :03d를 써요.|name = "유나"\nscore = 87\n|중괄호 안에서 score 뒤에 :03d를 붙이세요.|name = "유나"\nscore = 87\nprint(f"{score:03d}")|087|FormattedValue
+소수 표시|점수를 10으로 나누고 f 문자열로 소수 둘째 자리까지 표시하세요.|name = "유나"\nscore = 87\n|중괄호 안에서 나눗셈 뒤에 :.2f를 붙이세요.|name = "유나"\nscore = 87\nprint(f"{score / 10:.2f}")|8.70|FormattedValue Div
+보너스 목록|리스트 컴프리헨션으로 각 수에 1을 더하세요.|a = [1, 2, 3, 4]\n|대괄호 안의 for 앞에 x + 1을 넣어요.|a = [1, 2, 3, 4]\nprint([x + 1 for x in a])|[2, 3, 4, 5]|ListComp Add
+제곱 목록|리스트 컴프리헨션으로 각 수의 제곱을 구하세요.|a = [1, 2, 3, 4]\n|for 앞에서 x를 두 번 곱하세요.|a = [1, 2, 3, 4]\nprint([x * x for x in a])|[1, 4, 9, 16]|ListComp
+짝수 목록|리스트 컴프리헨션과 나머지 연산으로 짝수만 남기세요.|a = [1, 2, 3, 4]\n|for x in a 뒤에 if x % 2 == 0을 써요.|a = [1, 2, 3, 4]\nprint([x for x in a if x % 2 == 0])|[2, 4]|ListComp Mod
+문자 변환|리스트 컴프리헨션에서 str로 모든 수를 문자열로 바꾸세요.|a = [1, 2, 3, 4]\n|for 앞에 str(x)를 넣어요.|a = [1, 2, 3, 4]\nprint([str(x) for x in a])|['1', '2', '3', '4']|ListComp @str
+번호 사전|딕셔너리 컴프리헨션으로 각 수를 키, 두 배를 값으로 만드세요.|a = [1, 2, 3, 4]\n|중괄호 안에 x: x * 2를 먼저 써요.|a = [1, 2, 3, 4]\nprint({x: x * 2 for x in a})|{1: 2, 2: 4, 3: 6, 4: 8}|DictComp Mult
+홀짝 종류|집합 컴프리헨션으로 2로 나눈 나머지들을 모아 정렬하세요.|a = [1, 2, 3, 4]\n|중괄호 안에 x % 2 for x in a를 써요.|a = [1, 2, 3, 4]\nprint(sorted({x % 2 for x in a}))|[0, 1]|SetComp @sorted
+충전 완료|충전량이 100 미만인 동안 15씩 더하고 충전한 횟수만 출력하세요.|n = 28\n|시작 줄을 써 보세요.\ncount = 0|n = 28\ncount = 0\nwhile n < 100:\n    n += 15\n    count += 1\nprint(count)|5|While
+카페 주문|bill(price, count)를 만들어 곱을 출력하고 2500과 3을 전달하세요.||시작 줄을 써 보세요.\ndef bill(price, count):|def bill(price, count):\n    print(price * count)\nbill(2500, 3)|7500|FunctionDef @bill Mult
+할인 함수|pay에서 10000 이상이면 1000을 빼서 반환하고 아니면 원가를 반환하세요. 12000과 8000으로 호출하세요.||시작 줄을 써 보세요.\ndef pay(n):|def pay(n):\n    if n >= 10000:\n        return n - 1000\n    return n\nprint(pay(12000), pay(8000))|11000 8000|Return @pay If
+발표 자료|f 문자열로 이름, 하이픈, 100점까지 남은 점수와 점을 이어 출력하세요.|name = "솔"\nscore = 76\n|print 안에 들어갈 식을 완성하세요.\nprint(f"{name}-{100 …|name = "솔"\nscore = 76\nprint(f"{name}-{100 - score}점")|솔-24점|FormattedValue Sub
+지원금 정산|리스트 컴프리헨션으로 3 이상만 골라 각각 100을 곱하고 합계를 출력하세요.|a = [1, 2, 3, 4]\n|print 안에 들어갈 식을 완성하세요.\nprint(sum([x * 100 for x in …|a = [1, 2, 3, 4]\nprint(sum([x * 100 for x in a if x >= 3]))|700|ListComp @sum Mult
+오름차순|sorted로 낮은 점수부터 출력하세요.|a = [70, 95, 82, 90]\n|sorted의 인수로 a를 넣으세요.|a = [70, 95, 82, 90]\nprint(sorted(a))|[70, 82, 90, 95]|@sorted
+내림차순|sorted와 reverse=True로 높은 점수부터 출력하세요.|a = [70, 95, 82, 90]\n|a 뒤에 쉼표를 쓰고 reverse=True를 추가해요.|a = [70, 95, 82, 90]\nprint(sorted(a, reverse=True))|[95, 90, 82, 70]|@sorted keyword
+상위 두 명|내림차순 목록에서 처음 두 점수만 자르세요.|a = [70, 95, 82, 90]\n|정렬 결과 뒤에 [:2]를 붙여요.|a = [70, 95, 82, 90]\nprint(sorted(a, reverse=True)[:2])|[95, 90]|@sorted Slice
+순번 검색|index로 82의 위치를 0부터 세세요.|a = [70, 95, 82, 90]\n|a.index의 인수로 82를 넘겨요.|a = [70, 95, 82, 90]\nprint(a.index(82))|2|@index
+기준 통과|any와 리스트 컴프리헨션으로 90점 이상이 한 명이라도 있는지 확인하세요.|a = [70, 95, 82, 90]\n|각 점수를 90과 비교한 결과 목록을 any에 넣어요.|a = [70, 95, 82, 90]\nprint(any([x >= 90 for x in a]))|True|@any ListComp
+전원 통과|all과 리스트 컴프리헨션으로 모두 80 이상인지 확인하세요.|a = [70, 95, 82, 90]\n|각 점수가 80 이상인지 비교한 목록을 all에 넣어요.|a = [70, 95, 82, 90]\nprint(all([x >= 80 for x in a]))|False|@all ListComp
+명단 연결|zip으로 두 목록을 묶어 리스트로 출력하세요.|a = ["봄", "별", "달"]\nb = [4, 7, 3]\n|list로 zip(a, b)를 감싸요.|a = ["봄", "별", "달"]\nb = [4, 7, 3]\nprint(list(zip(a, b)))|[('봄', 4), ('별', 7), ('달', 3)]|@zip @list
+점수 연결|zip의 결과를 사전으로 바꾸세요.|a = ["봄", "별", "달"]\nb = [4, 7, 3]\n|dict의 인수로 zip(a, b)를 넣어요.|a = ["봄", "별", "달"]\nb = [4, 7, 3]\nprint(dict(zip(a, b)))|{'봄': 4, '별': 7, '달': 3}|@zip @dict
+개별 조회|zip으로 만든 사전에서 별의 점수를 읽으세요.|a = ["봄", "별", "달"]\nb = [4, 7, 3]\n|만든 사전 뒤에 ["별"]을 붙이세요.|a = ["봄", "별", "달"]\nb = [4, 7, 3]\nprint(dict(zip(a, b))["별"])|7|@zip Subscript
+목록 출력|for와 zip으로 이름과 점수를 한 줄씩 출력하세요.|a = ["봄", "별", "달"]\nb = [4, 7, 3]\n|for name, n in zip(a, b): 로 시작해요.|a = ["봄", "별", "달"]\nb = [4, 7, 3]\nfor name, n in zip(a, b):\n    print(name, n)|봄 4\n별 7\n달 3|For @zip
+선발 명단|zip과 리스트 컴프리헨션으로 4점 이상인 이름만 담으세요.|a = ["봄", "별", "달"]\nb = [4, 7, 3]\n|for k, v in zip(a, b) 뒤에 if v >= 4를 붙여요.|a = ["봄", "별", "달"]\nb = [4, 7, 3]\nprint([k for k, v in zip(a, b) if v >= 4])|['봄', '별']|@zip ListComp
+점수 두 배|zip과 사전 컴프리헨션으로 각 이름에 두 배 점수를 연결하세요.|a = ["봄", "별", "달"]\nb = [4, 7, 3]\n|중괄호 안에서 키 k와 값 v * 2를 콜론으로 나눠요.|a = ["봄", "별", "달"]\nb = [4, 7, 3]\nprint({k: v * 2 for k, v in zip(a, b)})|{'봄': 8, '별': 14, '달': 6}|@zip DictComp Mult
+제곱근|sqrt로 49의 제곱근을 구하세요.|import math\n|math.sqrt에 49를 넣으세요.|import math\nprint(math.sqrt(49))|7.0|Import @sqrt
+올림|ceil로 3.2를 올림하세요.|import math\n|math.ceil의 인수로 3.2를 넘기세요.|import math\nprint(math.ceil(3.2))|4|Import @ceil
+내림|floor로 8.9를 내림하세요.|import math\n|math.floor의 인수로 8.9를 넘기세요.|import math\nprint(math.floor(8.9))|8|Import @floor
+원주율|math.pi를 소수 둘째 자리까지 반올림하세요.|import math\n|round의 두 번째 인수는 2예요.|import math\nprint(round(math.pi, 2))|3.14|Import @round Attribute
+대각선|밑변 3, 높이 4인 직각삼각형의 빗변을 제곱과 sqrt로 구하세요.|import math\n|3 ** 2와 4 ** 2의 합을 math.sqrt로 감싸요.|import math\nprint(math.sqrt(3 ** 2 + 4 ** 2))|5.0|Import @sqrt Pow
+팀 나누기|gcd로 12와 18의 최대공약수를 구하세요.|import math\n|math.gcd에 두 숫자를 쉼표로 구분해 넣어요.|import math\nprint(math.gcd(12, 18))|6|Import @gcd
+설계도|class Lab: 안에 pass를 쓰고 Lab 객체를 만든 뒤 isinstance로 확인하세요.|# 설계도\n|room = Lab()으로 만든 뒤 isinstance(room, Lab)을 확인해요.|class Lab:\n    pass\nroom = Lab()\nprint(isinstance(room, Lab))|True|ClassDef @Lab @isinstance
+강의실 이름|Lab 클래스 안에 name = "파이썬"을 두고 Lab.name으로 출력하세요.|# 강의실 이름\n|name을 class 아래에서 네 칸 들여써요.|class Lab:\n    name = "파이썬"\nprint(Lab.name)|파이썬|ClassDef Attribute
+개별 속성|빈 Lab 클래스의 객체를 만든 후 seats에 24를 저장하고 읽으세요.|# 개별 속성\n|room = Lab() 다음에 room.seats에 값을 넣으세요.|class Lab:\n    pass\nroom = Lab()\nroom.seats = 24\nprint(room.seats)|24|ClassDef @Lab Attribute
+첫 메서드|Lab의 open(self) 메서드가 입장을 반환하게 하고 객체에서 호출하세요.|# 첫 메서드\n|객체를 먼저 만들고 .open()을 이어서 호출하세요.|class Lab:\n    def open(self):\n        return "입장"\nprint(Lab().open())|입장|ClassDef @Lab @open Return
+초기화|Lab의 __init__(self, n)에서 self.n을 저장하고 12로 만든 객체의 n을 출력하세요.|# 초기화\n|def __init__(self, n): 아래에 self.n = n을 써요.|class Lab:\n    def __init__(self, n):\n        self.n = n\nprint(Lab(12).n)|12|ClassDef Init @Lab Attribute
+두 강의실|초기화로 n을 저장하는 Lab 객체 두 개에 10과 15를 넣고 n의 합을 구하세요.|# 두 강의실\n|각 객체의 .n 속성을 읽어서 더해요.|class Lab:\n    def __init__(self, n):\n        self.n = n\na = Lab(10)\nb = Lab(15)\nprint(a.n + b.n)|25|ClassDef Init @Lab Add
+신입 모집|Club 객체를 만들고 names의 처음 인원수를 출력하세요.|class Club:\n    def __init__(self):\n        self.names = []\n|c = Club()을 쓴 뒤 len(c.names)를 확인해요.|class Club:\n    def __init__(self):\n        self.names = []\nc = Club()\nprint(len(c.names))|0|@Club @len
+첫 회원|객체의 names에 봄을 추가한 뒤 목록을 출력하세요.|class Club:\n    def __init__(self):\n        self.names = []\n|c.names에 append를 호출해요.|class Club:\n    def __init__(self):\n        self.names = []\nc = Club()\nc.names.append("봄")\nprint(c.names)|['봄']|@Club @append
+단체 가입|for로 봄과 별을 차례로 추가한 뒤 인원수를 출력하세요.|class Club:\n    def __init__(self):\n        self.names = []\n|for 안에서 c.names.append(name)을 쓰면 돼요.|class Club:\n    def __init__(self):\n        self.names = []\nc = Club()\nfor name in ["봄", "별"]:\n    c.names.append(name)\nprint(len(c.names))|2|For @append @len
+회원 명단|names에 별과 봄을 리스트로 저장한 뒤 정렬해 출력하세요.|class Club:\n    def __init__(self):\n        self.names = []\n|sorted에 c.names를 넘겨요.|class Club:\n    def __init__(self):\n        self.names = []\nc = Club()\nc.names = ["별", "봄"]\nprint(sorted(c.names))|['별', '봄']|@Club @sorted
+가입 메서드|클래스 안에 add(self, name)를 정의해 이름을 추가하세요. 달을 가입시키고 names를 출력하세요.|class Club:\n    def __init__(self):\n        self.names = []\n|def add는 네 칸, self.names.append(name)은 여덟 칸 들여써요.|class Club:\n    def __init__(self):\n        self.names = []\n    def add(self, name):\n        self.names.append(name)\nc = Club()\nc.add("달")\nprint(c.names)|['달']|@add @append ClassDef
+중복 방지|names에 봄, 별, 봄을 저장하고 중복을 제거한 인원수를 출력하세요.|class Club:\n    def __init__(self):\n        self.names = []\n|len 안에 set(c.names)를 넣어요.|class Club:\n    def __init__(self):\n        self.names = []\nc = Club()\nc.names = ["봄", "별", "봄"]\nprint(len(set(c.names)))|2|@Club @set @len
+장학생 평균|내림차순 정렬 후 상위 두 점수의 평균을 구하세요.|a = [70, 95, 82, 90]\n|print 안에 들어갈 식을 완성하세요.\nprint(sum(sorted(a, reverse=…|a = [70, 95, 82, 90]\nprint(sum(sorted(a, reverse=True)[:2]) / 2)|92.5|@sorted Slice @sum Div
+대표 선발|가장 높은 점수의 위치를 index와 max로 찾아 이름을 출력하세요.|a = ["봄", "별", "달"]\nb = [4, 7, 3]\n|print 안에 들어갈 식을 완성하세요.\nprint(a[b.index(…|a = ["봄", "별", "달"]\nb = [4, 7, 3]\nprint(a[b.index(max(b))])|별|@index @max Subscript
+버스 배차|학생 83명을 24인승 버스로 이동할 때 필요한 최소 대수를 ceil로 구하세요.|import math\n|print 안에 들어갈 식을 완성하세요.\nprint(math.ceil(…|import math\nprint(math.ceil(83 / 24))|4|Import @ceil Div
+잔여 좌석|Lab 생성 시 좌석 수를 저장하고 left(self, used)가 남은 수를 반환하도록 하세요. 30석 중 17석 사용 결과를 출력하세요.||시작 줄을 써 보세요.\nclass Lab:|class Lab:\n    def __init__(self, n):\n        self.n = n\n    def left(self, used):\n        return self.n - used\nprint(Lab(30).left(17))|13|ClassDef Init @left Return Sub
+기말고사|Club 안에 count(self)를 정의해 중복 없는 회원 수를 반환하세요. 봄, 달, 봄을 반복문으로 추가한 뒤 count 결과를 출력하세요.|class Club:\n    def __init__(self):\n        self.names = []\n|시작 줄을 써 보세요.\n    def count(self):|class Club:\n    def __init__(self):\n        self.names = []\n    def count(self):\n        return len(set(self.names))\nc = Club()\nfor name in ["봄", "달", "봄"]:\n    c.names.append(name)\nprint(c.count())|2|ClassDef @count @set Return For @append
