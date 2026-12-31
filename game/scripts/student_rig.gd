@@ -19,7 +19,6 @@ func joint(label,parent,origin):
 var role="student"
 var sprint=0.
 var custom_colors=0
-var scarf_tail
 const HAIR=["512335","562538","682a35","753336","602438","752c36","8f3d38","9a443c","873638","793035","662639","712838","85343b"]
 const SATCHEL=["60322c","ad6740","582e34","bd5e32","e49446","833d29","592635","ffdb82","ffd469"]
 const FORMAL={"e98336":"efdfc2","b54b28":"542c36","ffb544":"b88048","ed8d33":"d4af76","143e59":"34354a","c74c34":"492e2e","238b88":"956044"}
@@ -31,6 +30,10 @@ func bind_student(source,identity="student",cache=null):
 	var ink=ShaderMaterial.new()
 	ink.shader=preload("res://shaders/ink.gdshader")
 	paint.next_pass=ink
+	if role=="student":
+		ink.set_shader_parameter("width",.00165)
+		paint.set_shader_parameter("plaid",true)
+		uniform(0)
 	joint("hips","",Vector3(0,.815,0))
 	joint("spine","hips",Vector3(0,.10,0))
 	joint("head","spine",Vector3(0,.615,0))
@@ -40,7 +43,7 @@ func bind_student(source,identity="student",cache=null):
 		joint("thigh"+t,"hips",Vector3(side*.098,0,0))
 		joint("shin"+t,"thigh"+t,Vector3(0,-.404,0))
 		joint("foot"+t,"shin"+t,Vector3(0,-.315,0))
-		joint("arm"+t,"spine",Vector3(side*.201,.317,0))
+		joint("arm"+t,"spine",Vector3(side*(.18 if role=="student" else .201),.317,0))
 		joint("elbow"+t,"arm"+t,Vector3(0,-.30,0))
 	var mesh
 	if cache!=null and cache.has(role):
@@ -48,22 +51,25 @@ func bind_student(source,identity="student",cache=null):
 		custom_colors=cache[role][1]
 		paint=mesh.surface_get_material(0)
 	else:
-		if not source: source=load("res://models/student.glb").instantiate()
+		if not source and role!="student": source=load("res://models/student.glb").instantiate()
 		mesh=assemble(source)
-		source.free()
+		if source: source.free()
 		if cache!=null: cache[role]=[mesh,custom_colors]
 	attach_skin(mesh)
 
 func assemble(source):
-	piece(source,"torso","spine","hips",.915)
-	piece(source,"head","head")
-	piece(source,"eyes","blink")
-	for side in [-1,1]:
-		var t=str(side+1)
-		piece(source,"thigh","thigh"+t,"shin"+t,.411)
-		piece(source,"shin","shin"+t,"thigh"+t,.411,"foot"+t)
-		piece(source,"arm","arm"+t,"elbow"+t,.932)
-		piece(source,"forearm","elbow"+t,"arm"+t,.932)
+	if role=="student":
+		preload("res://scripts/student_model.gd").new().build(self)
+	else:
+		piece(source,"torso","spine","hips",.915)
+		piece(source,"head","head")
+		piece(source,"eyes","blink")
+		for side in [-1,1]:
+			var t=str(side+1)
+			piece(source,"thigh","thigh"+t,"shin"+t,.411)
+			piece(source,"shin","shin"+t,"thigh"+t,.411,"foot"+t)
+			piece(source,"arm","arm"+t,"elbow"+t,.932)
+			piece(source,"forearm","elbow"+t,"arm"+t,.932)
 	var mesh=ArrayMesh.new()
 	for group in surfaces:
 		var arrays=[]
@@ -104,38 +110,6 @@ func attach_skin(mesh):
 	add_child(instance)
 	instance.skeleton=NodePath("..")
 	instance.custom_aabb=AABB(Vector3(-1,-.4,-1),Vector3(2,3,2))
-	if role=="student":
-		var pin=BoneAttachment3D.new()
-		add_child(pin)
-		pin.bone_name="spine"
-		scarf_tail=Node3D.new()
-		pin.add_child(scarf_tail)
-		scarf_tail.position=Vector3(.16,.34,.16)
-		for i in 2:
-			var cloth=MeshInstance3D.new()
-			var strip=SurfaceTool.new()
-			strip.begin(Mesh.PRIMITIVE_TRIANGLES)
-			for j in 10:
-				var t=j/9.
-				for edge in 3:
-					var x=(edge-1)*(.034+.017*t)
-					var y=.023*sin(t*5.+i)-.01*abs(edge-1)
-					var z=t*(.32-i*.075)-(.055 if j==9 and edge==1 else 0.)
-					strip.add_vertex(Vector3(x,y,z))
-					if j and edge:
-						var k=j*3+edge
-						for idx in [k-4,k-1,k,k-4,k,k-3]: strip.add_index(idx)
-			strip.generate_normals()
-			var dye=StandardMaterial3D.new()
-			dye.albedo_color=Color("ffb23f" if i==0 else "e57235")
-			dye.diffuse_mode=BaseMaterial3D.DIFFUSE_TOON
-			dye.specular_mode=BaseMaterial3D.SPECULAR_DISABLED
-			dye.cull_mode=BaseMaterial3D.CULL_DISABLED
-			strip.set_material(dye)
-			cloth.mesh=strip.commit()
-			scarf_tail.add_child(cloth)
-			cloth.position=Vector3(.032+i*.056,0,.0)
-			cloth.rotation.y=.27+i*.45
 
 func piece(source,label,bone,neighbor="",height=0.,ankle=""):
 	var mesh=source.find_child("CL_"+label,true,false).mesh
@@ -175,11 +149,6 @@ func piece(source,label,bone,neighbor="",height=0.,ankle=""):
 				v[idx].x*=.91
 				v[idx].z*=.95
 				if label=="eyes": v[idx].z-=.004
-				if hair and role=="student":
-					var curl=smoothstep(.015,.2,-v[idx].y)
-					v[idx].x*=1.+.09*curl
-					v[idx].z+=.038*curl
-					v[idx].y-=.048*curl
 			v[idx]+=origin
 			var other=neighbor
 			var w=0.
@@ -214,9 +183,6 @@ func walk(dt,moving,run,tick):
 	var step=sin(phase)*stride
 	var idle=sin(tick*2.3)*(1.-stride)
 	var bob=lerpf(.023,.042,sprint)*cos(phase*2.)*stride
-	if scarf_tail:
-		scarf_tail.rotation.x=.86-.69*stride+.11*sin(tick*3.)+.16*step
-		scarf_tail.rotation.y=.14*sin(tick*2.)+.23*step
 	set_bone_pose_position(ids.hips,Vector3(.023*step,.824+bob+.004*idle,0))
 	rotate_joint("hips",0,-step*.11,.035*step)
 	rotate_joint("spine",-.04-stride*lerpf(.03,.19,sprint),step*.24+.035*idle,-.06*step)
@@ -243,7 +209,6 @@ func sit(t):
 	stride=0.
 	sprint=0.
 	var lean=sin(t*PI)
-	if scarf_tail: scarf_tail.rotation.x=.86
 	set_bone_pose_position(ids.hips,Vector3(0,.824-.25*t,-.065*lean))
 	rotate_joint("hips",0.)
 	rotate_joint("spine",-.1*t-.29*lean)

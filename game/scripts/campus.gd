@@ -4,7 +4,7 @@ var hero = Node3D.new()
 var body = Node3D.new()
 var camera = Camera3D.new()
 
-const VERSION="v0.6.11"
+const VERSION="v0.6.12"
 var skin=preload("res://scripts/study_ui.gd").new()
 var hud_bar
 var welcome_bar
@@ -181,9 +181,9 @@ func refresh_banner():
 		banner.text="%d일차    ·    %s     /     %s" % [chapter()+1,levels[chapter()],tasks[stage][0]]
 
 func preview_camera():
-	camera.fov=40.
+	camera.fov=45.
 	camera.position=hero.position+Vector3(-1.11+.06*sin(tick*.37),1.29,2.14)
-	camera.look_at(hero.position+Vector3(-.79,1.13,-.39))
+	camera.look_at(hero.position+Vector3(-.81,.86,-.39))
 
 func begin(study):
 	welcome.hide()
@@ -421,7 +421,7 @@ func student():
 	hero.position=Vector3(-1.65,0,6)
 	hero.add_child(body)
 	body.add_child(rig)
-	rig.bind_student(load("res://models/student.glb").instantiate())
+	rig.bind_student(null)
 	rig.lighting(sun)
 
 func animate(dt,moving,run):
@@ -1536,6 +1536,18 @@ func verify_life():
 	begin(false)
 	await get_tree().process_frame
 	var ok=life.visible and life.page=="profile"
+	var student_mesh=rig.get_child(0).mesh
+	var full_body=student_mesh.get_aabb()
+	var model_ok=student_mesh.get_surface_count()==2 and full_body.size.y>1.68 and full_body.size.y<1.75
+	for k in 2:
+		var surface=student_mesh.surface_get_arrays(k)
+		for idx in surface[Mesh.ARRAY_VERTEX].size():
+			if not surface[Mesh.ARRAY_VERTEX][idx].is_finite() or not surface[Mesh.ARRAY_NORMAL][idx].is_finite():
+				model_ok=false
+			if abs(surface[Mesh.ARRAY_WEIGHTS][idx*4]+surface[Mesh.ARRAY_WEIGHTS][idx*4+1]-1.)>.001:
+				model_ok=false
+	print("STUDENT ",model_ok," ",full_body)
+	ok=ok and model_ok
 	life.name_box.text="테스트"
 	life.choose(2)
 	life.register_student()

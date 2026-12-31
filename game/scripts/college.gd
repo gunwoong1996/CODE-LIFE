@@ -300,7 +300,7 @@ func student_card():
 	name_box.placeholder_text="학생 이름 또는 별명 (최대 12자)"
 	name_box.text=host.profile.student
 	name_box.grab_focus()
-	host.words(card,"교복 색상",40,224,428,18)
+	host.words(card,"셔츠 색상",40,224,428,18)
 	for i in 3:
 		options.append(host.button(card,["바다","단풍","제비꽃"][i],40+i*156,270,144,choose.bind(i)))
 	choose(host.profile.style)

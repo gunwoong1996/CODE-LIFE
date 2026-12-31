@@ -57,3 +57,5 @@ if ($test.ExitCode -ne 0 -or -not (Select-String -Quiet -Path verify.log -Patter
 자유 실습 코드는 progress.cfg와 .clsave의 선택 항목 scratch에 기록한다. 이전 파일에 이 항목이 없으면 예제로 시작한다.
 
 [야외 지형](../game/scripts/hills.gd)은 광장과 대학가에서 같은 시드로 세 겹의 능선을 생성한다. 광장의 풀과 수관은 MultiMesh로 그린다.
+
+플레이어는 [student_model.gd](../game/scripts/student_model.gd)에서 단면 곡선을 연결해 만들고 student_rig.gd의 기존 관절에 연결한다. 기존 student.glb는 NPC가 사용한다.
