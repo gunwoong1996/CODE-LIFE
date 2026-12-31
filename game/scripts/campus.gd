@@ -4,7 +4,7 @@ var hero = Node3D.new()
 var body = Node3D.new()
 var camera = Camera3D.new()
 
-const VERSION="v0.6.12"
+const VERSION="v0.6.13"
 var skin=preload("res://scripts/study_ui.gd").new()
 var hud_bar
 var welcome_bar
@@ -183,7 +183,7 @@ func refresh_banner():
 func preview_camera():
 	camera.fov=45.
 	camera.position=hero.position+Vector3(-1.11+.06*sin(tick*.37),1.29,2.14)
-	camera.look_at(hero.position+Vector3(-.81,.86,-.39))
+	camera.look_at(hero.position+Vector3(-.81,.815,-.39))
 
 func begin(study):
 	welcome.hide()
@@ -1538,10 +1538,15 @@ func verify_life():
 	var ok=life.visible and life.page=="profile"
 	var student_mesh=rig.get_child(0).mesh
 	var full_body=student_mesh.get_aabb()
-	var model_ok=student_mesh.get_surface_count()==2 and full_body.size.y>1.68 and full_body.size.y<1.75
+	var model_ok=student_mesh.get_surface_count()==2 and full_body.size.y>1.6 and full_body.size.y<1.65
 	for k in 2:
 		var surface=student_mesh.surface_get_arrays(k)
+		if surface[Mesh.ARRAY_TEX_UV].size()!=surface[Mesh.ARRAY_VERTEX].size(): model_ok=false
 		for idx in surface[Mesh.ARRAY_VERTEX].size():
+			var color=surface[Mesh.ARRAY_COLOR][idx]
+			if color.a>.9 and color.g>color.r*2. and color.b>.4:
+				var joint=rig.get_bone_name(surface[Mesh.ARRAY_BONES][idx*4])
+				if joint not in ["hips","spine","arm0","arm2","elbow0","elbow2"]: model_ok=false
 			if not surface[Mesh.ARRAY_VERTEX][idx].is_finite() or not surface[Mesh.ARRAY_NORMAL][idx].is_finite():
 				model_ok=false
 			if abs(surface[Mesh.ARRAY_WEIGHTS][idx*4]+surface[Mesh.ARRAY_WEIGHTS][idx*4+1]-1.)>.001:

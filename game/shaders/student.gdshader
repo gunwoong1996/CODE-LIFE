@@ -2,15 +2,13 @@ shader_type spatial;
 render_mode unshaded;
 uniform vec3 jacket;
 uniform bool plaid=false;
-varying vec3 local_pos;
 uniform vec3 key = vec3(-0.5,0.75,0.45);
 uniform vec3 sunlight = vec3(1.0,0.95,0.86);
 varying vec3 world_normal;
 varying float height;
 void vertex(){
 	world_normal = MODEL_NORMAL_MATRIX * NORMAL;
-	height = VERTEX.y;
-	local_pos=VERTEX;
+	height = plaid ? UV.y : VERTEX.y;
 }
 void fragment(){
 	vec3 n=normalize(world_normal);
@@ -18,7 +16,7 @@ void fragment(){
 	if (COLOR.a>.9 && pigment.g>pigment.r*2. && pigment.b>.4 && height<1.32) {
 		pigment=jacket;
 		if(plaid){
-			vec2 uv=vec2(local_pos.x+.53*local_pos.z,local_pos.y)*11.;
+			vec2 uv=UV*11.;
 			vec2 d=abs(fract(uv)-.5);
 			vec2 fade=1.-smoothstep(vec2(.1),vec2(.45),fwidth(uv));
 			vec2 checks=(1.-smoothstep(vec2(.13),vec2(.16),d))*fade;
@@ -38,7 +36,7 @@ void fragment(){
 	float rim=smoothstep(.56,.92,1.0-abs(dot(NORMAL,VIEW)));
 	if(COLOR.a<.38){
 		float shine=smoothstep(.09,.18,band)*smoothstep(.16,.24,1.-abs(n.y));
-		float ribbon=1.-smoothstep(.016,.032,abs(height-(plaid?1.617:1.695)-.019*n.x+.012*n.z));
+		float ribbon=1.-smoothstep(.016,.032,abs(height-(plaid?1.556:1.695)-.019*n.x+.012*n.z));
 		base+=vec3(.18,.087,.052)*ribbon*shine;
 		base+=vec3(.042,.011,.01)*smoothstep(1.52,1.82,height);
 	} else if(COLOR.a<.62){

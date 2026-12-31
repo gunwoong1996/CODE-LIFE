@@ -59,3 +59,5 @@ if ($test.ExitCode -ne 0 -or -not (Select-String -Quiet -Path verify.log -Patter
 [야외 지형](../game/scripts/hills.gd)은 광장과 대학가에서 같은 시드로 세 겹의 능선을 생성한다. 광장의 풀과 수관은 MultiMesh로 그린다.
 
 플레이어는 [student_model.gd](../game/scripts/student_model.gd)에서 단면 곡선을 연결해 만들고 student_rig.gd의 기존 관절에 연결한다. 기존 student.glb는 NPC가 사용한다.
+
+플레이어의 머리와 눈 깜빡임 관절은 축소된 두상에 맞춘다. 옷깃은 spine에 고정하고 소매는 어깨와 팔꿈치 사이에서 관절 가중치를 섞는다.

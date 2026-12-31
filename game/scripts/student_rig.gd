@@ -36,8 +36,8 @@ func bind_student(source,identity="student",cache=null):
 		uniform(0)
 	joint("hips","",Vector3(0,.815,0))
 	joint("spine","hips",Vector3(0,.10,0))
-	joint("head","spine",Vector3(0,.615,0))
-	joint("blink","head",Vector3(0,-.02,0))
+	joint("head","spine",Vector3(0,.57 if role=="student" else .615,0))
+	joint("blink","head",Vector3(0,-.005 if role=="student" else -.02,0))
 	for side in [-1,1]:
 		var t=str(side+1)
 		joint("thigh"+t,"hips",Vector3(side*.098,0,0))
@@ -88,6 +88,11 @@ func assemble(source):
 			colors.append_array(item[2])
 			bones.append_array(item[3])
 			weights.append_array(item[4])
+		if role=="student":
+			var uv=PackedVector2Array()
+			for p in vertices:
+				uv.append(Vector2(p.x+.53*p.z,p.y))
+			arrays[Mesh.ARRAY_TEX_UV]=uv
 		arrays[Mesh.ARRAY_VERTEX]=vertices
 		arrays[Mesh.ARRAY_NORMAL]=normals
 		arrays[Mesh.ARRAY_COLOR]=colors
