@@ -1,16 +1,17 @@
 extends RefCounted
 
 # IDs are stable in exported saves. New rows go at the end.
+const Career=preload("res://scripts/career.gd")
 const WORK=[
-	["동아리  ·  출석부",15000,"코드씨앗 동아리","names에는 같은 사람이 여러 번 나와요. set으로 중복을 지운 뒤 인원수만 출력하세요.","print(len(names))",["@set","@len"],[["names = ['봄','봄','유나']","2"],["names = []","0"],["names = ['솔','달','별']","3"]],"유나가 네 출석부를 동아리방에 붙였어요. 이제 한 사람이 두 자리를 차지하지 않아요."],
-	["동아리  ·  짝 찾기",20000,"코드씨앗 동아리","members명을 두 명씩 짝지었을 때 완성된 쌍의 수와 남는 인원을 한 칸 띄워 출력하세요.","print(members)",["FloorDiv","Mod"],[["members = 9","4 1"],["members = 12","6 0"],["members = 1","0 1"]],"혼자 남은 한 명에게 유나가 다가왔어요. “나랑 같이 짜자!” 동아리 배지를 받았어요."],
-	["졸업  ·  장학생 선발",100000,"한솔 교수의 졸업 심사","students는 이름과 점수의 쌍이에요. 함수에서 반복문과 조건문으로 80점 이상인 이름을 모아 정렬된 목록으로 반환하세요. 빈 명단도 처리하세요.","def select(students):\n    result = []\n    # 이름과 점수를 하나씩 확인하세요\n    return result\n\nprint(select(students))",["FunctionDef","For","If","Return","@sorted","@select"],[["students = [('유나',87),('별',79),('달',80)]","['달', '유나']"],["students = []","[]"],["students = [('봄',100),('겨울',81),('별',53)]","['겨울', '봄']"]],"한솔 교수  “첫 줄을 쓰던 학생이 이제 다른 학생의 기회를 만들어 주는구나.”"],
-	["알바  ·  편의점",25000,"별밤 편의점","price원짜리 상품을 count개 판매했어요. 총액을 숫자로 출력하세요.","print(price)",["Mult"],[["price, count = 1200, 3","3600"],["price, count = 800, 0","0"],["price, count = 2300, 2","4600"]],"계산대에 네 프로그램이 설치됐어요. 첫 영수증에 점장님의 감사 인사가 찍혀 있어요."],
-	["외주  ·  카페 매출",45000,"노을 카페","orders는 (단가, 수량) 목록이에요. for문으로 각 주문의 금액을 더해 하루 매출을 출력하세요.","total = 0\nfor price, count in orders:\n    pass\nprint(total)",["For","Mult"],[["orders = [(3000,2),(2000,1)]","8000"],["orders = []","0"],["orders = [(1500,3),(4000,2)]","12500"]],"사장님이 마감 장부를 덮었어요. “이제 해가 지기 전에 가게를 닫을 수 있겠네.”"],
-	["외주  ·  재고 경보",60000,"파도 전자","stock은 품목별 수량 사전이에요. items()와 for문을 써서 3개 미만인 품목 이름을 정렬된 목록으로 출력하세요.","low = []\nfor name, qty in stock.items():\n    pass\nprint(sorted(low))",["@items","For","If","@sorted"],[["stock = {'키':2,'팬':3,'램':0}","['램', '키']"],["stock = {'선':4}","[]"],["stock = {'펜':1}","['펜']"]],"품절 직전의 부품을 제때 주문했어요. 창고 구석에서 오래된 디스켓 한 장도 발견했어요."],
+	["동아리  ·  출석부",15000,"코드씨앗 동아리","names에는 같은 사람이 여러 번 나와요. set으로 중복을 지운 뒤 인원수만 출력하세요.","print(len(names))",["@set"],[["names = ['봄','봄','유나']","2"],["names = []","0"],["names = ['솔','달','별']","3"]],"유나가 네 출석부를 동아리방에 붙였어요. 이제 한 사람이 두 자리를 차지하지 않아요."],
+	["동아리  ·  짝 찾기",20000,"코드씨앗 동아리","members명을 두 명씩 짝지었을 때 완성된 쌍의 수와 남는 인원을 한 칸 띄워 출력하세요.","print(members)",[],[["members = 9","4 1"],["members = 12","6 0"],["members = 1","0 1"]],"혼자 남은 한 명에게 유나가 다가왔어요. “나랑 같이 짜자!” 동아리 배지를 받았어요."],
+	["졸업  ·  장학생 선발",100000,"한솔 교수의 졸업 심사","students는 이름과 점수의 쌍이에요. 함수에서 반복문과 조건문으로 80점 이상인 이름을 모아 정렬된 목록으로 반환하세요. 빈 명단도 처리하세요.","def select(students):\n    result = []\n    # 이름과 점수를 하나씩 확인하세요\n    return result\n\nprint(select(students))",["FunctionDef","For","If","Return"],[["students = [('유나',87),('별',79),('달',80)]","['달', '유나']"],["students = []","[]"],["students = [('봄',100),('겨울',81),('별',53)]","['겨울', '봄']"]],"한솔 교수  “첫 줄을 쓰던 학생이 이제 다른 학생의 기회를 만들어 주는구나.”"],
+	["알바  ·  편의점",25000,"별밤 편의점","단가 price와 수량 count는 자동으로 주어져요. 두 변수를 사용해 총액만 출력하세요.","print(price)",[],[["price, count = 1200, 3","3600"],["price, count = 800, 0","0"],["price, count = 2300, 2","4600"]],"계산대에 네 프로그램이 설치됐어요. 첫 영수증에 점장님의 감사 인사가 찍혀 있어요."],
+	["외주  ·  카페 매출",45000,"노을 카페","orders는 (단가, 수량) 목록이에요. for문으로 각 주문의 금액을 더해 하루 매출을 출력하세요.","total = 0\nfor price, count in orders:\n    pass\nprint(total)",["For"],[["orders = [(3000,2),(2000,1)]","8000"],["orders = []","0"],["orders = [(1500,3),(4000,2)]","12500"]],"사장님이 마감 장부를 덮었어요. “이제 해가 지기 전에 가게를 닫을 수 있겠네.”"],
+	["외주  ·  재고 경보",60000,"파도 전자","stock은 품목별 수량 사전이에요. items()와 for문을 써서 3개 미만인 품목 이름을 정렬된 목록으로 출력하세요.","low = []\nfor name, qty in stock.items():\n    pass\nprint(sorted(low))",["@items","For"],[["stock = {'키':2,'팬':3,'램':0}","['램', '키']"],["stock = {'선':4}","[]"],["stock = {'펜':1}","['펜']"]],"품절 직전의 부품을 제때 주문했어요. 창고 구석에서 오래된 디스켓 한 장도 발견했어요."],
 	["특별  ·  잃어버린 편지",80000,"졸업생의 디스켓","조각 parts가 거꾸로 저장됐어요. 슬라이스로 순서를 뒤집고 join으로 공백 없이 이어서 출력하세요.","print(''.join(parts))",["Slice","@join"],[["parts = ['자','보','또']","또보자"],["parts = ['빛','별']","별빛"],["parts = ['녕','안']","안녕"]],"“또 보자, 별빛 아래에서.” 첫 동아리 회장이 졸업식에 남긴 약속이었어요. 한솔 교수의 책상에 같은 필체의 사진이 놓여 있어요."]
 ]
-const HINTS=["len(set(names))로 서로 다른 이름만 세세요.","//는 몫, %는 나머지예요. print에 두 값을 넘겨요.","for name, score in students: 안에서 기준을 통과한 이름을 append하고 return sorted(result)를 사용해요.","단가와 수량을 *로 곱하세요.","반복문 안에서 total += price * count로 누적해요.","qty < 3인 경우에만 low.append(name)을 실행하세요.","parts[::-1]은 마지막 조각부터 읽어요."]
+const HINTS=["len(set(names))로 서로 다른 이름만 세세요.","//는 몫, %는 나머지예요. print에 두 값을 넘겨요.","for name, score in students: 안에서 기준을 통과한 이름을 append하고 return sorted(result)를 사용해요.","숫자를 직접 대입하지 말고 print(price * count)로 계산하세요.","반복문 안에서 total += price * count로 누적해요.","qty < 3인 경우에만 low.append(name)을 실행하세요.","parts[::-1]은 마지막 조각부터 읽어요."]
 const STORES=["별밤 편의점","노을 카페","파도 전자","옷장과 미용실","주거 계약"]
 # name, price, store, description
 const GOODS=[
@@ -31,10 +32,10 @@ const INITIAL=20000
 func fresh():
 	var drafts=[]
 	for row in WORK: drafts.append(row[4])
-	return {"club":false,"done":[],"owned":[],"active":[],"drafts":drafts,"frame":0,"table":0}
+	return {"career":Career.fresh(),"club":false,"done":[],"owned":[],"active":[],"drafts":drafts,"frame":0,"table":0}
 
 func income(d,completed):
-	var total=INITIAL+completed.size()*500
+	var total=INITIAL+completed.size()*500+Career.income(d.career)
 	for i in d.done: total+=WORK[i][1]
 	return total
 
@@ -73,7 +74,8 @@ func parse(raw,host,completed):
 	var credits=host.academics.summary(completed).credits
 	for i in d.done:
 		if lock_reason(i,d,credits)!="": return {}
-	if balance(d,completed)<0: return {}
+	d.career=Career.parse(raw.get("career",Career.fresh()),host,d.done)
+	if d.career.is_empty() or balance(d,completed)<0: return {}
 	return d
 
 func trade(d,completed,i):
@@ -85,12 +87,14 @@ func trade(d,completed,i):
 	return true
 
 func grade(host,i,code):
+	var required=WORK[i][5]
 	for sample in WORK[i][6]:
 		var answer=host.evaluate(sample[0]+"\n"+code)
 		if answer.has("error"): return "입력 한 줄이 먼저 실행돼요. 표시된 행에서 1을 빼세요.\n"+answer.error
-		for tag in WORK[i][5]:
-			if tag not in answer.tags: return "요청한 문법을 확인하세요.  "+HINTS[i]
-		if answer.text!=sample[1]: return sample[0]+"\n기대 출력  "+sample[1]+"\n내 출력  "+answer.text.left(110)
+		if answer.text.strip_edges()!=sample[1]:
+			return "자동 입력   %s\n기대 출력   %s\n내 출력   %s" % [sample[0],sample[1],answer.text.left(110)]
+		for tag in required:
+			if tag not in answer.tags: return "출력은 맞아요. 요청한 문법도 사용해 주세요. "+HINTS[i]
 	return ""
 
 func examples():

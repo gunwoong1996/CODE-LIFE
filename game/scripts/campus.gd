@@ -4,7 +4,7 @@ var hero = Node3D.new()
 var body = Node3D.new()
 var camera = Camera3D.new()
 
-const VERSION="v0.9.9"
+const VERSION="v0.10.9"
 var town=preload("res://scripts/town.gd").new()
 var festival=preload("res://scripts/festival.gd").new()
 var academics=preload("res://scripts/academics.gd").new()
@@ -1128,6 +1128,11 @@ func load_progress():
 
 func save_progress():
 	save_delay.stop()
+	if not testing and not backup_ready and FileAccess.file_exists(save_path):
+		if not preserve_previous(save_path):
+			save_note.text="백업 실패 · 저장 보류"
+			return false
+	backup_ready=true
 	var pos=Vector2i(editor.get_caret_column(),editor.get_caret_line())
 	if playground:
 		scratch=editor.text
@@ -1173,6 +1178,7 @@ func interface():
 	hud_bar=skin.bar(card,21,87,276)
 	skin.decorate(button(hud,"실습   Tab",1056,23,200,toggle),"primary")
 	skin.decorate(button(hud,"생활",354,80,150,town.open),"primary")
+	button(hud,"커리어",517,80,150,town.open.bind(6))
 	button(hud,"시간표",517,23,122,show_roster)
 	skin.decorate(button(hud,"축제",354,23,150,festival.open),"selected")
 	button(hud,"자취방 H",647,23,132,life.open.bind("home"))
@@ -1222,48 +1228,9 @@ func interface():
 	cursor_status.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	cursor_status.modulate=Color("9bc2ce")
 	editor=ui(bg,CodeEdit.new(),400,117,784,286,23)
-	var mono=SystemFont.new()
-	mono.font_names=PackedStringArray(["Consolas"])
-	mono.fallbacks=[font]
-	editor.add_theme_font_override("font",mono)
-	tip.add_theme_font_override("font",mono)
+	style_editor(editor)
+	tip.add_theme_font_override("font",editor.get_theme_font("font"))
 	editor.caret_changed.connect(update_cursor)
-	var surface=StyleBoxFlat.new()
-	surface.bg_color=Color("091829")
-	surface.border_color=Color("426579")
-	surface.set_corner_radius_all(12)
-	surface.set_border_width_all(1)
-	surface.set_content_margin_all(13)
-	editor.add_theme_stylebox_override("normal",surface)
-	editor.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
-	editor.add_theme_constant_override("line_spacing",6)
-	editor.caret_multiple=false
-	editor.caret_move_on_right_click=false
-	editor.drag_and_drop_selection_enabled=false
-	editor.caret_blink=true
-	editor.caret_blink_interval=0.65
-	editor.add_theme_constant_override("caret_width",3)
-	editor.add_theme_color_override("caret_color",Color("ffdb7a"))
-	editor.add_theme_color_override("current_line_color",Color("29445f80"))
-	editor.highlight_current_line=true
-	editor.mouse_default_cursor_shape=Control.CURSOR_IBEAM
-	editor.indent_use_spaces=true
-	editor.indent_size=4
-	editor.indent_automatic=true
-	editor.indent_automatic_prefixes=PackedStringArray([":"])
-	editor.auto_brace_completion_enabled=true
-	editor.auto_brace_completion_pairs={"(":")","[":"]","{":"}"}
-	editor.gutters_draw_line_numbers=true
-	editor.wrap_mode=TextEdit.LINE_WRAPPING_BOUNDARY
-	var colors=CodeHighlighter.new()
-	for keyword in ["if","else","elif","in","for","True","False","while","break","continue","class","def","return","import","from","as","None","not","and","or","pass"]: colors.add_keyword_color(keyword,Color("e7a4ff"))
-	for keyword in ["print","range","len","list","str","int","float","dict","sum","tuple","set","sorted","enumerate"]: colors.add_keyword_color(keyword,Color("7cdfff"))
-	for quote in ["'",'"']: colors.add_color_region(quote,quote,Color("a1eac0"))
-	colors.add_color_region("#","",Color("91a4b8"),true)
-	colors.symbol_color=Color("d7e9ff")
-	colors.function_color=Color("83e7fa")
-	colors.number_color=Color("ffca83")
-	editor.syntax_highlighter=colors
 	editor.text_changed.connect(changed)
 	result_title=words(bg,"",402,412,700,17)
 	panel(bg,400,452,784,131).get_theme_stylebox("panel").border_color=Color("395367")
@@ -2097,6 +2064,8 @@ func verify_life():
 	var town_ok=await verify_town()
 	print("TOWN ",town_ok)
 	ok=ok and town_ok
+	var career_ok=await preload("res://scripts/career_checks.gd").new().run(self)
+	ok=ok and career_ok
 	var cache_ok=npc_meshes.size()==2
 	var count_before=0
 	for cycle in 3:
@@ -2242,3 +2211,56 @@ func verify_town():
 	town.data=original
 	town.commit()
 	return valid
+
+func style_editor(field):
+	var mono=SystemFont.new()
+	mono.font_names=PackedStringArray(["Consolas"])
+	mono.fallbacks=[font]
+	field.add_theme_font_override("font",mono)
+	var surface=StyleBoxFlat.new()
+	surface.bg_color=Color("091829")
+	surface.border_color=Color("426579")
+	surface.set_corner_radius_all(12)
+	surface.set_border_width_all(1)
+	surface.set_content_margin_all(13)
+	field.add_theme_stylebox_override("normal",surface)
+	field.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
+	field.add_theme_constant_override("line_spacing",6)
+	field.caret_multiple=false
+	field.caret_move_on_right_click=false
+	field.drag_and_drop_selection_enabled=false
+	field.caret_blink=true
+	field.caret_blink_interval=0.65
+	field.add_theme_constant_override("caret_width",3)
+	field.add_theme_color_override("caret_color",Color("ffdb7a"))
+	field.add_theme_color_override("current_line_color",Color("29445f80"))
+	field.highlight_current_line=true
+	field.mouse_default_cursor_shape=Control.CURSOR_IBEAM
+	field.indent_use_spaces=true
+	field.indent_size=4
+	field.indent_automatic=true
+	field.indent_automatic_prefixes=PackedStringArray([":"])
+	field.auto_brace_completion_enabled=true
+	field.auto_brace_completion_pairs={"(":")","[":"]","{":"}"}
+	field.gutters_draw_line_numbers=true
+	field.wrap_mode=TextEdit.LINE_WRAPPING_BOUNDARY
+	var colors=CodeHighlighter.new()
+	for keyword in ["if","else","elif","in","for","True","False","while","break","continue","class","def","return","import","from","as","None","not","and","or","pass"]: colors.add_keyword_color(keyword,Color("e7a4ff"))
+	for keyword in ["print","range","len","list","str","int","float","dict","sum","tuple","set","sorted","enumerate"]: colors.add_keyword_color(keyword,Color("7cdfff"))
+	for quote in ["'",'"']: colors.add_color_region(quote,quote,Color("a1eac0"))
+	colors.add_color_region("#","",Color("91a4b8"),true)
+	colors.symbol_color=Color("d7e9ff")
+	colors.function_color=Color("83e7fa")
+	colors.number_color=Color("ffca83")
+	field.syntax_highlighter=colors
+
+var backup_ready=false
+
+func preserve_previous(path):
+	var config=ConfigFile.new()
+	if config.load(path)!=OK: return false
+	var old=config.get_value("course","town",{})
+	if old is Dictionary and old.has("career"): return true
+	var backup=path.get_base_dir().path_join("before-v0.10.9-"+Time.get_datetime_string_from_system().replace(":","-")+"-"+str(Time.get_ticks_usec())+".cfg")
+	if DirAccess.copy_absolute(ProjectSettings.globalize_path(path),ProjectSettings.globalize_path(backup))!=OK: return false
+	return FileAccess.get_sha256(path)==FileAccess.get_sha256(backup)

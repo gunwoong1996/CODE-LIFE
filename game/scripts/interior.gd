@@ -188,8 +188,8 @@ func desk(x,z,pc):
 		piece(x+1.34,.48,z,.46,.96,.83,INK)
 		for j in 3: piece(x+1.34,.21+j*.26,z+.43,.21,.21,.04,"76dfcd","ball")
 		solid(x+1.34,z,.46,.83)
-	item("pc","컴퓨터에 앉기",x,z+1.65)
-	label("실습  ◆",x,2.24,z,.0048)
+	item("pc","업무 열기" if zone=="office" else "컴퓨터에 앉기",x,z+1.65)
+	label("업무  ◆" if zone=="office" else "실습  ◆",x,2.24,z,.0048)
 
 func build(owner_game,place):
 	game=owner_game
@@ -272,6 +272,23 @@ func build(owner_game,place):
 		fern(4.63,2.21) if sea else fern(5.17,1.38)
 	elif zone=="lobby":
 		District.lobby(self)
+	elif zone=="office":
+		var career=game.town.data.career
+		var company=game.town.Career.FIRMS[career.job-1]
+		var paint=["177a72","9c5539","314e89"][career.job-1]
+		portal(4.42,"plaza","퇴근")
+		casement(-4.1)
+		piece(.1,2.4,-3.73,5.38,2.18,.17,paint)
+		for i in 7:
+			var h=.2+.1*((i*3+career.job)%6)
+			piece(-1.7+i*.55,1.5+h*.5,-3.6,.29,h,.055,"7ed5c1" if i<6 else GOLD)
+		label(company[0]+"    /    "+company[2],.1,2.91,-3.55,.007)
+		label("PROJECT    •    "+game.town.Career.rank_title(career),.1,2.36,-3.55,.0046)
+		for x in [-3.6,3.6]:
+			desk(x,-.28,true)
+		for x in [-5.1,5.1]: fern(x,2.73)
+		visitor(false)
+		actor.uniform(career.job-1)
 	elif zone=="hall":
 		portal(-4.18,"class","강의실")
 		portal(0,"lab","컴퓨터 실습실")
@@ -334,7 +351,9 @@ func visitor(professor):
 		for side in [-1,1]:
 			game.part(accessory,Vector3(.19+side*.054,.18,-.162),Vector3(.13,.098,.072),"ffe4a0","ball").rotation.z=.38*side
 		game.part(accessory,Vector3(.19,.18,-.19),Vector3.ONE*.07,"be4658","ball")
-	var tag=label("한솔 교수" if professor else "유나",0,2.22,0,.005)
+	var actor_name="한솔 교수" if professor else "유나"
+	if zone=="office": actor_name=game.town.Career.FIRMS[game.town.data.career.job-1][3]+" 선배"
+	var tag=label(actor_name,0,2.22,0,.005)
 	tag.reparent(actor,false)
 	tag.billboard=BaseMaterial3D.BILLBOARD_ENABLED
 
@@ -358,6 +377,7 @@ func restore():
 func nearby():
 	var p=game.hero.position-position
 	if actor and p.distance_to(actor.position)<1.95:
+		if zone=="office": return ["talk","팀 동료와 대화"]
 		return ["talk","한솔 교수와 대화" if zone=="class" else "유나와 대화"]
 	var best=[]
 	var distance=1.54

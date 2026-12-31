@@ -77,3 +77,10 @@ if ($test.ExitCode -ne 0 -or -not (Select-String -Quiet -Path verify.log -Patter
 - [town.gd](../game/scripts/town.gd)는 생활 메뉴, 편집기와 졸업식, 매장 실행을 관리한다. [town_data.gd](../game/scripts/town_data.gd)는 과제 7개와 상품 10개, 입력 검증과 잔액 계산을 담당한다. 배열의 위치를 저장 ID로 쓰므로 새 항목은 끝에 추가하고, 기존 초안 배열을 이전하는 코드를 함께 작성한다.
 - 저장 형식 2의 선택 필드 town에 동아리 가입, 최초 성공 ID, 구매 및 사용 ID, 초안, 액자와 협탁 위치를 기록한다. 이전 파일은 기본값으로 시작한다. 중복 ID, 미보유 장비 사용, 음수 잔액과 선행 조건 위반은 가져오기에서 거부한다.
 - 장착 정보는 student_rig.gd의 셔츠 색상, 머리 뼈 장식과 interior.gd의 자취방 구성에 반영된다. district.gd의 매장 입구에서 F를 누르면 같은 상점 화면이 열린다. --check-life의 TOWN true를 확인한다.
+
+## 커리어와 편집기
+
+- [career.gd](../game/scripts/career.gd)는 기업과 과제, 급여 계산, 저장 데이터 검증을 맡는다. [career_ui.gd](../game/scripts/career_ui.gd)는 town.gd의 화면을 이용한다. 사무실은 interior.gd와 college.gd의 office 구역이다.
+- town.career에 job(0 탐색, 1~3 회사, 4 프리랜서), intro, portfolio, passed, offers, drafts를 둔다. 과제 ID 0~2는 채용, 3~11은 기업별 3개 업무, 12~14는 독립 계약이다. 소득은 중복 없는 최초 통과 기록으로 재계산한다. 기존 파일에는 빈 경력을 부여한다. 이전 형식의 progress.cfg는 첫 저장 전 사용자 폴더에 before-v0.10.9-*.cfg로 복사하고 SHA-256을 비교한다. 이 파일은 원본 설정 백업이며 .clsave 가져오기 형식과 다르다.
+- 수업과 의뢰는 campus.gd의 style_editor를 공유한다. 의뢰와 직장 과제는 분리된 초안에 저장한다. 자동 입력은 실행 시 Python 소스 첫 줄에 붙인다. 예시 실행은 보상이나 제출 기록을 변경하지 않는다.
+- [career_checks.gd](../game/scripts/career_checks.gd)에서 의뢰 입력과 급여, 면접, 진로 전환 및 이전 저장 호환을 검사한다. --check-life에서 BOARD true와 CAREER true를 확인한다.

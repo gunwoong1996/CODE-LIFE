@@ -1,0 +1,164 @@
+extends RefCounted
+
+const C=preload("res://scripts/career.gd")
+
+func wait_job(t):
+	while t.worker.is_started(): await t.get_tree().process_frame
+
+func solve(t,i):
+	t.field.text=C.TASKS[i][6]
+	t.submit()
+	await wait_job(t)
+	if i not in t.data.career.passed:
+		print("CAREER FAIL ",i," ",t.feedback.text)
+		return false
+	t.switch_tab(t.back_page())
+	return true
+
+func board(t):
+	var ok=true
+	t.open_job(3)
+	var editor=t.field
+	var tree=t.get_tree()
+	await tree.process_frame
+	var starting=t.cash()
+	ok=ok and not editor.caret_multiple and editor.get_theme_font("font").font_names==t.host.editor.get_theme_font("font").font_names
+	editor.text=""
+	for letter in "pri":
+		var typed=InputEventKey.new()
+		typed.pressed=true
+		typed.unicode=letter.unicode_at(0)
+		typed.keycode=letter.to_upper().unicode_at(0)
+		t.get_viewport().push_input(typed,true)
+		await tree.process_frame
+	await tree.process_frame
+	await tree.process_frame
+	ok=ok and t.suggestions.visible
+	var key=InputEventKey.new()
+	key.pressed=true
+	key.keycode=KEY_TAB
+	t.get_viewport().push_input(key,true)
+	ok=ok and editor.text=="print()" and editor.get_caret_column()==6
+	editor.text="price = 800\ncount = 0\n\nprint(price*count)"
+	await tree.process_frame
+	var fixed=editor.text
+	ok=ok and "price" in t.suggestions.supplied_names and "count" in t.suggestions.supplied_names
+	t.submit()
+	await wait_job(t)
+	ok=ok and t.cash()==starting and t.feedback.text.contains("3600") and not t.fix_button.disabled
+	t.remove_inputs()
+	ok=ok and editor.text.strip_edges()=="print(price*count)"
+	editor.undo()
+	ok=ok and editor.text==fixed
+	t.remove_inputs()
+	t.submit(true)
+	await wait_job(t)
+	ok=ok and t.feedback.text.contains("3600") and t.cash()==starting
+	t.submit()
+	await wait_job(t)
+	ok=ok and t.cash()==starting+25000 and 3 in t.data.done
+	t.switch_tab(0)
+	var alternate=[
+		"unique=set(names)\ncount=0\nfor name in unique: count+=1\nprint(count)",
+		"print(int(members/2), members - int(members/2)*2)",
+		"def choose(rows):\n    a=[]\n    for name,n in rows:\n        if n>=80: a.append(name)\n    a.sort()\n    return a\nprint(choose(students))",
+		"print(sum([price]*count))",
+		"amount=0\nfor p,n in orders: amount+=sum([p]*n)\nprint(amount)",
+		"a=[]\nfor k,v in stock.items():\n    if v<3: a.append(k)\na.sort()\nprint(a)",
+		"word=''.join(parts)\nprint(word[::-1])"]
+	for i in alternate.size():
+		var result=t.model.grade(t.host,i,alternate[i])
+		if result!="":
+			print("ALTERNATE FAIL ",i," ",result)
+			ok=false
+	print("BOARD ",ok)
+	return ok
+
+func run(host):
+	var t=host.town
+	var previous=t.data.duplicate(true)
+	t.data=t.model.fresh()
+	t.open()
+	var ok=await board(t)
+	var c=t.data.career
+	var ui=t.career_ui
+	t.switch_tab(6)
+	ui.contract(t,4)
+	ok=ok and t.page==6
+	t.data.done.append(2)
+	t.data.done.append(4)
+	ui.intro_box.text="파이썬 개발자"
+	ui.save_intro(t)
+	for i in [2,3,4]: ui.toggle(t,i)
+	ui.preview(t,0)
+	ok=ok and t.page==11 and c.portfolio==[2,3,4] and c.intro=="파이썬 개발자"
+	t.switch_tab(7)
+	var starting=t.cash()
+	var expected=0
+	for f in 3:
+		ui.apply_to(t,f)
+		if t.work_id!=7+f: return false
+		t.field.text="print(0)"
+		t.submit()
+		await wait_job(t)
+		ok=ok and f not in c.passed
+		if not await solve(t,f): return false
+		ui.apply_to(t,f)
+		ui.answer(t,(C.QUESTIONS[f][0][2]+1)%3)
+		ok=ok and ui.round_no==0 and f not in c.offers
+		for j in 2: ui.answer(t,C.QUESTIONS[f][j][2])
+		ok=ok and t.page==12 and f in c.offers
+		ui.accept(t)
+		ok=ok and c.job==f+1 and C.rank_title(c)=="신입"
+		ui.office(t)
+		var life=host.life
+		ok=ok and life.page=="office" and life.room.actor!=null
+		host.hero.position=life.room.actor.global_position+Vector3.RIGHT
+		life.interact()
+		ok=ok and life.popup.visible and life.speaker.text.contains(C.FIRMS[f][3])
+		life.dismiss()
+		for action in life.room.actions:
+			if action[0]=="pc":
+				host.hero.position=life.room.position+action[2]
+				life.interact()
+				break
+		ok=ok and t.visible and t.page==8
+		for i in range(3+3*f,6+3*f):
+			ui.start(t,i)
+			if not await solve(t,i): return false
+			expected+=C.wage(i)+C.bonus(i)
+			ok=ok and t.cash()==starting+expected
+		ok=ok and C.rank_title(c)=="팀장"
+		t.close()
+		life.leave()
+		t.open(7)
+	ui.contract(t,4)
+	ui.accept(t)
+	for i in range(12,15):
+		ui.start(t,i)
+		if not await solve(t,i): return false
+		expected+=C.wage(i)
+	ui.start(t,12)
+	if not await solve(t,12): return false
+	ok=ok and t.cash()==starting+expected and c.passed.size()==15
+	ui.contract(t,0)
+	ui.accept(t)
+	ok=ok and c.job==0
+	ui.contract(t,1)
+	ui.accept(t)
+	ok=ok and c.job==1 and C.rank_title(c)=="팀장"
+	t.close()
+	t.commit()
+	host.load_progress()
+	ok=ok and t.data.career==c and t.cash()==starting+expected
+	var raw=host.snapshot()
+	var record=host.unpack(JSON.parse_string(JSON.stringify(raw)))
+	ok=ok and not record.is_empty() and record.town.career==c
+	raw.town.career.passed.append(3)
+	ok=ok and host.unpack(raw).is_empty()
+	raw.town.erase("career")
+	ok=ok and host.unpack(raw).town.career==C.fresh()
+	t.data=previous
+	t.commit()
+	print("CAREER ",ok," income=",expected)
+	return ok

@@ -17,6 +17,7 @@ var top=0
 var prefix=""
 var anchor=Vector2i.ZERO
 var accepted=""
+var supplied_names=[]
 var token=RegEx.new()
 var binding=RegEx.new()
 var arg_name=RegEx.new()
@@ -122,6 +123,8 @@ func refresh(force=false):
 		for key in FUNCTIONS.split(" "):
 			if not choices.has(key): choices[key]="내장 함수"
 		for key in KEYWORDS.split(" "): choices[key]="키워드"
+		for key in supplied_names:
+			if not choices.has(key): choices[key]="변수"
 	if not force and choices.get(prefix,"") in ["변수","매개변수","모듈","키워드","상수"]: return
 	entries.clear()
 	for key in choices:

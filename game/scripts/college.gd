@@ -130,7 +130,7 @@ func open(place):
 		host.hero.position=room.position+Vector3(0,0,-6.37)
 		host.hero.rotation.y=PI
 	room.follow()
-	var names={"street":"대학가 거리","lobby":"공학관 1층 로비","home":"자취방","hall":"공학관 2층 복도","class":"강의실","lab":"컴퓨터 실습실"}
+	var names={"office":"회사 사무실","street":"대학가 거리","lobby":"공학관 1층 로비","home":"자취방","hall":"공학관 2층 복도","class":"강의실","lab":"컴퓨터 실습실"}
 	if room.zone=="home" and 9 in host.town.data.active: names.home="바다 전망 스튜디오"
 	var tag=host.panel(self,26,24,342,101)
 	host.skin.bar(tag,18,84,305).value=host.passed(host.chapter())
@@ -154,6 +154,7 @@ func open(place):
 	replies.append(host.button(popup,"수업 이야기    2",261,184,225,answer.bind(1)))
 	replies.append(host.button(popup,"다시 듣기    3",497,184,218,answer.bind(2)))
 	replies.append(host.button(popup,"개인 이야기    4",726,184,296,answer.bind(3)))
+	if place=="office": host.button(self,"업무와 급여",850,26,188,host.town.open.bind(8))
 	if place=="lab": host.button(self,"축제 운영실",850,26,188,host.festival.open)
 	popup.hide()
 	if place=="intro":
@@ -263,8 +264,21 @@ func interact():
 		"bed":
 			show_message("침대   ·   잠깐 쉬기","잠깐 눈을 붙였다. 오늘은 ‘%s’까지 해 볼까?\n실습을 세 개 마치면 오후, 시험을 통과하면 저녁이 된다." % host.tasks[host.stage][0])
 		"talk":
-			story()
+			if room.zone=="office":
+				var career=host.town.data.career
+				var company=host.town.Career.FIRMS[career.job-1]
+				var next="모든 프로젝트를 마쳤어요. 팀장 승진을 축하해요!"
+				for j in 3:
+					var i=career.job*3+j
+					if i not in career.passed:
+						next=host.town.Career.TASKS[i][0]+"   ·   "+host.town.Career.TASKS[i][5]
+						break
+				show_message(company[3]+" 선배   /   "+company[0],company[5]+"\n"+next)
+			else: story()
 		"pc":
+			if room.zone=="office":
+				host.town.open(8)
+				return
 			prompt.hide()
 			room.sit(action)
 		_: open(action[0])

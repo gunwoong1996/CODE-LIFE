@@ -1,6 +1,12 @@
 extends CanvasLayer
 
 const Model=preload("res://scripts/town_data.gd")
+const Career=preload("res://scripts/career.gd")
+var career_ui=preload("res://scripts/career_ui.gd").new()
+var suggestions
+var trial=false
+var example_button
+var fix_button
 const NAV=["의뢰 게시판","대학가 상점","내 방과 옷장","수집 도감","졸업식"]
 var model=Model.new()
 var data=model.fresh()
@@ -37,8 +43,9 @@ func setup(game):
 	wallet.modulate=Color("83e8ca")
 	host.skin.rule(side,22,128,204,1)
 	for i in NAV.size(): nav.append(host.button(side,NAV[i],20,156+i*62,208,switch_tab.bind(i)))
-	status=host.words(side,"",23,476,204,15)
-	status.size.y=87
+	host.skin.decorate(host.button(side,"커리어",20,461,208,switch_tab.bind(6)),"primary")
+	status=host.words(side,"",23,512,204,14)
+	status.size.y=64
 	host.button(side,"닫기   Esc",20,578,208,close)
 	hair=BoneAttachment3D.new()
 	host.rig.add_child(hair)
@@ -77,7 +84,7 @@ func switch_tab(i):
 		if field.text.length()>4096:
 			feedback.text="4,096자 이하로 줄인 뒤 이동하세요."
 			return
-		data.drafts[work_id]=field.text
+		drafts()[local_id()]=field.text
 		commit()
 	work_id=-1
 	confirm=-1
@@ -96,6 +103,7 @@ func switch_tab(i):
 		3: collection()
 		4: ceremony()
 		5: editor_view()
+		_: career_ui.render(self,i)
 
 func text_at(msg,x,y,w,sz=17,tint="e7f2f4"):
 	var n=host.words(content,msg,x,y,w,sz)
@@ -143,54 +151,121 @@ func open_job(i):
 	pending=i
 	switch_tab(5)
 
+func local_id():
+	return work_id-7 if work_id>=7 else work_id
+
+func drafts():
+	return data.career.drafts if work_id>=7 else data.drafts
+
+func back_page():
+	if work_id<7: return 0
+	return 7 if local_id()<3 else 8
+
+func task():
+	if work_id<7: return Model.WORK[work_id]
+	var i=local_id()
+	var r=Career.TASKS[i]
+	return [r[0],Career.wage(i)+Career.bonus(i),"채용 시험" if i<3 else "실무 과제",r[1],r[2],r[3],r[4],"이미 완료한 과제입니다. 다시 풀어도 보상이 중복되지 않아요."]
+
 func editor_view():
 	work_id=pending
-	var row=Model.WORK[work_id]
-	header(row[0],row[2]+"    /    "+("완료한 의뢰" if work_id in data.done else "보상 %d원" % row[1]))
-	host.button(content,"목록으로",730,26,174,switch_tab.bind(0))
-	paragraph(row[3],32,133,290,166,18)
-	text_at("예시 입력",32,308,274,16,"8ae3c8")
-	paragraph(row[6][0][0],32,350,278,88,16)
-	text_at("기대 출력",32,442,274,16,"8ae3c8")
-	paragraph(row[6][0][1],32,482,276,66)
-	host.button(content,"힌트",32,561,248,give_hint)
-	field=host.ui(content,CodeEdit.new(),340,132,566,294,19)
-	field.gutters_draw_line_numbers=true
-	field.indent_use_spaces=true
-	field.indent_size=4
-	field.indent_automatic=true
-	field.text=data.drafts[work_id]
+	var row=task()
+	var done=local_id() in (data.career.passed if work_id>=7 else data.done)
+	var reward="통과 후 기술 면접" if work_id>=7 and local_id()<3 else "보상 %d원" % row[1]
+	header(row[0],row[2]+"    /    "+("완료" if done else reward))
+	host.button(content,"목록으로",730,26,174,switch_tab.bind(back_page()))
+	paragraph(row[3],32,126,286,163,17)
+	text_at("자동 입력   ·   직접 쓰지 마세요",32,289,287,16,"8ae3c8")
+	paragraph(row[6][0][0],32,327,283,99,16)
+	text_at("예시 정답",32,426,274,16,"8ae3c8")
+	paragraph(row[6][0][1],32,466,276,66)
+	host.button(content,"힌트",32,563,111,give_hint)
+	fix_button=host.button(content,"입력값 제거",150,563,165,remove_inputs)
+	field=host.ui(content,CodeEdit.new(),340,124,568,301,host.editor.get_theme_font_size("font_size"))
+	host.style_editor(field)
+	field.indent_automatic=host.editor.indent_automatic
+	field.auto_brace_completion_enabled=host.editor.auto_brace_completion_enabled
+	field.caret_blink=host.editor.caret_blink
+	field.text=drafts()[local_id()]
+	field.clear_undo_history()
+	suggestions=preload("res://scripts/suggestions.gd").new()
+	content.add_child(suggestions)
+	suggestions.setup(field,host.font)
+	for key in row[6][0][0].get_slice("=",0).split(","):
+		suggestions.supplied_names.append(key.strip_edges())
+	suggestions.enabled=host.suggestions.enabled
 	field.text_changed.connect(save_draft)
-	feedback=host.ui(content,RichTextLabel.new(),340,443,565,106)
+	feedback=host.ui(content,RichTextLabel.new(),340,440,565,115)
 	feedback.add_theme_font_override("normal_font",host.font)
 	feedback.add_theme_font_size_override("normal_font_size",16)
-	feedback.text=row[7] if work_id in data.done else "입력 변수는 자동으로 주어져요. 예시 외 두 가지 입력도 검사합니다."
-	submit_button=host.button(content,"제출하기     Ctrl + Enter",340,561,566,submit)
+	feedback.selection_enabled=true
+	feedback.text=row[7] if done else "예시 실행은 왼쪽 입력만 사용해요. 제출하면 입력을 바꿔 세 번 검사해요."
+	example_button=host.button(content,"예시 실행",340,563,183,submit.bind(true))
+	submit_button=host.button(content,"제출하기     Ctrl + Enter",535,563,371,submit)
 	host.skin.decorate(submit_button,"primary")
+	update_warning()
+	field.grab_focus.call_deferred()
+
+# Only offer to remove leading assignments of fixed example values. Never change a draft silently.
+func input_lines():
+	var names=task()[6][0][0].get_slice("=",0).replace(" ","").split(",")
+	var lines=[]
+	for i in field.get_line_count():
+		var line=field.get_line(i).strip_edges()
+		if line=="" or line.begins_with("#"): continue
+		if "=" not in line: break
+		var lhs=line.get_slice("=",0).strip_edges()
+		var value=line.substr(line.find("=")+1).strip_edges()
+		if lhs not in names or not value.is_valid_int(): break
+		lines.append(i)
+	return lines
+
+func update_warning():
+	fix_button.disabled=input_lines().is_empty()
+	if fix_button.disabled and feedback.text.begins_with("입력 변수에 숫자"): feedback.text="예시 실행으로 결과를 확인하세요."
+	if not fix_button.disabled:
+		feedback.text="입력 변수에 숫자를 직접 넣어서 다른 예시에도 같은 값이 쓰여요. ‘입력값 제거’로 맨 앞의 고정 대입문만 지울 수 있어요. Ctrl+Z로 복원됩니다."
+
+func remove_inputs():
+	if worker.is_started(): return
+	var lines=input_lines()
+	lines.reverse()
+	field.begin_complex_operation()
+	for i in lines:
+		if i+1<field.get_line_count(): field.remove_text(i,0,i+1,0)
+		else: field.set_line(i,"")
+	field.end_complex_operation()
+	feedback.text="고정 대입문을 지웠어요. 예시 실행으로 확인하세요."
 	field.grab_focus()
 
 func save_draft():
 	if work_id<0: return
+	update_warning()
 	if field.text.length()>4096:
 		feedback.text="4,096자까지 저장할 수 있습니다."
 		return
-	data.drafts[work_id]=field.text
+	drafts()[local_id()]=field.text
 	host.save_delay.start()
 
 func give_hint():
-	feedback.text=Model.HINTS[work_id]
+	feedback.text=Career.TASKS[local_id()][5] if work_id>=7 else Model.HINTS[work_id]
 
-func submit():
+func submit(example=false):
 	if work_id<0 or worker.is_started(): return
 	if field.has_ime_text(): field.apply_ime()
 	save_draft()
 	if field.text.length()>4096: return
-	if worker.start(model.grade.bind(host,work_id,field.text))!=OK:
+	suggestions.hide()
+	trial=example
+	var job=Career.check.bind(host,local_id(),field.text) if work_id>=7 else model.grade.bind(host,work_id,field.text)
+	if example: job=try_example.bind(task()[6][0],field.text)
+	if worker.start(job)!=OK:
 		feedback.text="검사를 시작할 수 없습니다."
 		return
 	field.editable=false
 	submit_button.disabled=true
-	feedback.text="세 가지 입력 검사 중…"
+	example_button.disabled=true
+	feedback.text="예시 실행 중…" if trial else "세 가지 입력 검사 중…"
 
 func _process(_dt):
 	if not worker.is_started() or worker.is_alive(): return
@@ -202,8 +277,16 @@ func _process(_dt):
 		return
 	field.editable=true
 	submit_button.disabled=false
+	example_button.disabled=false
+	if trial:
+		feedback.text="내 출력   ·   예시 실행 (보상 없음)\n"+str(msg)
+		return
 	if msg!="":
 		feedback.text=str(msg)
+		if not input_lines().is_empty(): feedback.text+="\n입력값 제거를 눌러 고정 대입을 지우세요."
+		return
+	if work_id>=7:
+		career_ui.finish(self,local_id())
 		return
 	var first=work_id not in data.done
 	if first: data.done.append(work_id)
@@ -308,7 +391,7 @@ func collection():
 	var count=0
 	for k in [1,2,6]:
 		if k in data.done: count+=1
-	header("수집 도감    %d / 13" % (data.owned.size()+count),"첫 지원금 20,000원    ·    수업 장려금 %d원    ·    의뢰 수입 %d원" % [host.completed.size()*500,model.income(data,{})-Model.INITIAL])
+	header("수집 도감    %d / 13" % (data.owned.size()+count),"첫 지원금 20,000원    ·    수업 장려금 %d원    ·    의뢰 수입 %d원" % [host.completed.size()*500,model.income(data,{})-Model.INITIAL-Career.income(data.career)])
 	for i in 3:
 		var k=[1,2,6][i]
 		var found=k in data.done
@@ -342,11 +425,18 @@ func ceremony():
 	b.disabled=report.credits<15
 
 func handle(event):
+	if work_id>=0:
+		if suggestions.handle(event):
+			host.get_viewport().set_input_as_handled()
+			return
+		if field.has_ime_text():
+			if event is InputEventMouseButton and event.pressed: field.apply_ime()
+			elif event is InputEventKey and event.keycode==KEY_ESCAPE: return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode==KEY_ESCAPE:
-			if work_id>=0: switch_tab(0)
+			if work_id>=0: switch_tab(back_page())
 			else: close()
-		elif event.ctrl_pressed and event.keycode in [KEY_ENTER,KEY_KP_ENTER]: submit()
+		elif work_id>=0 and event.ctrl_pressed and event.keycode in [KEY_ENTER,KEY_KP_ENTER]: submit()
 		else: return
 		host.get_viewport().set_input_as_handled()
 
@@ -359,3 +449,9 @@ func close():
 
 func _exit_tree():
 	if worker.is_started(): worker.wait_to_finish()
+
+func try_example(sample,code):
+	var answer=host.evaluate(sample[0]+"\n"+code)
+	if answer.has("error"): return "자동 입력이 첫 줄입니다. "+answer.error
+	var label="예시 일치   ·   제출로 전체 확인" if answer.text.strip_edges()==sample[1] else "기대 출력   "+sample[1]
+	return answer.text.left(96)+"\n"+label
