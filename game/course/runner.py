@@ -159,7 +159,15 @@ def worker():
             trace = trace.tb_next
         where = f"{line}행  ·  " if line else ""
         hint = hints.get(type(exc), "오류가 발생한 줄의 식과 입력값을 확인하세요.")
-        return {"error": f"{where}{type(exc).__name__}: {str(exc)[:300]}\n{hint}"}
+        if isinstance(exc, NameError) and exc.name:
+            hint = f"'{exc.name}'을 사용하기 전에 값을 넣거나 함수를 정의했는지, 대소문자가 맞는지 확인하세요."
+        elif isinstance(exc, SyntaxError) and "expected ':'" in exc.msg:
+            hint = "조건문, 반복문, 함수나 클래스 선언 끝에 콜론(:)을 붙이세요."
+        elif isinstance(exc, SyntaxError) and "never closed" in exc.msg:
+            hint = "이 줄에서 연 괄호를 찾고 짝이 맞는 닫는 괄호를 추가하세요."
+        elif isinstance(exc, IndexError):
+            hint = "길이가 3이면 위치는 0, 1, 2예요. len으로 길이를 확인하세요."
+        return {"line": line, "error": f"{where}{type(exc).__name__}: {str(exc)[:300]}\n{hint}"}
 
 
 def supervise(encoded):

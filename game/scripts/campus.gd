@@ -4,7 +4,7 @@ var hero = Node3D.new()
 var body = Node3D.new()
 var camera = Camera3D.new()
 
-const VERSION="v0.7.1"
+const VERSION="v0.7.6"
 var skin=preload("res://scripts/study_ui.gd").new()
 var hud_bar
 var welcome_bar
@@ -711,6 +711,8 @@ var page_previous
 var page_next
 var page_label
 var review_button
+var review_summary
+var error_row=-1
 var attempts={}
 var missed={}
 var hint_level=0
@@ -725,8 +727,11 @@ func is_exam():
 	return stage%35>=30
 
 func chapter():
-	var local=stage%35
-	return int(stage/35.0)*5+(local-30 if is_exam() else int(local/6.0))
+	return unit_for(stage)
+
+func unit_for(index):
+	var local=index%35
+	return int(index/35.0)*5+(local-30 if local>=30 else int(local/6.0))
 
 func exam_name(unit):
 	return "중간고사" if unit==14 else ("기말고사" if unit==24 else "단원 시험")
@@ -738,16 +743,30 @@ func change_page(delta):
 func choose_row(row,exam):
 	enroll(page_index*5+row,exam)
 
+func review_plan():
+	var counts={}
+	var best=-1
+	for idx in missed:
+		var unit=unit_for(idx)
+		counts[unit]=counts.get(unit,0)+1
+	for idx in missed:
+		if best<0:
+			best=idx
+			continue
+		var diff=counts[unit_for(idx)]-counts[unit_for(best)]
+		if diff==0: diff=attempts.get(idx,0)-attempts.get(best,0)
+		if diff>0 or (diff==0 and idx<best): best=idx
+	if best<0: return {}
+	return {"index":best,"unit":unit_for(best),"count":counts[unit_for(best)]}
+
 func review_next():
-	for offset in tasks.size():
-		var idx=(stage+offset+1)%tasks.size()
-		if missed.has(idx):
-			go_to(idx)
-			hide_roster()
-			lesson.show()
-			hud.hide()
-			editor.grab_focus()
-			return
+	var plan=review_plan()
+	if plan.is_empty(): return
+	go_to(plan.index)
+	hide_roster()
+	lesson.show()
+	hud.hide()
+	editor.grab_focus()
 
 func passed(unit):
 	var count=0
@@ -960,7 +979,7 @@ func roster():
 		var attend=button(row,"실습",456,9,165,choose_row.bind(i,false))
 		var exam=button(row,"시험",635,9,193,choose_row.bind(i,true))
 		rows.append([caption,attend,exam,progress,row])
-	words(sheet,"실습 6개를 마치면 시험과 다음 수업이 열려요.",36,525,520,16)
+	review_summary=words(sheet,"",36,525,550,16)
 	review_button=button(sheet,"오답 복습",599,516,280,review_next)
 	transcript.hide()
 
@@ -980,7 +999,11 @@ func refresh_roster():
 	page_previous.disabled=page_index==0
 	page_next.disabled=page_index==4
 	page_label.text="Python   %d / 5   ·   %s" % [page_index+1,["기초","문자와 목록","자료 구조","함수와 표현","프로젝트"][page_index]]
-	review_button.text="오답 복습   ·   %d개" % missed.size()
+	var plan=review_plan()
+	review_summary.text="실습 6개를 마치면 시험과 다음 수업이 열려요."
+	if not plan.is_empty():
+		review_summary.text="추천   %d일차 %s   ·   오답 %d개   ·   선택 문제 제출 %d회" % [plan.unit+1,levels[plan.unit],plan.count,attempts.get(plan.index,0)]
+	review_button.text="추천 복습   ·   전체 오답 %d개" % missed.size()
 	review_button.disabled=missed.is_empty()
 	for unit in levels.size():
 		var count=passed(unit)
@@ -1155,7 +1178,7 @@ func interface():
 	tip.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	tip.vertical_alignment=VERTICAL_ALIGNMENT_TOP
 	help_buttons.append(button(bg,"힌트",28,444,152,func(): show_tip(false)))
-	help_buttons.append(button(bg,"풀이 보기",191,444,178,func(): show_tip(true)))
+	help_buttons.append(button(bg,"풀이와 해설",191,444,178,func(): show_tip(true)))
 	practice_button=button(bg,"자유 실습실    F4",28,518,341,switch_practice)
 	previous=button(bg,"← 이전",28,594,132,backward)
 	next_button=button(bg,"다음 문제  →",174,594,195,forward)
@@ -1267,16 +1290,25 @@ func result_state(text,color="85dece"):
 	output.scroll_to_line(0)
 
 func show_tip(solution):
+	if playground or is_exam(): return
+	var task=tasks[stage]
+	suggestions.hide()
 	if solution:
-		result_state("풀이 예시","ffda87")
-		output.text=tasks[stage][4]
+		result_state("풀이와 해설   ·   "+task[0],"ffda87")
+		output.text=task[7]+"\n\n"+task[4]+"\n\n출력\n"+task[5]
 	else:
-		hint_level=1 if hint_level!=1 else 2
-		result_state("힌트 %d / 2" % hint_level,"ffda87")
-		output.text=concepts[chapter()]+"\n다음 힌트는 힌트 버튼을 한 번 더 누르세요." if hint_level==1 else tasks[stage][3]
+		hint_level=hint_level%3+1
+		result_state("힌트 %d / 3   ·   %s" % [hint_level,["개념","접근 방법","핵심 원리"][hint_level-1]],"ffda87")
+		output.text=[concepts[chapter()]+"\n힌트를 다시 누르면 다음 단계로 넘어가요.",task[3],task[7]][hint_level-1]
 	editor.grab_focus()
 
+func clear_error_row():
+	if error_row>=0 and error_row<editor.get_line_count():
+		editor.set_line_background_color(error_row,Color.TRANSPARENT)
+	error_row=-1
+
 func changed():
+	clear_error_row()
 	result_state("실행 결과")
 	output.text=""
 	save_note.text="저장 중…"
@@ -1337,6 +1369,7 @@ func place_cursor(restore):
 	result_state("실행 결과")
 
 func question():
+	clear_error_row()
 	suggestions.hide()
 	hint_level=0
 	var task=tasks[stage]
@@ -1382,6 +1415,8 @@ func finish_execution():
 
 func submit(grade=true):
 	if job.is_started(): return
+	suggestions.hide()
+	clear_error_row()
 	if editor.has_ime_text(): editor.apply_ime()
 	editor.grab_focus()
 	grade=grade and not playground
@@ -1399,6 +1434,7 @@ func submit(grade=true):
 	output.text=""
 
 func display_result(result,grade):
+	clear_error_row()
 	if grade:
 		attempts[stage]=mini(1000000000,attempts.get(stage,0)+1)
 		var correct=not result.has("error") and result.get("text")==tasks[stage][5]
@@ -1409,6 +1445,12 @@ func display_result(result,grade):
 			missed[stage]=true
 			save_progress()
 	if result.has("error"):
+		var line=result.get("line")
+		if line!=null and line>=1 and line<=editor.get_line_count():
+			error_row=int(line)-1
+			editor.set_line_background_color(error_row,Color("b945485c"))
+			editor.set_caret_line(error_row)
+			suggestions.hide()
 		result_state("실행 오류","ffad9b")
 		output.text=result.error
 		return
@@ -1462,6 +1504,10 @@ func verify_suggestions():
 			ok=ok and editor.get_caret_column()==6
 			editor.undo()
 			ok=ok and editor.text=="pr"
+	editor.text="pr2"
+	editor.set_caret_column(2)
+	suggestions.refresh(true)
+	ok=ok and not suggestions.visible
 	for sample in ["# pr","print('pr","x = \"pr"]:
 		editor.text=sample
 		editor.set_caret_column(sample.length())
@@ -1924,6 +1970,30 @@ func verify_life():
 	ok=ok and output.text.contains(concepts[5])
 	show_tip(false)
 	ok=ok and output.text==tasks[35][3]
+	show_tip(false)
+	ok=ok and output.text==tasks[35][7]
+	show_tip(true)
+	ok=ok and output.text.contains(tasks[35][4]) and output.text.contains(tasks[35][7])
+	var learning=true
+	for i in tasks.size():
+		if i%35<30:
+			learning=learning and tasks[i].size()==8 and not tasks[i][7].is_empty()
+		else:
+			learning=learning and tasks[i].size()==7
+	missed[0]=true
+	missed[1]=true
+	attempts[1]=3
+	learning=learning and review_plan().index==1 and review_plan().count==2
+	missed.erase(0)
+	missed.erase(1)
+	attempts[1]=1
+	editor.text="x = 1\nprint(missing)"
+	submit(false)
+	learning=learning and error_row==1 and editor.get_line_background_color(1).a>0 and output.text.contains("대소문자")
+	changed()
+	learning=learning and error_row==-1 and editor.get_line_background_color(1).a==0
+	print("LEARNING ",learning)
+	ok=ok and learning
 	for i in range(35,tasks.size()):
 		go_to(i)
 		editor.text=tasks[i][4]

@@ -52,6 +52,9 @@ func setup(field,font):
 	editor.text_changed.connect(schedule)
 	editor.focus_exited.connect(hide)
 	editor.get_v_scroll_bar().value_changed.connect(func(_v): hide())
+	editor.get_h_scroll_bar().value_changed.connect(func(_v): hide())
+	editor.caret_changed.connect(func():
+		if anchor!=Vector2i(editor.get_caret_column(),editor.get_caret_line()): hide())
 
 func schedule():
 	refresh.call_deferred(false)
@@ -103,7 +106,7 @@ func refresh(force=false):
 	var dot=before.ends_with(".")
 	if dot and before.trim_suffix(".").strip_edges().is_valid_int(): return
 	if not force and prefix=="" and not dot: return
-	if anchor.x<line.length() and token.search(line[anchor.x]): return
+	if anchor.x<line.length() and (token.search(line[anchor.x]) or line[anchor.x].is_valid_int()): return
 	if before.strip_edges() in ["def","class","for"]: return
 	var choices={}
 	if dot:
@@ -129,10 +132,15 @@ func refresh(force=false):
 	selected=0
 	top=0
 	draw_rows()
-	var rect=editor.get_rect_at_line_column(anchor.y,maxi(0,anchor.x-1))
-	var pt=editor.position+Vector2(rect.end)
-	position=Vector2(clampf(pt.x,editor.position.x,editor.position.x+editor.size.x-size.x),pt.y+3.)
-	if position.y+size.y>647: position.y=editor.position.y+rect.position.y-size.y-3.
+	var rect=editor.get_rect_at_line_column(anchor.y,anchor.x)
+	# A newly inserted line may not have a glyph rectangle until the next draw.
+	var pt=editor.position+editor.get_caret_draw_pos()
+	if rect.position.x>=0 and rect.position.y>=0:
+		pt=editor.position+Vector2(rect.position.x,rect.end.y)
+	var bounds=get_parent().size
+	position.x=clampf(pt.x,editor.position.x,editor.position.x+editor.size.x-size.x)
+	position.y=pt.y+3
+	if position.y+size.y>bounds.y-6: position.y=maxf(6,pt.y-editor.get_line_height()-size.y-3)
 	show()
 
 func draw_rows():
@@ -148,12 +156,13 @@ func draw_rows():
 		b.add_theme_color_override("font_color",Color("ffdb89" if idx==selected else "d0e5e9"))
 
 func pick(row):
+	if not visible or top+row>=entries.size(): return
 	selected=top+row
 	accept()
 
 func accept():
 	hide()
-	if editor.has_ime_text() or anchor!=Vector2i(editor.get_caret_column(),editor.get_caret_line()): return
+	if editor.has_selection() or editor.has_ime_text() or anchor!=Vector2i(editor.get_caret_column(),editor.get_caret_line()): return
 	var line=editor.get_line(anchor.y)
 	var start=anchor.x-prefix.length()
 	if line.substr(start,prefix.length())!=prefix: return
