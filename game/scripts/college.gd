@@ -301,7 +301,7 @@ func student_card():
 	var card=host.panel(self,70,95,538,532)
 	host.skin.badge(card,"card",55,46,1.4)
 	host.words(card,"CODE LIFE     /     학생증",88,30,400,24).modulate=Color("ffdc92")
-	host.words(card,"컴퓨터공학과    ·    1학기",40,79,448,18)
+	host.words(card,"컴퓨터공학과    ·    "+host.academics.term_name(int(host.academics.summary(host.completed).day/5.0)),40,79,448,18)
 	name_box=host.ui(card,LineEdit.new(),40,142,456,58,22)
 	name_box.max_length=12
 	name_box.placeholder_text="학생 이름 또는 별명 (최대 12자)"

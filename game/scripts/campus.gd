@@ -4,7 +4,9 @@ var hero = Node3D.new()
 var body = Node3D.new()
 var camera = Camera3D.new()
 
-const VERSION="v0.7.6"
+const VERSION="v0.8.3"
+var academics=preload("res://scripts/academics.gd").new()
+var level_effect
 var skin=preload("res://scripts/study_ui.gd").new()
 var hud_bar
 var welcome_bar
@@ -151,7 +153,7 @@ func opening():
 		mark.default_color=Color("123547")
 		mark.position=page.position
 		welcome.add_child(mark)
-	words(welcome,"P Y T H O N      /      1 학기",141,118,480,18).modulate=ink
+	words(welcome,"P Y T H O N      /      캠퍼스",141,118,480,18).modulate=ink
 	var logo=words(welcome,"CODE LIFE",74,155,590,82)
 	var face=SystemFont.new()
 	face.font_names=PackedStringArray(["Georgia","Times New Roman"])
@@ -734,7 +736,7 @@ func unit_for(index):
 	return int(index/35.0)*5+(local-30 if local>=30 else int(local/6.0))
 
 func exam_name(unit):
-	return "중간고사" if unit==14 else ("기말고사" if unit==24 else "단원 시험")
+	return "중간고사" if unit%5==2 else ("기말고사" if unit%5==4 else "단원 시험")
 
 func change_page(delta):
 	page_index=clampi(page_index+delta,0,4)
@@ -964,7 +966,8 @@ func roster():
 	shade.color=Color("061226b8")
 	transcript.add_child(shade)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var sheet=panel(transcript,184,64,912,584)
+	var sheet=panel(transcript,26,64,912,584)
+	academics.build(self)
 	sheet.get_theme_stylebox("panel").bg_color=Color("102331")
 	page_label=words(sheet,"",36,24,410,23)
 	page_label.modulate=Color("ffe1a3")
@@ -998,7 +1001,9 @@ func refresh_roster():
 	for count in attempts.values(): submitted+=count
 	page_previous.disabled=page_index==0
 	page_next.disabled=page_index==4
-	page_label.text="Python   %d / 5   ·   %s" % [page_index+1,["기초","문자와 목록","자료 구조","함수와 표현","프로젝트"][page_index]]
+	var academic=academics.summary(completed)
+	academics.refresh(academic,page_index)
+	page_label.text="%s   ·   %s" % [academics.term_name(page_index),["기초","문자와 목록","자료 구조","함수와 표현","프로젝트"][page_index]]
 	var plan=review_plan()
 	review_summary.text="실습 6개를 마치면 시험과 다음 수업이 열려요."
 	if not plan.is_empty():
@@ -1021,11 +1026,11 @@ func refresh_roster():
 		rows[i][2].disabled=count<6
 		rows[i][2].text=exam_name(unit)+(" ✓" if done else (" 잠김" if count<6 else ""))
 	var xp=total*10+tests*40
-	var rank="학기 수료" if tests==levels.size() else "Lv. %d" % (1+int(xp/100.0))
+	var rank="과정 수료" if xp==2500 else "Lv. %d" % academic.level
 	points_label.text="%s    %d XP    ·    실습 %d / 150    ·    시험 %d / 25    ·    누적 제출 %d회" % [rank,xp,total,tests,submitted]
 	hud_bar.value=passed(chapter())
 	period=2 if completed.has(exam_of(chapter())) else (1 if passed(chapter())>=3 else 0)
-	goal.text="%s   ·   %s   ·   %d XP" % [["아침","오후","저녁"][period],rank,xp]
+	goal.text="%s   ·   %s   ·   %s" % [academics.term_name(int(academic.day/5.0)),["아침","오후","저녁"][period],rank]
 	rig.uniform(profile.style)
 	campus_status.text="%d일차    /    %s    ·    %d / 6" % [chapter()+1,levels[chapter()],passed(chapter())]
 	refresh_banner()
@@ -1467,11 +1472,22 @@ func display_result(result,grade):
 			output.text="출력은 맞았어요! 이번엔 문제에서 요청한 방법을 써 보세요.\n"+(tasks[stage][3] if not is_exam() else "")
 			return
 	var reward=0 if completed.has(stage) else (40 if is_exam() else 10)
+	var before=academics.summary(completed)
 	completed[stage]=true
 	save_progress()
 	update_progress()
 	result_state("정답   ·   다음 단계로 이동할 수 있어요")
+	var after=academics.summary(completed)
+	if after.level>before.level:
+		result_state("레벨 업!   Lv. %d  →  Lv. %d     ·     시간표에서 성장 확인" % [before.level,after.level],"ffda87")
+		if level_effect: level_effect.kill()
+		result_title.pivot_offset=Vector2(0,17)
+		level_effect=create_tween()
+		level_effect.tween_property(result_title,"scale",Vector2(1.08,1.08),0.16)
+		level_effect.tween_property(result_title,"scale",Vector2.ONE,0.32)
 	output.text=result.text+"\n정답!   "+("+%d XP" % reward if reward else "복습 완료")
+	if after.credits>before.credits: output.text+="    ·    3학점 취득!"
+	if int(after.day/5.0)>int(before.day/5.0): output.text+="\n새 학기 시작!   "+academics.term_name(int(after.day/5.0))
 	if is_exam(): output.text+="    ·    성적 보기에서 다음 수업을 골라 보세요."
 	elif (stage%35)%6==5: output.text+="    ·    시간표에서 단원 시험을 볼 수 있어요."
 
@@ -2008,7 +2024,22 @@ func verify_life():
 	show_roster()
 	ok=ok and page_index==4 and rows[4][2].text.contains("기말고사")
 	change_page(-2)
-	ok=ok and rows[4][2].text.contains("중간고사")
+	ok=ok and rows[2][2].text.contains("중간고사") and rows[4][2].text.contains("기말고사")
+	var record_card=academics.summary(completed)
+	var academic_ok=record_card.credits==15 and record_card.gpa==4.5 and record_card.level==26 and record_card.day==24
+	academic_ok=academic_ok and record_card.stats==[150,25,25] and record_card.terms[2][0]==100
+	academics.inspect(8)
+	academic_ok=academic_ok and academics.detail.text.contains("합계")
+	var partial={}
+	for k in 30: partial[k]=true
+	partial[34]=true
+	academic_ok=academic_ok and academics.summary(partial).credits==0 and academics.summary(partial).day==5
+	partial[32]=true
+	var first_term=academics.summary(partial)
+	academic_ok=academic_ok and first_term.credits==3 and first_term.terms[0][0]==88 and first_term.gpa==3.5
+	academic_ok=academic_ok and academics.summary({}).level==1 and academics.summary({}).credits==0
+	print("ACADEMICS ",academic_ok)
+	ok=ok and academic_ok
 	hide_roster()
 
 	ok=ok and full.completed.size()==175 and full.attempts[35]==2 and not full.missed.has(35) and full.stage==174 and points_label.text.contains("2500 XP")

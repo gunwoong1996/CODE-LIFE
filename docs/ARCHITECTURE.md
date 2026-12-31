@@ -65,3 +65,5 @@ if ($test.ExitCode -ne 0 -or -not (Select-String -Quiet -Path verify.log -Patter
 .clsave 형식 2는 35칸 묶음 5개를 저장한다. 각 묶음의 앞 30칸은 실습, 뒤 5칸은 평가다. 각 슬롯은 완료 여부, 작성 코드, 열, 행, 제출 수, 오답 여부 순서다. 형식 1은 앞 35칸을 읽고 추가 통계는 빈 상태로 시작한다.
 
 [suggestions.gd](../game/scripts/suggestions.gd)는 현재 커서 앞의 줄에서 이름을 찾고 내장 함수와 키워드를 더한다. 점 뒤에는 일반 메서드 또는 math 후보를 표시한다. 범위와 자료형 추론은 하지 않는다. --check-campus의 COMPLETION true를 확인한다.
+
+[academics.gd](../game/scripts/academics.gd)는 completed에서 학사 정보를 재계산한다. 35칸마다 실습 30개는 각 2점, 평가 30·31·33번은 각 4점, 32번 중간은 12점, 34번 기말은 16점이다. 중간과 기말을 모두 통과하고 60점 이상이면 3학점을 얻는다. 60점 D(1.0)부터 5점마다 평점이 0.5씩 올라 95점 이상은 A+(4.5)다. 누적 평점은 이수한 학기만 반영한다. --check-life에서 ACADEMICS true를 확인한다.

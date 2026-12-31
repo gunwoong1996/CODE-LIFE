@@ -103,7 +103,7 @@
 미출석 번호|전체 1~5번 중 출석한 번호를 difference로 빼고 정렬하세요.|ids = [3, 1, 3, 2, 1]\n|print 안에 들어갈 식을 완성하세요.\nprint(sorted(set(range(1, 6)).d…|ids = [3, 1, 3, 2, 1]\nprint(sorted(set(range(1, 6)).difference(ids)))|[4, 5]|@difference @sorted
 판매 마감|책을 2개 팔고 남은 모든 품목의 총수량을 출력하세요.|d = {"펜": 2, "책": 5}\n|시작 줄을 써 보세요.\nd["책"] -= 2|d = {"펜": 2, "책": 5}\nd["책"] -= 2\nprint(sum(d.values()))|5|Subscript @values @sum
 보충 수업|items로 85점 미만인 학번을 리스트에 담아 출력하세요.|d = {"A": 80, "B": 95, "C": 70}\n|시작 줄을 써 보세요.\nout = []|d = {"A": 80, "B": 95, "C": 70}\nout = []\nfor k, v in d.items():\n    if v < 85:\n        out.append(k)\nprint(out)|['A', 'C']|@items @append If
-중간고사|신청 목록을 쉼표로 나누고 반복문과 사전 get으로 횟수를 집계한 뒤 A와 B의 횟수를 출력하세요.|s = "A,B,A,C,B,A"\n|시작 줄을 써 보세요.\ncounts = {}|s = "A,B,A,C,B,A"\ncounts = {}\nfor k in s.split(","):\n    counts[k] = counts.get(k, 0) + 1\nprint(counts["A"], counts["B"])|3 2|Dict @split For @get Subscript
+축제 신청 집계|신청 목록을 쉼표로 나누고 반복문과 사전 get으로 횟수를 집계한 뒤 A와 B의 횟수를 출력하세요.|s = "A,B,A,C,B,A"\n|시작 줄을 써 보세요.\ncounts = {}|s = "A,B,A,C,B,A"\ncounts = {}\nfor k in s.split(","):\n    counts[k] = counts.get(k, 0) + 1\nprint(counts["A"], counts["B"])|3 2|Dict @split For @get Subscript
 카운트다운|while로 n부터 1까지 출력하고 매번 1씩 줄이세요.|n = 3\n|먼저 출력하고 n -= 1로 줄이세요.|n = 3\nwhile n > 0:\n    print(n)\n    n -= 1|3\n2\n1|While|현재 값을 먼저 출력하고 1씩 줄여 0에서 멈춰요.
 증가 반복|while로 3부터 5까지 한 줄씩 출력하세요.|n = 3\n|n <= 5인 동안 출력하고 1씩 더해요.|n = 3\nwhile n <= 5:\n    print(n)\n    n += 1|3\n4\n5|While|5도 조건에 포함돼요. 6이 되면 반복을 끝내요.
 두 배 성장|while에서 n *= 2로 값을 늘려 20 이상이 되는 첫 값을 출력하세요.|n = 3\n|반복문 안에서 n *= 2를 쓰고 출력은 밖에서 해요.|n = 3\nwhile n < 20:\n    n *= 2\nprint(n)|24|While Mult|3에서 6, 12, 24로 늘어나며 처음 20 이상인 값에서 멈춰요.
