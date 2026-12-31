@@ -149,9 +149,11 @@ func open(place):
 	dialog.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	dialog.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	host.button(popup,"닫기    F",865,12,160,dismiss)
-	replies.append(host.button(popup,"축제 준비 이야기    1",32,184,306,answer.bind(0)))
-	replies.append(host.button(popup,"수업 이야기    2",355,184,306,answer.bind(1)))
-	replies.append(host.button(popup,"다시 듣기    3",678,184,344,answer.bind(2)))
+	replies.append(host.button(popup,"축제 준비    1",32,184,218,answer.bind(0)))
+	replies.append(host.button(popup,"수업 이야기    2",261,184,225,answer.bind(1)))
+	replies.append(host.button(popup,"다시 듣기    3",497,184,218,answer.bind(2)))
+	replies.append(host.button(popup,"개인 이야기    4",726,184,296,answer.bind(3)))
+	if place=="lab": host.button(self,"축제 운영실",850,26,188,host.festival.open)
 	popup.hide()
 	if place=="intro":
 		show_message("입학 첫날   ·   새로 온 메시지","%s 학생, 입학을 축하해요! 지도 교수 한솔입니다. 오른쪽 문에서 F를 눌러 나와 대학가를 따라 정문으로 오세요. 집 컴퓨터에서도 바로 실습할 수 있어요." % host.profile.student)
@@ -188,7 +190,7 @@ func story():
 		show_message(who+"    /    "+host.levels[unit],note)
 		portrait.kind="professor" if professor else "yuna"
 		portrait.queue_redraw()
-		for reply in replies: reply.hide()
+		show_choices()
 		return
 	var title="%s    /    축제 전광판 %d화   ·   %s" % [who,unit+1,EPISODES[unit]]
 	var greeting=(BRIEF if professor else LETTERS)[unit]
@@ -203,9 +205,13 @@ func story():
 	show_message(title,greeting)
 	portrait.kind="professor" if professor else "yuna"
 	portrait.queue_redraw()
+	show_choices()
+
+func show_choices():
 	popup.position.y=411
 	popup.size.y=263
 	for reply in replies: reply.show()
+	replies[3].text="개인 이야기   %d/3    4" % host.festival.data.bond[0 if page=="class" else 1]
 
 func exam_count():
 	var count=0
@@ -216,8 +222,15 @@ func exam_count():
 func answer(index):
 	for i in replies.size(): host.skin.decorate(replies[i],"selected" if index==i else "plain")
 	var unit=host.chapter()
-	if index==2:
+	if index==3:
+		var person=0 if page=="class" else 1
+		dialog.text=host.festival.talk(person)
+		speaker.text=("한솔 교수" if person==0 else "동기 유나")+"    /    개인 이야기   ·   친밀도 %d/3" % host.festival.data.bond[person]
+		replies[3].text="개인 이야기   %d/3    4" % host.festival.data.bond[person]
+	elif index==2:
 		story()
+	elif unit>=5:
+		dialog.text=host.festival.board()+"   ·   광장이나 실습실에서 축제 운영실을 열어 봐." if index==0 else host.concepts[unit]
 	elif index==0:
 		var line=WORKSHOP[unit] if page=="class" else NOTES[unit]
 		if page=="class": line+="  "+("시험 통과를 축하해!" if host.completed.has(30+unit) else "전광판은 실습실 앞쪽에서 확인할 수 있어.")
@@ -266,7 +279,7 @@ func handle(event):
 			if event.button_index==MOUSE_BUTTON_WHEEL_UP: room.distance=max(.69,room.distance-.06)
 			if event.button_index==MOUSE_BUTTON_WHEEL_DOWN: room.distance=min(1.15,room.distance+.06)
 	if not event is InputEventKey or not event.pressed or event.echo: return
-	if room and popup.visible and replies[0].visible and event.keycode in [KEY_1,KEY_2,KEY_3]:
+	if room and popup.visible and replies[0].visible and event.keycode in [KEY_1,KEY_2,KEY_3,KEY_4]:
 		answer(event.keycode-KEY_1)
 	elif event.keycode==KEY_TAB:
 		study()

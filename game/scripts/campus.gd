@@ -4,7 +4,8 @@ var hero = Node3D.new()
 var body = Node3D.new()
 var camera = Camera3D.new()
 
-const VERSION="v0.8.3"
+const VERSION="v0.8.6"
+var festival=preload("res://scripts/festival.gd").new()
 var academics=preload("res://scripts/academics.gd").new()
 var level_effect
 var skin=preload("res://scripts/study_ui.gd").new()
@@ -116,6 +117,7 @@ func _ready():
 	opening()
 	add_child(life)
 	life.setup(self)
+	festival.update_world()
 	if "--check-life" in OS.get_cmdline_user_args(): verify_life()
 	elif testing: verify()
 
@@ -485,6 +487,9 @@ func arcade():
 var preferences=preload("res://scripts/settings.gd").new()
 
 func _input(event):
+	if festival.visible:
+		festival.handle(event)
+		return
 	if event is InputEventKey or event is InputEventMouseButton or event is InputEventMouseMotion:
 		active_until=Time.get_ticks_msec()+1100
 	if life.visible:
@@ -554,14 +559,14 @@ func near():
 
 func _process(dt):
 	if job.is_started(): finish_execution()
-	var reading=lesson.visible or transcript.visible or preferences.visible or (life.visible and not life.room)
+	var reading=festival.visible or lesson.visible or transcript.visible or preferences.visible or (life.visible and not life.room)
 	var dormant=inactive or (DisplayServer.get_name()!="headless" and get_window().mode==Window.MODE_MINIMIZED)
 	var fps=60
 	if dormant: fps=5
 	elif reading and Time.get_ticks_msec()>active_until: fps=15
 	elif not reading and (welcome.visible or preferences.values.economy): fps=30
 	if Engine.max_fps!=fps: Engine.max_fps=fps
-	var suspend=lesson.visible or dormant or preferences.visible or transcript.visible
+	var suspend=festival.visible or lesson.visible or dormant or preferences.visible or transcript.visible
 	if get_viewport().disable_3d!=suspend: get_viewport().disable_3d=suspend
 	if reading or dormant: return
 	tick+=dt
@@ -825,7 +830,7 @@ func snapshot():
 	for i in tasks.size():
 		var pos=positions.get(i,Vector2i.ZERO)
 		slots.append([completed.has(i),drafts.get(i,null),pos.x,pos.y,attempts.get(i,0),missed.has(i)])
-	return {"format":"code-life-python","version":2,"scratch":scratch,"profile":profile.duplicate(),"stage":stage,"slots":slots}
+	return {"format":"code-life-python","version":2,"festival":festival.data.duplicate(true),"scratch":scratch,"profile":profile.duplicate(),"stage":stage,"slots":slots}
 
 func index_ok(n,maximum):
 	return typeof(n) in [TYPE_FLOAT,TYPE_INT] and n>=0 and n<=maximum and int(n)==n
@@ -843,6 +848,8 @@ func unpack(data):
 	if not slots is Array or slots.size()!=(35 if legacy else tasks.size()) or data.stage>=slots.size(): return {}
 	var record={"stage":int(data.stage),"completed":{},"drafts":{},"positions":{},"attempts":{},"missed":{}}
 	record.scratch=data.get("scratch",SAMPLE)
+	record.festival=festival.parse(data.get("festival",festival.fresh()))
+	if record.festival.is_empty(): return {}
 	if not record.scratch is String: return {}
 	record.profile=read_profile(data.get("profile",{"student":"","style":0}))
 	if record.profile.is_empty(): return {}
@@ -896,6 +903,8 @@ func file_selected(path):
 	confirm_load.popup_centered()
 
 func apply_record(record):
+	festival.data=record.festival.duplicate(true)
+	festival.update_world()
 	scratch=record.scratch
 	scratch_pos=Vector2i.ZERO
 	profile=record.profile
@@ -1094,6 +1103,8 @@ func forward():
 func load_progress():
 	var config=ConfigFile.new()
 	if config.load(save_path)==OK:
+		var event_data=festival.parse(config.get_value("course","festival",festival.fresh()))
+		festival.data=festival.fresh() if event_data.is_empty() else event_data
 		var practice=config.get_value("course","scratch",SAMPLE)
 		if practice is String: scratch=practice
 		var saved=read_profile(config.get_value("course","profile",{}))
@@ -1116,6 +1127,7 @@ func save_progress():
 		positions[stage]=pos
 	var config=ConfigFile.new()
 	config.set_value("course","scratch",scratch)
+	config.set_value("course","festival",festival.data)
 	config.set_value("course","profile",profile)
 	config.set_value("course","positions",positions)
 	config.set_value("course","attempts",attempts)
@@ -1130,6 +1142,8 @@ func save_progress():
 	return ok
 
 func interface():
+	add_child(festival)
+	festival.setup(self)
 	add_child(save_delay)
 	save_delay.one_shot=true
 	save_delay.wait_time=0.35
@@ -1146,6 +1160,7 @@ func interface():
 	hud_bar=skin.bar(card,21,87,276)
 	skin.decorate(button(hud,"실습   Tab",1056,23,200,toggle),"primary")
 	button(hud,"시간표",517,23,122,show_roster)
+	skin.decorate(button(hud,"축제",354,23,150,festival.open),"selected")
 	button(hud,"자취방 H",647,23,132,life.open.bind("home"))
 	button(hud,"학생증",787,23,122,life.open.bind("profile"))
 	button(hud,"설정   Esc",917,23,131,preferences.open)
@@ -2049,6 +2064,9 @@ func verify_life():
 	life.open("lab")
 	life.story()
 	var finale=life.dialog.text.contains("축제 개막") and life.exam_count()==5
+	var festival_ok=await verify_festival()
+	print("FESTIVAL ",festival_ok)
+	ok=ok and festival_ok
 	for day in 5:
 		stage=30+day
 		life.story()
@@ -2086,3 +2104,50 @@ func verify_life():
 	print("LIFE ",ok," completed=",completed.size())
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
 	get_tree().quit(0 if ok else 1)
+
+func verify_festival():
+	var previous_data=festival.data.duplicate(true)
+	var baseline=completed.size()
+	var legacy=snapshot()
+	legacy.erase("festival")
+	var valid=unpack(legacy).festival==festival.fresh()
+	var bad=snapshot()
+	bad.festival.bond[1]=99
+	valid=valid and unpack(bad).is_empty()
+	life.answer(3)
+	life.answer(3)
+	valid=valid and festival.data.bond==[0,1]
+	festival.open()
+	valid=valid and festival.tabs[1].disabled
+	festival.field.text="total = 0\nfor n in groups:\n    total += n\nprint(total)"
+	festival.submit()
+	while festival.worker.is_started(): await get_tree().process_frame
+	valid=valid and festival.data.total==12 and festival.marquee.visible and not festival.tabs[1].disabled
+	festival.rotate_sample()
+	festival.submit()
+	while festival.worker.is_started(): await get_tree().process_frame
+	valid=valid and festival.data.total==19
+	festival.select(1)
+	festival.field.text="names = ['봄', '별', '달', '솔']\nprint(names[ticket % 4])"
+	festival.submit()
+	while festival.worker.is_started(): await get_tree().process_frame
+	valid=valid and festival.data.winner=="별" and life.room.festival_sign.text.contains("별")
+	festival.rotate_sample()
+	festival.submit()
+	while festival.worker.is_started(): await get_tree().process_frame
+	valid=valid and festival.data.winner=="달" and life.room.festival_sign.text.contains("달")
+	festival.field.text="print('달')"
+	festival.submit()
+	while festival.worker.is_started(): await get_tree().process_frame
+	valid=valid and festival.data.winner=="달" and festival.result.text.contains("나머지")
+	festival.close()
+	life.answer(3)
+	life.answer(3)
+	for i in 3: festival.talk(0)
+	var restored=unpack(JSON.parse_string(JSON.stringify(snapshot())))
+	valid=valid and restored.festival.bond==[3,3] and restored.festival.winner=="달" and restored.festival.code[1]=="print('달')"
+	valid=valid and completed.size()==baseline
+	festival.data=previous_data
+	festival.update_world()
+	save_progress()
+	return valid

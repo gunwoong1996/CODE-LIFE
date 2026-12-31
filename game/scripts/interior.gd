@@ -10,6 +10,7 @@ const TEAL="22646a"
 const GOLD="ffbf56"
 const FLOOR=80.
 var game
+var festival_sign
 var zone
 var walls=[]
 var actions=[]
@@ -265,6 +266,8 @@ func build(owner_game,place):
 				stars+="★  " if lit else "☆  "
 			var board=label("축제 전광판    "+stars,-.25,3.97,-3.44,.0058)
 			board.modulate=Color("ffdc88")
+			festival_sign=label(game.festival.board(),-.25,3.04,-3.43,.0046)
+			festival_sign.modulate=Color("93ffdc")
 		for x in [-3.86,-.95,1.96]: desk(x,-.54,zone=="lab")
 		visitor(zone=="class")
 	flush_geometry()

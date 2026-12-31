@@ -10,7 +10,7 @@
 | [campus.gd](../game/scripts/campus.gd) | 월드와 학생, 카메라, 수업·시간표, 채점, 파일 이전, 자동 검증 |
 | [student_rig.gd](../game/scripts/student_rig.gd) | Blender 부품을 Skeleton3D에 연결한다. 몸통은 모델 기준, 나머지는 관절 기준 좌표다. 역할별로 GLB 재질 이름을 사용해 색상과 형태를 변경한다. 모델 재생성 시 NPC 색상 검사를 확인한다. |
 | [셰이더](../game/shaders) · [메뉴 아이콘](../game/scripts/menu_icon.gd) | 학생과 외곽선, 구름과 지면 재질, 벡터 메뉴 아이콘 |
-| [college.gd](../game/scripts/college.gd) · [interior.gd](../game/scripts/interior.gd) | 학생증과 대화, 3D 실내를 관리한다. 광장 위 80m에 현재 구역 하나를 생성하고 카메라 원거리 평면을 실내 25m, 거리 37m로 제한한다. 가구는 평면 사각형으로 충돌 검사한다. 퇴실하면 광장 카메라와 위치를 복원하고 실습 중에는 3D를 끈다. 축제 대화는 현재 단원과 완료한 시험 30~34를 읽고 별도 저장 필드를 만들지 않는다. |
+| [college.gd](../game/scripts/college.gd) · [interior.gd](../game/scripts/interior.gd) | 학생증과 대화, 3D 실내를 관리한다. 광장 위 80m에 현재 구역 하나를 생성하고 카메라 원거리 평면을 실내 25m, 거리 37m로 제한한다. 가구는 평면 사각형으로 충돌 검사한다. 퇴실하면 광장 카메라와 위치를 복원하고 실습 중에는 3D를 끈다. 기존 축제 준비 5화와 별은 완료한 시험 30~34를 참조한다. 개인 이야기와 프로젝트는 별도 festival 필드를 사용한다. |
 | [district.gd](../game/scripts/district.gd) | 대학가 건물과 나무를 묶어 interior.gd의 street_view에서 카메라와 인물 사이의 가림을 판정한다. 대학가와 1층 로비의 3D 구조, 출입 지점과 안내 데스크. 계단 12단의 높이와 폭은 interior.gd의 이동 계산과 함께 수정한다. |
 | [study_ui.gd](../game/scripts/study_ui.gd) | 공용 버튼 스타일, 진행 막대와 구분선, 인물 아이콘 배치. 버튼별 스타일 변경은 공유 자원을 직접 수정하지 않고 decorate로 교체한다. |
 | [settings.gd](../game/scripts/settings.gd) | 게임 화면 밝기 필터, 창 크기 및 PC별 환경 설정. 저장 데이터 버튼은 campus.gd의 transfer_controls를 호출한다. |
@@ -67,3 +67,7 @@ if ($test.ExitCode -ne 0 -or -not (Select-String -Quiet -Path verify.log -Patter
 [suggestions.gd](../game/scripts/suggestions.gd)는 현재 커서 앞의 줄에서 이름을 찾고 내장 함수와 키워드를 더한다. 점 뒤에는 일반 메서드 또는 math 후보를 표시한다. 범위와 자료형 추론은 하지 않는다. --check-campus의 COMPLETION true를 확인한다.
 
 [academics.gd](../game/scripts/academics.gd)는 completed에서 학사 정보를 재계산한다. 35칸마다 실습 30개는 각 2점, 평가 30·31·33번은 각 4점, 32번 중간은 12점, 34번 기말은 16점이다. 중간과 기말을 모두 통과하고 60점 이상이면 3학점을 얻는다. 60점 D(1.0)부터 5점마다 평점이 0.5씩 올라 95점 이상은 A+(4.5)다. 누적 평점은 이수한 학기만 반영한다. --check-life에서 ACADEMICS true를 확인한다.
+
+[festival.gd](../game/scripts/festival.gd)는 별도 CodeEdit과 작업 스레드로 campus.gd의 evaluate를 호출한다. groups 또는 ticket 대입문을 한 줄 붙여 입력 세 건을 검사하고 모두 통과하면 첫 실행의 출력을 게시한다. 실습실 표지판과 광장 장식을 갱신하며 수업 슬롯은 바꾸지 않는다.
+
+저장 형식 2의 선택 필드 festival은 code(초안 두 개), bond(한솔·유나 각각 0~3), total(입장 인원), winner(당첨자)를 가진다. 이전 파일에 필드가 없으면 초기값을 사용한다. 이전 버전에서 다시 저장하면 축제 기록이 사라질 수 있다. --check-life에서 FESTIVAL true를 확인한다.
