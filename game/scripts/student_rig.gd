@@ -25,7 +25,7 @@ const SATCHEL=["60322c","ad6740","582e34","bd5e32","e49446","833d29","592635","f
 const FORMAL={"e98336":"efdfc2","b54b28":"542c36","ffb544":"b88048","ed8d33":"d4af76","143e59":"34354a","c74c34":"492e2e","238b88":"956044"}
 const BERRY={"e98336":"ffc692","b54b28":"84364e","143e59":"802d50","238b88":"61428b","c74c34":"952949","bd5e32":"664777","e49446":"ac7794"}
 
-func bind_student(source,identity="student"):
+func bind_student(source,identity="student",cache=null):
 	role=identity
 	paint.shader=preload("res://shaders/student.gdshader")
 	var ink=ShaderMaterial.new()
@@ -35,9 +35,6 @@ func bind_student(source,identity="student"):
 	joint("spine","hips",Vector3(0,.10,0))
 	joint("head","spine",Vector3(0,.615,0))
 	joint("blink","head",Vector3(0,-.02,0))
-	piece(source,"torso","spine","hips",.915)
-	piece(source,"head","head")
-	piece(source,"eyes","blink")
 	for side in [-1,1]:
 		var t=str(side+1)
 		joint("thigh"+t,"hips",Vector3(side*.098,0,0))
@@ -45,6 +42,24 @@ func bind_student(source,identity="student"):
 		joint("foot"+t,"shin"+t,Vector3(0,-.315,0))
 		joint("arm"+t,"spine",Vector3(side*.201,.317,0))
 		joint("elbow"+t,"arm"+t,Vector3(0,-.30,0))
+	var mesh
+	if cache!=null and cache.has(role):
+		mesh=cache[role][0]
+		custom_colors=cache[role][1]
+		paint=mesh.surface_get_material(0)
+	else:
+		if not source: source=load("res://models/student.glb").instantiate()
+		mesh=assemble(source)
+		source.free()
+		if cache!=null: cache[role]=[mesh,custom_colors]
+	attach_skin(mesh)
+
+func assemble(source):
+	piece(source,"torso","spine","hips",.915)
+	piece(source,"head","head")
+	piece(source,"eyes","blink")
+	for side in [-1,1]:
+		var t=str(side+1)
 		piece(source,"thigh","thigh"+t,"shin"+t,.411)
 		piece(source,"shin","shin"+t,"thigh"+t,.411,"foot"+t)
 		piece(source,"arm","arm"+t,"elbow"+t,.932)
@@ -80,13 +95,15 @@ func bind_student(source,identity="student"):
 			mat.next_pass=null
 		mesh.surface_set_material(mesh.get_surface_count()-1,mat)
 	surfaces.clear()
+	return mesh
+
+func attach_skin(mesh):
 	var instance=MeshInstance3D.new()
 	instance.mesh=mesh
 	instance.skin=create_skin_from_rest_transforms()
 	add_child(instance)
 	instance.skeleton=NodePath("..")
 	instance.custom_aabb=AABB(Vector3(-1,-.4,-1),Vector3(2,3,2))
-	source.free()
 	if role=="student":
 		var pin=BoneAttachment3D.new()
 		add_child(pin)

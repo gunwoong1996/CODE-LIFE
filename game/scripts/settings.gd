@@ -2,7 +2,7 @@ extends CanvasLayer
 
 const DEFAULTS={
 	"size":23, "indent":true, "pairs":true, "blink":true,
-	"fullscreen":false, "sensitivity":100, "brightness":100, "window_size":1
+	"economy":false, "fullscreen":false, "sensitivity":100, "brightness":100, "window_size":1
 }
 var values=DEFAULTS.duplicate()
 var path="user://settings.cfg"
@@ -62,7 +62,9 @@ func setup(game):
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var base=host.panel(self,133,40,1014,640)
 	base.get_theme_stylebox("panel").bg_color=Color("0d2030")
-	host.words(base,"설정",34,21,150,28)
+	host.skin.badge(base,"gear",49,42,1.3)
+	host.words(base,"설정",84,22,88,26)
+	host.skin.rule(base,30,78,954,1)
 	status=host.words(base,"",180,24,400,16)
 	status.modulate=Color("8ed8cd")
 	host.button(base,"닫기   Esc",834,18,148,close)
@@ -71,20 +73,23 @@ func setup(game):
 	sample=host.words(code,'print("안녕!")',24,130,416,23)
 	sample.add_theme_font_override("font",host.editor.get_theme_font("font"))
 	sample.modulate=Color("91e9c6")
-	switch(code,"자동 들여쓰기","indent",194)
-	switch(code,"괄호 자동 완성","pairs",272)
-	switch(code,"입력 커서 깜빡임","blink",350)
-	var screen=section(base,517,90,467,301,"화면과 조작")
-	switch(screen,"전체 화면   F11","fullscreen",54)
-	stepper(screen,"창 크기","window_size",114,1)
-	stepper(screen,"밝기","brightness",174,5)
-	stepper(screen,"카메라 감도","sensitivity",234,10)
-	var data=section(base,517,407,467,133,"저장 데이터")
+	switch(code,"자동 들여쓰기","indent",188)
+	switch(code,"괄호 자동 완성","pairs",250)
+	switch(code,"입력 커서 깜빡임","blink",312)
+	host.skin.rule(code,22,378,420,1)
+	host.words(code,"Ctrl + Enter 제출     ·     Ctrl + Z 되돌리기",22,392,420,16).modulate=Color("b7d3de")
+	var screen=section(base,517,90,467,322,"화면과 조작")
+	switch(screen,"전체 화면   F11","fullscreen",51)
+	stepper(screen,"창 크기","window_size",103,1)
+	stepper(screen,"밝기","brightness",155,5)
+	stepper(screen,"카메라 감도","sensitivity",207,10)
+	switch(screen,"3D 절전   ·   30 FPS","economy",259)
+	var data=section(base,517,421,467,124,"저장 데이터")
 	host.transfer_controls(data)
 	host.button(data,"백업 폴더",303,16,140,func(): OS.shell_open(ProjectSettings.globalize_path("user://")))
 	host.button(base,"기본값 복원",30,563,176,reset_options)
 	host.words(base,"설정만 초기화하며 학습 기록은 유지돼요.",225,570,555,16)
-	host.words(base,"v0.5.0",910,570,90,16).modulate=Color("91aabf")
+	host.words(base,host.VERSION,910,570,90,16).modulate=Color("91aabf")
 	if not host.testing: read_options()
 	apply_options()
 	hide()
@@ -93,7 +98,8 @@ func section(base,x,y,w,h,caption):
 	var box=host.panel(base,x,y,w,h)
 	var style=box.get_theme_stylebox("panel")
 	style.border_color=Color("335465")
-	style.bg_color=Color("142d40")
+	style.bg_color=Color("112939")
+	style.shadow_size=0
 	host.words(box,caption,22,17,w-44,20).modulate=Color("ffda87")
 	return box
 
@@ -116,6 +122,7 @@ func read_options():
 		if typeof(value)==typeof(DEFAULTS[key]): values[key]=value
 
 func apply_options():
+	host.sun.shadow_enabled=not values.economy
 	values["size"]=clampi(values["size"],16,32)
 	values.sensitivity=clampi(values.sensitivity,30,200)
 	values.brightness=clampi(values.brightness,60,150)
@@ -129,7 +136,7 @@ func apply_options():
 	for key in controls:
 		if values[key] is bool:
 			controls[key].text="켜짐" if values[key] else "꺼짐"
-			controls[key].modulate=Color.WHITE if values[key] else Color("adbdce")
+			host.skin.decorate(controls[key],"primary" if values[key] else "quiet")
 	controls["size"].text=str(values["size"])+" px"
 	controls.sensitivity.text=str(values.sensitivity)+"%"
 	sample.add_theme_font_size_override("font_size",values["size"])

@@ -30,7 +30,7 @@ static func street(r):
 	for s in [-1,1]:
 		r.piece(s*3,.035,0,.18,.074,23,CREAM)
 		for i in 3:
-			var first=r.get_child_count()
+			var first=r.start_group()
 			var z=6-i*5.4
 			var facade=["e9ae7a","ffdf9c","acd2c1"][(i+(1 if s>0 else 0))%3]
 			var trim=[PINE,ROSE,"497490"][i]
@@ -38,7 +38,7 @@ static func street(r):
 			r.piece(s*6.98,5.15,z,5.2,.28,5.44,CREAM)
 			r.piece(s*6.98,5.47,z,5.32,.32,5.52,trim)
 			for side in [-1,1]:
-				r.piece(s*6.98+side*1.27,6.24,z,3.12,.19,5.5,trim).rotation.z=-side*.49
+				r.piece(s*6.98+side*1.27,6.24,z,3.12,.19,5.5,trim,"box",Basis(Vector3.BACK,-side*.49))
 			r.piece(s*6.98,6.99,z,.26,.24,5.57,BRASS)
 			r.piece(s*7.91,6.89,z-.92,.53,2.11,.57,ROSE)
 			r.piece(s*7.91,7.91,z-.92,.69,.17,.73,CREAM)
@@ -64,9 +64,9 @@ static func street(r):
 				glow.light_energy=.76
 				glow.light_color=Color("ffbd71")
 			r.register_group(first,AABB(Vector3(4.14 if s>0 else -9.9,0,z-2.75),Vector3(5.76,8.1,5.5)))
-			var shade_start=r.get_child_count()
+			var shade_start=r.start_group()
 			for j in 11:
-				r.piece(s*4.12,2.68,z+(j-5)*.42,1.39,.12,.419,trim if j%2==0 else CREAM).rotation.z=s*.29
+				r.piece(s*4.12,2.68,z+(j-5)*.42,1.39,.12,.419,trim if j%2==0 else CREAM,"box",Basis(Vector3.BACK,s*.29))
 			r.register_group(shade_start,AABB(Vector3(3.32 if s>0 else -4.85,2.35,z-2.4),Vector3(1.53,.73,4.8)))
 			if s==-1 and i==0:
 				r.item("home","자취방으로",-3.72,z)
@@ -74,7 +74,7 @@ static func street(r):
 				r.piece(-3.83,.021,z,1.31,.042,1.78,ROSE)
 
 		for z in [-6.8,-1.93,3.28]:
-			var tree_start=r.get_child_count()
+			var tree_start=r.start_group()
 			var x=3.37*s
 			r.piece(x,1.34,z,.19,2.68,.19,"804e38","pole")
 			r.solid(x,z,.36,.36)
@@ -84,7 +84,7 @@ static func street(r):
 				var a=TAU*k/7
 				r.piece(x+.99*cos(a),3.25+.52*sin(3*a),z+.99*sin(a),.89,.64,.85,["81bd60","a8ce68","f2ac9b"][k%3],"ball")
 			r.register_group(tree_start,AABB(Vector3(x-1.34,1.85,z-1.34),Vector3(2.68,2.82,2.68)))
-		var column_start=r.get_child_count()
+		var column_start=r.start_group()
 		r.piece(s*2.51,1.85,-8.64,.76,3.7,.78,CREAM)
 		r.piece(s*2.51,3.68,-8.64,1.14,.27,1.12,PINE)
 		r.piece(s*2.51,4.08,-8.64,.61,.61,.61,BRASS,"ball")
@@ -93,7 +93,7 @@ static func street(r):
 		r.register_group(column_start,AABB(Vector3(1.85 if s>0 else -9.2,0,-9.24),Vector3(7.35,4.48,1.21)))
 		for i in 5:
 			r.piece(s*(2+i*1.7),1,-12,.94,5+sin(i),1.6,"347760","ball")
-	var arch_start=r.get_child_count()
+	var arch_start=r.start_group()
 	r.piece(0,3.33,-8.69,4.8,.73,.39,PINE)
 	r.piece(0,3.76,-8.69,5.56,.13,.62,BRASS)
 	r.label("코드대학교    ·    정문",0,3.33,-8.45,.007)
@@ -111,7 +111,7 @@ static func lobby(r):
 		for i in 13:
 			var z=1.65-i*.35
 			r.piece(1.5*s,.51+.16*i,z,.084,1.01,.084,PINE,"pole")
-		r.piece(s*1.5,1.98,-.45,.13,.13,4.77,BRASS).rotation.x=.429
+		r.piece(s*1.5,1.98,-.45,.13,.13,4.77,BRASS,"box",Basis(Vector3.RIGHT,.429))
 	for i in 12:
 		var h=.16*(i+1)
 		r.piece(0,h*.5,1.475-i*.35,2.96,h,.35,"b86e46")

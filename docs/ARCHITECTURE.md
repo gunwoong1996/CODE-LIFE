@@ -12,6 +12,7 @@
 | [셰이더](../game/shaders) · [메뉴 아이콘](../game/scripts/menu_icon.gd) | 학생과 외곽선, 구름과 지면 재질, 벡터 메뉴 아이콘 |
 | [college.gd](../game/scripts/college.gd) · [interior.gd](../game/scripts/interior.gd) | 학생증과 대화, 3D 실내를 관리한다. 광장 위 80m에 현재 구역 하나를 생성하고 카메라 원거리 평면을 실내 25m, 거리 37m로 제한한다. 가구는 평면 사각형으로 충돌 검사한다. 퇴실하면 광장 카메라와 위치를 복원하고 실습 중에는 3D를 끈다. 축제 대화는 현재 단원과 완료한 시험 30~34를 읽고 별도 저장 필드를 만들지 않는다. |
 | [district.gd](../game/scripts/district.gd) | 대학가 건물과 나무를 묶어 interior.gd의 street_view에서 카메라와 인물 사이의 가림을 판정한다. 대학가와 1층 로비의 3D 구조, 출입 지점과 안내 데스크. 계단 12단의 높이와 폭은 interior.gd의 이동 계산과 함께 수정한다. |
+| [study_ui.gd](../game/scripts/study_ui.gd) | 공용 버튼 스타일, 진행 막대와 구분선, 인물 아이콘 배치. 버튼별 스타일 변경은 공유 자원을 직접 수정하지 않고 decorate로 교체한다. |
 | [settings.gd](../game/scripts/settings.gd) | 게임 화면 밝기 필터, 창 크기 및 PC별 환경 설정. 저장 데이터 버튼은 campus.gd의 transfer_controls를 호출한다. |
 | [lessons.txt](../game/course/lessons.txt) | 한 줄에 제목, 지시, 시작 코드, 힌트, 풀이, 목표 출력, 필수 구문을 세로줄로 구분한다. 줄바꿈은 문자 그대로 `\n`이다. |
 | [runner.py](../game/course/runner.py) | 내장 Python 프로세스에서 구문 트리를 검사하고 허용한 문법을 실행한다. 출력과 구문 태그 또는 오류를 반환한다. OS 샌드박스가 아니다. |
@@ -36,6 +37,12 @@ if ($test.ExitCode -ne 0 -or -not (Select-String -Quiet -Path verify.log -Patter
 ```
 
 이 절차는 새 복제본용이다. 기존 EXE를 교체할 때는 별도 이름으로 먼저 빌드하고 검증 후 교체한다. [Python 준비 스크립트](../tools/prepare_python.ps1)는 Python 3.13.12 내장 패키지를 game/python.bin에 내려받고 해시를 확인한다. 편집기에서만 실행할 때는 이 단계 후 game/project.godot을 열고 F5를 누른다.
+
+## 렌더링과 구역 전환
+
+- interior.gd는 가구와 거리 소품을 모양별 MultiMesh로 묶는다. 가림 처리가 필요한 그룹 경계와 구역 생성 끝에 flush_geometry를 호출하고 발광 창문은 별도로 둔다.
+- NPC 모델 캐시는 역할 두 개만 보관한다. 마지막 NPC 입장 45초 후 참조를 해제하며 화면에 남은 인물의 골격은 각 인스턴스가 관리한다.
+- 설정의 3D 절전은 기본 꺼짐이다. 활성화하면 이동 화면 최대 30fps와 햇빛 그림자 끄기를 적용한다. 실습 대기 15fps, 비활성 5fps 정책은 그대로 유지한다.
 
 ## 기록과 호환성
 

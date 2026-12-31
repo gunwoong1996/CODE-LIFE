@@ -28,7 +28,13 @@ var elevation=.49
 var blockers=[]
 var last_view=[]
 
+# Flush before and after each cutaway so the camera can hide it independently.
+func start_group():
+	flush_geometry()
+	return get_child_count()
+
 func register_group(first,bounds):
+	flush_geometry()
 	var group=Node3D.new()
 	var end=get_child_count()
 	add_child(group)
@@ -55,8 +61,42 @@ func relative_motion(dir):
 
 var distance=1.
 
-func piece(x,y,z,w,h,d,c,kind="box"):
-	return game.part(self,Vector3(x,y,z),Vector3(w,h,d),c,kind)
+var batches={}
+var tint_material=StandardMaterial3D.new()
+
+func piece(x,y,z,w,h,d,c,kind="box",rotation=Basis.IDENTITY):
+	# Window lights use the shared emissive material controlled by the time of day.
+	if c=="ffe49a":
+		game.part(self,Vector3(x,y,z),Vector3(w,h,d),c,kind)
+		return
+	if not batches.has(kind): batches[kind]=[]
+	var matrix=Transform3D(rotation*Basis.from_scale(Vector3(w,h,d)),Vector3(x,y,z))
+	batches[kind].append([matrix,Color(c)])
+
+func flush_geometry():
+	for kind in batches:
+		var batch=MultiMesh.new()
+		batch.transform_format=MultiMesh.TRANSFORM_3D
+		batch.use_colors=true
+		match kind:
+			"box": batch.mesh=game.cube
+			"ball": batch.mesh=game.orb
+			_:
+				var pole=CylinderMesh.new()
+				pole.height=1
+				pole.radial_segments=8
+				if kind=="cone": pole.top_radius=0
+				batch.mesh=pole
+		var entries=batches[kind]
+		batch.instance_count=entries.size()
+		for i in entries.size():
+			batch.set_instance_transform(i,entries[i][0])
+			batch.set_instance_color(i,entries[i][1])
+		var group=MultiMeshInstance3D.new()
+		group.multimesh=batch
+		group.material_override=tint_material
+		add_child(group)
+	batches.clear()
 
 func solid(x,z,w,d):
 	walls.append(Rect2(x-w*.5-.26,z-d*.5-.26,w+.52,d+.52))
@@ -103,8 +143,8 @@ func fern(x,z):
 	piece(x,.56,z,.7,.12,.7,HONEY,"pole")
 	for i in 9:
 		var a=i*2.4
-		var leaf=piece(x+.28*cos(a),.95+.17*cos(i),z+.28*sin(a),.29,1.05,.24,["387860","78af57","519341"][i%3],"ball")
-		leaf.quaternion=Quaternion(Vector3.UP,Vector3(cos(a),1.2,sin(a)).normalized())
+		var tilt=Basis(Quaternion(Vector3.UP,Vector3(cos(a),1.2,sin(a)).normalized()))
+		piece(x+.28*cos(a),.95+.17*cos(i),z+.28*sin(a),.29,1.05,.24,["387860","78af57","519341"][i%3],"ball",tilt)
 	solid(x,z,.65,.65)
 
 func bookcase(x):
@@ -143,6 +183,9 @@ func desk(x,z,pc):
 
 func build(owner_game,place):
 	game=owner_game
+	tint_material.vertex_color_use_as_albedo=true
+	tint_material.diffuse_mode=BaseMaterial3D.DIFFUSE_TOON
+	tint_material.specular_mode=BaseMaterial3D.SPECULAR_DISABLED
 	zone=place
 	position.y=FLOOR
 	saved_far=game.camera.far
@@ -159,6 +202,7 @@ func build(owner_game,place):
 	game.hero.rotation.y=0.
 	if zone=="street":
 		District.street(self)
+		flush_geometry()
 		game.hero.position=position+Vector3(-2.38,0,6)
 		follow()
 		return
@@ -223,12 +267,15 @@ func build(owner_game,place):
 			board.modulate=Color("ffdc88")
 		for x in [-3.86,-.95,1.96]: desk(x,-.54,zone=="lab")
 		visitor(zone=="class")
+	flush_geometry()
 	follow()
 
 func visitor(professor):
 	actor=preload("res://scripts/student_rig.gd").new()
 	add_child(actor)
-	actor.bind_student(load("res://models/student.glb").instantiate(),"professor" if professor else "yuna")
+	var role="professor" if professor else "yuna"
+	actor.bind_student(null,role,game.npc_meshes)
+	game.npc_timeout.start()
 	actor.uniform(2 if professor else 1)
 	actor.lighting(game.sun)
 	actor.scale=Vector3.ONE*(1.09 if professor else .96)

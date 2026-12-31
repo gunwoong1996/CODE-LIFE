@@ -6,6 +6,7 @@ var name_box
 var selected=0
 var options=[]
 var dialog
+var portrait
 var speaker
 var room
 var popup
@@ -76,6 +77,7 @@ func setup(game):
 
 func leave():
 	if room:
+		room.hide()
 		room.restore()
 		room.queue_free()
 		room=null
@@ -129,17 +131,22 @@ func open(place):
 		host.hero.rotation.y=PI
 	room.follow()
 	var names={"street":"대학가 거리","lobby":"공학관 1층 로비","home":"자취방","hall":"공학관 2층 복도","class":"강의실","lab":"컴퓨터 실습실"}
-	var tag=host.panel(self,26,24,342,88)
+	var tag=host.panel(self,26,24,342,101)
+	host.skin.bar(tag,18,84,305).value=host.passed(host.chapter())
 	host.words(tag,names[room.zone]+"    /    "+["아침","오후","저녁"][host.period],18,8,306,20).modulate=Color("ffdf94")
 	host.words(tag,"%d일차   ·   %s   /   실습 %d of 6" % [host.chapter()+1,host.levels[host.chapter()],host.passed(host.chapter())],18,43,302,16)
 	host.button(self,"광장으로   Esc",1052,26,200,leave)
 	prompt=host.button(self,"WASD 이동     ·     Tab 실습",381,639,518,interact)
 	replies.clear()
 	popup=host.panel(self,112,411,1056,263)
-	speaker=host.words(popup,"",32,16,745,20)
+	popup.get_theme_stylebox("panel").bg_color=Color("0d2233fa")
+	portrait=host.skin.badge(popup,"letter",53,37,1.33)
+	host.skin.rule(popup,32,69,990,1)
+	speaker=host.words(popup,"",92,19,745,20)
 	speaker.modulate=Color("ffce7c")
-	dialog=host.words(popup,"",32,66,985,21)
-	dialog.size.y=94
+	dialog=host.words(popup,"",33,78,985,20)
+	dialog.size.y=91
+	dialog.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	dialog.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	host.button(popup,"닫기    F",865,12,160,dismiss)
 	replies.append(host.button(popup,"축제 준비 이야기    1",32,184,306,answer.bind(0)))
@@ -160,7 +167,11 @@ func resume():
 	room.follow()
 
 func show_message(title,text):
-	for reply in replies: reply.visible=false
+	portrait.kind="letter"
+	portrait.queue_redraw()
+	for reply in replies:
+		reply.visible=false
+		host.skin.decorate(reply,"plain")
 	popup.position.y=491
 	popup.size.y=183
 	speaker.text=title
@@ -183,6 +194,8 @@ func story():
 	elif host.period==1:
 		greeting="벌써 오후네. "+greeting
 	show_message(title,greeting)
+	portrait.kind="professor" if professor else "yuna"
+	portrait.queue_redraw()
 	popup.position.y=411
 	popup.size.y=263
 	for reply in replies: reply.show()
@@ -194,6 +207,7 @@ func exam_count():
 	return count
 
 func answer(index):
+	for i in replies.size(): host.skin.decorate(replies[i],"selected" if index==i else "plain")
 	var unit=host.chapter()
 	if index==2:
 		story()
@@ -278,7 +292,8 @@ func student_card():
 	host.hero.rotation.y=PI+.10
 	host.preview_camera()
 	var card=host.panel(self,70,95,538,532)
-	host.words(card,"CODE LIFE     /     학생증",39,30,456,24).modulate=Color("ffdc92")
+	host.skin.badge(card,"card",55,46,1.4)
+	host.words(card,"CODE LIFE     /     학생증",88,30,400,24).modulate=Color("ffdc92")
 	host.words(card,"컴퓨터공학과    ·    1학기",40,79,448,18)
 	name_box=host.ui(card,LineEdit.new(),40,142,456,58,22)
 	name_box.max_length=12
@@ -291,12 +306,13 @@ func student_card():
 	choose(host.profile.style)
 	notice=host.words(card,"학생 정보는 저장 파일에 함께 기록돼요.",40,342,460,17)
 	host.button(card,"광장으로   Esc",40,420,190,leave)
-	host.button(card,"입학하기" if host.profile.student.is_empty() else "학생증 저장",244,420,252,register_student)
+	host.skin.decorate(host.button(card,"입학하기" if host.profile.student.is_empty() else "학생증 저장",244,420,252,register_student),"primary")
 
 func choose(index):
 	selected=index
 	host.rig.uniform(index)
 	for i in 3:
+		host.skin.decorate(options[i],"selected" if selected==i else "plain")
 		options[i].text=("✓  " if selected==i else "")+["바다","단풍","제비꽃"][i]
 
 func register_student():

@@ -4,6 +4,14 @@ var hero = Node3D.new()
 var body = Node3D.new()
 var camera = Camera3D.new()
 
+const VERSION="v0.6.9"
+var skin=preload("res://scripts/study_ui.gd").new()
+var hud_bar
+var welcome_bar
+var result_title
+var cursor_status
+var npc_meshes={}
+var npc_timeout=Timer.new()
 var mats = {}
 var orb=SphereMesh.new()
 var cube=BoxMesh.new()
@@ -60,6 +68,10 @@ func block(x,y,z,w,h,d,c,k="box"):
 
 func _ready():
 	seed(82)
+	add_child(npc_timeout)
+	npc_timeout.one_shot=true
+	npc_timeout.wait_time=45.
+	npc_timeout.timeout.connect(func(): npc_meshes.clear())
 	orb.radial_segments=12
 	orb.rings=7
 	font.font_names = PackedStringArray(["Malgun Gothic","맑은 고딕"])
@@ -149,21 +161,22 @@ func opening():
 	words(welcome,"나의 첫 코딩 캠퍼스",81,280,490,26)
 	banner=words(welcome,"",82,361,505,18)
 	banner.modulate=Color("b5efe2")
+	welcome_bar=skin.bar(welcome,82,402,356,5)
 	refresh_banner()
 	var main=button(welcome,"실습 시작     ·     Tab",80,418,360,begin.bind(true))
 	main.size.y=62
 	main.get_child(-1).position=Vector2(41,31)
 	main.get_child(-1).scale=Vector2.ONE*1.35
-	main.get_theme_stylebox("normal").bg_color=Color("117969")
-	main.get_theme_stylebox("normal").border_color=ink
+	skin.decorate(main,"primary")
 	main.add_theme_font_size_override("font_size",22)
 	button(welcome,"캠퍼스   Enter",80,496,204,begin.bind(false))
 	button(welcome,"설정   Esc",296,496,144,preferences.open)
-	words(welcome,"CODE LIFE     /     v0.6.7",81,638,380,15).modulate=Color("b2c9d5")
+	words(welcome,"CODE LIFE     /     "+VERSION,81,638,380,15).modulate=Color("b2c9d5")
 	preview_camera()
 
 func refresh_banner():
 	if is_instance_valid(banner):
+		if welcome_bar: welcome_bar.value=passed(chapter())
 		banner.text="%d일차    ·    %s     /     %s" % [chapter()+1,levels[chapter()],tasks[stage][0]]
 
 func preview_camera():
@@ -540,9 +553,9 @@ func _process(dt):
 	var fps=60
 	if dormant: fps=5
 	elif reading and Time.get_ticks_msec()>active_until: fps=15
-	elif welcome.visible and not reading: fps=30
+	elif not reading and (welcome.visible or preferences.values.economy): fps=30
 	if Engine.max_fps!=fps: Engine.max_fps=fps
-	var suspend=lesson.visible or dormant
+	var suspend=lesson.visible or dormant or preferences.visible or transcript.visible
 	if get_viewport().disable_3d!=suspend: get_viewport().disable_3d=suspend
 	if reading or dormant: return
 	tick+=dt
@@ -591,10 +604,12 @@ func ui(parent,node,x,y,w,h,sz=18):
 func panel(parent,x,y,w,h):
 	var n=ui(parent,Panel.new(),x,y,w,h)
 	var style=StyleBoxFlat.new()
-	style.bg_color=Color("112738ef")
+	style.bg_color=Color("102536f5")
+	style.shadow_color=Color("0717224a")
+	style.shadow_size=5
 	style.set_corner_radius_all(14)
 	style.set_border_width_all(1)
-	style.border_color=Color("cab582")
+	style.border_color=Color("4d6972")
 	n.add_theme_stylebox_override("panel",style)
 	return n
 
@@ -607,25 +622,17 @@ func button(parent,msg,x,y,w,action):
 	var n=ui(parent,Button.new(),x,y,w,48)
 	n.text=msg
 	if parent==welcome or parent==hud:
-		var icon=preload("res://scripts/menu_icon.gd").new()
-		icon.kind="gear" if action==preferences.open else ("book" if action==show_roster else ("gate" if w==204 else "code"))
-		n.add_child(icon)
-		icon.position=Vector2(25,24)
+		var kind="code"
+		if action==preferences.open: kind="gear"
+		elif action==show_roster: kind="book"
+		elif w==204: kind="gate"
+		elif msg.begins_with("자취방"): kind="home"
+		elif msg=="학생증": kind="card"
+		skin.badge(n,kind,23,24)
 		n.text="     "+msg
 	n.focus_mode=Control.FOCUS_NONE
 	n.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
-	for state in ["normal","hover","pressed"]:
-		var style=StyleBoxFlat.new()
-		style.bg_color=Color("105464" if state=="normal" else ("21766d" if state=="hover" else "0d414a"))
-		style.border_color=Color("83cbb6" if state=="normal" else "ffe5a5")
-		style.set_border_width_all(1)
-		style.set_corner_radius_all(18)
-		style.corner_radius_top_left=4
-		style.corner_radius_bottom_right=4
-		style.border_width_bottom=3
-		style.shadow_color=Color("02183155")
-		style.shadow_size=3
-		n.add_theme_stylebox_override(state,style)
+	skin.decorate(n)
 	n.pressed.connect(action)
 	return n
 
@@ -867,10 +874,11 @@ func roster():
 	points_label=words(sheet,"",36,77,820,18)
 	for i in 5:
 		var row=panel(sheet,32,132+i*76,848,66)
-		var caption=words(row,"",18,16,420,18)
+		var caption=words(row,"",18,16,292,18)
+		var progress=skin.bar(row,307,29,121,8)
 		var attend=button(row,"실습",456,9,165,enroll.bind(i,false))
 		var exam=button(row,"시험",635,9,193,enroll.bind(i,true))
-		rows.append([caption,attend,exam])
+		rows.append([caption,attend,exam,progress,row])
 	words(sheet,"실습 6개를 마치면 단원 시험이 열려요. 재도전 횟수에는 제한이 없어요.",36,524,850,16)
 	transcript.hide()
 
@@ -891,12 +899,16 @@ func refresh_roster():
 		if done: tests+=1
 		rows[i][0].text="%d일차     %s     ·     실습 %d / 6" % [i+1,levels[i],count]
 		rows[i][1].text="복습" if count==6 else "이어서 풀기"
+		rows[i][3].value=count
+		rows[i][4].get_theme_stylebox("panel").border_color=Color("ffd393" if chapter()==i else "375360")
+		skin.decorate(rows[i][1],"primary" if chapter()==i else "plain")
 		rows[i][1].disabled=i>0 and passed(i-1)<6
 		rows[i][2].disabled=count<6
 		rows[i][2].text="✓ 통과   ·   재도전" if done else ("시험 보기" if count==6 else "시험 잠김")
 	var xp=total*10+tests*40
 	var rank="학기 수료" if tests==5 else "Lv. %d" % (1+int(xp/100.0))
 	points_label.text="%s      %d XP      /      실습 %d / 30      ·      시험 %d / 5" % [rank,xp,total,tests]
+	hud_bar.value=passed(chapter())
 	period=2 if completed.has(30+chapter()) else (1 if passed(chapter())>=3 else 0)
 	goal.text="%s   ·   %s   ·   %d XP" % [["아침","오후","저녁"][period],rank,xp]
 	rig.uniform(profile.style)
@@ -981,6 +993,7 @@ func save_progress():
 	var temp=save_path+".tmp"
 	var ok=config.save(temp)==OK and DirAccess.rename_absolute(ProjectSettings.globalize_path(temp),ProjectSettings.globalize_path(save_path))==OK
 	save_note.text="자동 저장됨" if ok else "저장 실패"
+	save_note.modulate=Color("9de3c5" if ok else "ff987a")
 	return ok
 
 func interface():
@@ -992,20 +1005,29 @@ func interface():
 	if not testing: load_progress()
 	hud=CanvasLayer.new()
 	add_child(hud)
-	var card=panel(hud,26,26,338,100)
-	campus_status=words(card,"CODE LIFE    /    PYTHON",20,10,300,16)
-	campus_status.modulate=Color("ffda87")
-	goal=words(card,"",20,48,310,21)
-	button(hud,"자취방   H",1030,208,220,life.open.bind("home"))
-	button(hud,"학생증",1030,268,220,life.open.bind("profile"))
-	button(hud,"설정   Esc",1030,148,220,preferences.open)
-	button(hud,"시간표   /   성적",1030,88,220,show_roster)
-	button(hud,"Tab    이어서 실습",1030,28,220,toggle)
+	var card=panel(hud,24,23,318,105)
+	skin.badge(card,"book",32,32,1.15)
+	campus_status=words(card,"",57,14,255,17)
+	campus_status.modulate=Color("ffe0a2")
+	goal=words(card,"",21,49,280,17)
+	hud_bar=skin.bar(card,21,87,276)
+	skin.decorate(button(hud,"실습   Tab",1056,23,200,toggle),"primary")
+	button(hud,"시간표",517,23,122,show_roster)
+	button(hud,"자취방 H",647,23,132,life.open.bind("home"))
+	button(hud,"학생증",787,23,122,life.open.bind("profile"))
+	button(hud,"설정   Esc",917,23,131,preferences.open)
 	prompt=words(panel(hud,330,634,620,56),"",0,10,620,17)
 	prompt.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	lesson=CanvasLayer.new()
 	add_child(lesson)
+	var backdrop=ColorRect.new()
+	backdrop.color=Color("081827")
+	lesson.add_child(backdrop)
+	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var bg=panel(lesson,32,26,1216,668)
+	skin.rule(bg,24,73,1168,1)
+	skin.rule(bg,384,90,1,550)
+	skin.rule(bg,29,95,4,23,"ffc783")
 	bg.get_theme_stylebox("panel").bg_color=Color("102232fa")
 	title=words(bg,"",30,18,550,21)
 	title.modulate=Color("ffda87")
@@ -1013,23 +1035,34 @@ func interface():
 	button(bg,"설정",736,12,126,preferences.open)
 	button(bg,"시간표",878,12,140,show_roster)
 	button(bg,"Esc   돌아가기",1034,12,150,toggle)
-	hint=words(bg,"",30,84,342,23)
+	hint=words(bg,"",45,89,320,23)
 	guide=words(bg,"",30,137,338,18)
 	guide.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	guide.size.y=134
+	guide.vertical_alignment=VERTICAL_ALIGNMENT_TOP
 	var target=panel(bg,28,277,342,150)
+	target.get_theme_stylebox("panel").bg_color=Color("0a1c2c")
+	skin.rule(target,18,43,306,1)
 	words(target,"목표 출력",17,8,270,16).modulate=Color("75e7c8")
-	tip=words(target,"",17,47,300,19)
+	tip=words(target,"",17,51,305,19)
+	tip.size.y=86
+	tip.vertical_alignment=VERTICAL_ALIGNMENT_TOP
 	help_buttons.append(button(bg,"힌트",28,444,152,func(): show_tip(false)))
 	help_buttons.append(button(bg,"풀이 보기",191,444,178,func(): show_tip(true)))
 	previous=button(bg,"← 이전",28,594,132,backward)
 	next_button=button(bg,"다음 문제  →",174,594,195,forward)
-	header=words(bg,"main.py     /     Python 3.13     ·     기초 문법 실습",403,76,720,16)
+	skin.badge(bg,"code",414,96)
+	header=words(bg,"",437,79,525,16)
+	cursor_status=words(bg,"",972,79,208,15)
+	cursor_status.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	cursor_status.modulate=Color("9bc2ce")
 	editor=ui(bg,CodeEdit.new(),400,117,784,286,23)
 	var mono=SystemFont.new()
 	mono.font_names=PackedStringArray(["Consolas"])
 	mono.fallbacks=[font]
 	editor.add_theme_font_override("font",mono)
+	tip.add_theme_font_override("font",mono)
+	editor.caret_changed.connect(update_cursor)
 	var surface=StyleBoxFlat.new()
 	surface.bg_color=Color("091829")
 	surface.border_color=Color("426579")
@@ -1067,15 +1100,16 @@ func interface():
 	colors.number_color=Color("ffca83")
 	editor.syntax_highlighter=colors
 	editor.text_changed.connect(changed)
-	words(bg,"실행 결과   /   도움말",401,412,390,16).modulate=Color("75e7c8")
+	result_title=words(bg,"",402,412,700,17)
 	panel(bg,400,452,784,131).get_theme_stylebox("panel").border_color=Color("395367")
 	output=ui(bg,RichTextLabel.new(),416,460,752,116)
 	output.add_theme_font_override("normal_font",font)
 	output.add_theme_font_size_override("normal_font_size",18)
 	output.selection_enabled=true
-	button(bg,"코드 초기화",400,594,160,func(): drafts.erase(stage); positions.erase(stage); question(); save_progress())
+	skin.decorate(button(bg,"코드 초기화",400,594,160,reset_code),"quiet")
 	button(bg,"실행",760,594,132,func(): submit(false))
 	send_button=button(bg,"제출    Ctrl + Enter",906,594,278,submit)
+	skin.decorate(send_button,"primary")
 	add_child(preferences)
 	preferences.setup(self)
 	roster()
@@ -1092,11 +1126,36 @@ func toggle():
 		save_progress()
 		if life.back_to!="": life.resume()
 
+func reset_code():
+	commit_input()
+	if editor.text==tasks[stage][2]:
+		editor.grab_focus()
+		return
+	editor.begin_complex_operation()
+	editor.select_all()
+	editor.delete_selection()
+	editor.insert_text_at_caret(tasks[stage][2])
+	editor.end_complex_operation()
+	place_cursor(false)
+	editor.grab_focus()
+	save_progress()
+	result_state.call_deferred("초기화 완료   ·   Ctrl + Z로 되돌리기")
+
+func update_cursor():
+	cursor_status.text="%d행    %d열" % [editor.get_caret_line()+1,editor.get_caret_column()+1]
+
+func result_state(text,color="85dece"):
+	result_title.text=text
+	result_title.modulate=Color(color)
+	output.scroll_to_line(0)
+
 func show_tip(solution):
-	output.text=("풀이 예시\n"+tasks[stage][4]) if solution else ("힌트   ·   "+tasks[stage][3])
+	result_state("풀이 예시" if solution else "힌트","ffda87")
+	output.text=tasks[stage][4] if solution else tasks[stage][3]
 	editor.grab_focus()
 
 func changed():
+	result_state("실행 결과")
 	output.text=""
 	save_note.text="저장 중…"
 	save_delay.start()
@@ -1127,6 +1186,20 @@ func update_progress():
 	next_button.text="성적 보기" if exam or stage==29 else "다음 문제  →"
 	next_button.disabled=not completed.has(stage)
 
+func place_cursor(restore):
+	var last=editor.get_line_count()-1
+	var line=editor.get_line(last)
+	var col=line.length()
+	for pair in ['""',"''","()"," )"]:
+		if line.contains(pair): col=line.rfind(pair)+1; break
+	if restore and positions.has(stage):
+		last=clampi(positions[stage].y,0,last)
+		col=clampi(positions[stage].x,0,editor.get_line(last).length())
+	editor.set_caret_line(last)
+	editor.set_caret_column(col)
+	update_cursor()
+	result_state("실행 결과")
+
 func question():
 	var task=tasks[stage]
 	hint.text=task[0]
@@ -1135,16 +1208,7 @@ func question():
 	editor.deselect()
 	editor.text=drafts.get(stage,task[2])
 	editor.clear_undo_history()
-	var last=editor.get_line_count()-1
-	var line=editor.get_line(last)
-	var col=line.length()
-	for pair in ['""',"''","()"," )"]:
-		if line.contains(pair): col=line.rfind(pair)+1; break
-	if positions.has(stage):
-		last=clampi(positions[stage].y,0,last)
-		col=clampi(positions[stage].x,0,editor.get_line(last).length())
-	editor.set_caret_line(last)
-	editor.set_caret_column(col)
+	place_cursor(true)
 	if lesson.visible: editor.grab_focus.call_deferred()
 	output.text="단원 시험    ·    다시 풀어도 감점은 없어요." if stage>=30 else "코드를 직접 써 보세요. 막히면 힌트를 열어 보세요."
 	update_progress()
@@ -1165,26 +1229,32 @@ func submit(grade=true):
 	editor.grab_focus()
 	var result=evaluate(editor.text)
 	if result.has("error"):
+		result_state("실행 오류","ffad9b")
 		output.text=result.error
 		return
+	result_state("실행 결과")
 	output.text=result.text if result.text!="" else "출력이 없어요. print를 사용해 보세요."
 	if not grade: return
 	if result.text!=tasks[stage][5]:
+		result_state("목표 출력과 달라요","ffcc85")
 		output.text="내 출력\n"+result.text+"\n왼쪽 목표와 글자, 공백, 줄바꿈을 비교하세요."
 		return
 	for tag in tasks[stage][6].split(" ",false):
 		if tag not in result.tags:
+			result_state("필수 문법 확인","ffcc85")
 			output.text="출력은 맞았어요! 이번엔 문제에서 요청한 방법을 써 보세요.\n"+(tasks[stage][3] if stage<30 else "")
 			return
 	var reward=0 if completed.has(stage) else (40 if stage>=30 else 10)
 	completed[stage]=true
 	save_progress()
 	update_progress()
+	result_state("정답   ·   다음 단계로 이동할 수 있어요")
 	output.text=result.text+"\n정답!   "+("+%d XP" % reward if reward else "복습 완료")
 	if stage>=30: output.text+="    ·    성적 보기에서 다음 수업을 골라 보세요."
 	elif stage%6==5: output.text+="    ·    시간표에서 단원 시험을 볼 수 있어요."
 
 func capture_test(name):
+	if DisplayServer.get_name()=="headless": return
 	var folder=ProjectSettings.globalize_path("user://checks")
 	DirAccess.make_dir_recursive_absolute(folder)
 	get_viewport().get_texture().get_image().save_png(folder.path_join(name))
@@ -1472,6 +1542,16 @@ func verify_life():
 	await get_tree().process_frame
 	await get_tree().process_frame
 	ok=ok and Engine.max_fps==60 and lesson.visible
+	var draft='print("되돌리기")'
+	editor.text=draft
+	reset_code()
+	await get_tree().process_frame
+	var undo_ok=editor.text==tasks[0][2] and editor.get_caret_column()==7
+	editor.undo()
+	await get_tree().process_frame
+	undo_ok=undo_ok and editor.text==draft
+	print("UNDO ",undo_ok)
+	ok=ok and undo_ok
 	active_until=0
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -1486,6 +1566,17 @@ func verify_life():
 	await get_tree().process_frame
 	await get_tree().process_frame
 	ok=ok and not get_viewport().disable_3d and Engine.max_fps==60
+	preferences.change("economy",0)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var eco=Engine.max_fps==30 and not sun.shadow_enabled
+	preferences.change("economy",0)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	eco=eco and Engine.max_fps==60 and sun.shadow_enabled
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(preferences.path))
+	print("ECO ",eco)
+	ok=ok and eco
 	life.open("profile")
 	life.choose(1)
 	life.leave()
@@ -1513,6 +1604,27 @@ func verify_life():
 	var dusk=mats["ffe49a"].emission_enabled and life.room.blockers.size()>10
 	life.leave()
 	print("STORY ",finale," DUSK ",dusk)
+	var cache_ok=npc_meshes.size()==2
+	var count_before=0
+	for cycle in 3:
+		for place in ["street","home","class","lab"]:
+			life.open(place)
+			await get_tree().process_frame
+			await get_tree().process_frame
+			if place=="street":
+				cache_ok=cache_ok and life.room.find_children("*","GeometryInstance3D",true,false).size()<100
+			if place=="lab":
+				cache_ok=cache_ok and life.room.actor.get_child(0).mesh==npc_meshes["yuna"][0]
+			life.leave()
+		await get_tree().process_frame
+		await get_tree().process_frame
+		if cycle==0: count_before=get_tree().get_node_count()
+		else: cache_ok=cache_ok and count_before==get_tree().get_node_count()
+	npc_timeout.start(.025)
+	await get_tree().create_timer(.12).timeout
+	cache_ok=cache_ok and npc_meshes.is_empty()
+	print("CACHE ",cache_ok," nodes ",count_before)
+	ok=ok and cache_ok
 	ok=ok and finale and dusk
 	print("LIFE ",ok," completed=",completed.size())
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
