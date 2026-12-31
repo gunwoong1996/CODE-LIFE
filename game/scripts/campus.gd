@@ -3,7 +3,7 @@ extends Node3D
 var hero = Node3D.new()
 var body = Node3D.new()
 var camera = Camera3D.new()
-var limbs = []
+
 var mats = {}
 var obstacles = []
 var yaw = -0.27
@@ -59,20 +59,21 @@ func _ready():
 	var env = Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky=Sky.new()
-	var sky=ProceduralSkyMaterial.new()
-	sky.sky_top_color=Color("2080d9")
-	sky.sky_horizon_color=Color("a6e3ff")
-	sky.sky_curve=0.23
+	var sky=ShaderMaterial.new()
+	sky.shader=preload("res://shaders/clouds.gdshader")
+	env.sky.process_mode=Sky.PROCESS_MODE_REALTIME
+	env.sky.radiance_size=Sky.RADIANCE_SIZE_32
 	env.sky.sky_material=sky
 	env.background_color = Color("77caff")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("d6e5ff")
 	env.ambient_light_energy = 0.47
 	env.fog_enabled=true
+	env.fog_sky_affect=.12
 	env.fog_density=0.009
 	env.fog_light_color=Color("b1e2ff")
 	get_viewport().world_3d.environment=env
-	add_child(clouds)
+
 	add_child(sun)
 	sun.rotation_degrees=Vector3(-49,-34,0)
 	sun.light_energy=0.29
@@ -80,6 +81,8 @@ func _ready():
 	sun.directional_shadow_max_distance=42
 	sun.light_color=Color("fff2d5")
 	campus()
+	arcade()
+	batch_scenery()
 	student()
 	add_child(camera)
 	camera.fov=58
@@ -94,7 +97,7 @@ func _ready():
 
 var welcome=CanvasLayer.new()
 var sun=DirectionalLight3D.new()
-var clouds=Node3D.new()
+
 var motes=[]
 var banner
 
@@ -102,7 +105,7 @@ func opening():
 	add_child(welcome)
 	welcome.layer=3
 	hud.hide()
-	hero.rotation.y=PI+.24
+	hero.rotation.y=PI+.10
 	var veil=TextureRect.new()
 	welcome.add_child(veil)
 	veil.size=Vector2(1280,720)
@@ -139,10 +142,14 @@ func opening():
 	refresh_banner()
 	var main=button(welcome,"실습 시작     ·     Tab",80,418,360,begin.bind(true))
 	main.size.y=62
+	main.get_child(-1).position=Vector2(41,31)
+	main.get_child(-1).scale=Vector2.ONE*1.35
+	main.get_theme_stylebox("normal").bg_color=Color("117969")
+	main.get_theme_stylebox("normal").border_color=ink
 	main.add_theme_font_size_override("font_size",22)
 	button(welcome,"캠퍼스   Enter",80,496,204,begin.bind(false))
 	button(welcome,"설정   Esc",296,496,144,preferences.open)
-	words(welcome,"CODE LIFE     /     v0.5.0",81,638,380,15).modulate=Color("b2c9d5")
+	words(welcome,"CODE LIFE     /     v0.5.8",81,638,380,15).modulate=Color("b2c9d5")
 	preview_camera()
 
 func refresh_banner():
@@ -150,8 +157,8 @@ func refresh_banner():
 		banner.text="%d일차    ·    %s     /     %s" % [chapter()+1,levels[chapter()],tasks[stage][0]]
 
 func preview_camera():
-	camera.position=hero.position+Vector3(-.14,1.26,2.51)
-	camera.look_at(hero.position+Vector3(-1.04,.999,0))
+	camera.position=hero.position+Vector3(.45,1.26,2.54)
+	camera.look_at(hero.position+Vector3(-1.0,.999,.16))
 
 func begin(study):
 	welcome.hide()
@@ -217,7 +224,7 @@ func courtyard():
 		motes.append(petal)
 
 func breeze(dt):
-	clouds.rotation.y+=dt*.012
+
 	for i in motes.size():
 		var p=motes[i]
 		p.position.y=wrapf(p.position.y-dt*(.39+.17*sin(i)),.07,6.4)
@@ -252,6 +259,7 @@ func foliage():
 		batch.set_instance_color(i,c)
 	var n=MultiMeshInstance3D.new()
 	n.multimesh=batch
+	n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(n)
 
 func cobbles():
@@ -284,7 +292,12 @@ void fragment(){
 
 func campus():
 	meadow()
-	block(0,-0.65,0,26,1.25,26,"91c457")
+	var wash=ShaderMaterial.new()
+	wash.shader=preload("res://shaders/wash.gdshader")
+	block(0,-.65,0,26,1.25,26,"91c457").material_override=wash
+	for i in 28:
+		var a=i*TAU/28
+		block(18*cos(a),-1,18*sin(a),12,5+2*sin(7*a),12,"91c457","ball").material_override=wash
 	block(0,-2,0,260,0.1,260,"46add0")
 	for i in 46:
 		var a=i*2.4
@@ -292,9 +305,6 @@ func campus():
 		var z=sin(a)
 		block(x*63,-6,z*63,randf_range(30,44),randf_range(23,42),29,"668db6","ball")
 		block(x*48,-6,z*48,25,randf_range(13,24),25,["578fa0","558f95"].pick_random(),"ball")
-		if i%3==0:
-			for j in 6:
-				block(x*48+j*2.6,11+sin(j)*1.6,z*48,10,5.5,8,"fffefa","ball").reparent(clouds,false)
 	for i in 100:
 		var a=i*2.4
 		var h=randf_range(2,6)
@@ -378,78 +388,70 @@ func campus():
 	mats["ffca36"].emission_enabled=true
 	mats["ffca36"].emission=Color("ffb400")
 
-var head
-var eyes
-var phase=0.0
-var stride=0.0
-var outline=ShaderMaterial.new()
-
-func model(path):
-	var root=load(path).instantiate()
-	add_child(root)
-	for node in root.find_children("*","MeshInstance3D",true,false):
-		for i in node.mesh.get_surface_count():
-			var mat=node.mesh.surface_get_material(i)
-			mat.diffuse_mode=BaseMaterial3D.DIFFUSE_TOON
-			mat.specular_mode=BaseMaterial3D.SPECULAR_DISABLED
-			if path.ends_with("student.glb") and mat.albedo_color.g < 0.7: mat.next_pass=outline
-	return root
+var rig=preload("res://scripts/student_rig.gd").new()
 
 func student():
-	outline.shader=Shader.new()
-	outline.shader.code="""shader_type spatial;
-render_mode cull_front,unshaded;
-void vertex(){VERTEX+=NORMAL*0.0028;}
-void fragment(){ALBEDO=vec3(0.038,0.021,0.033);}"""
-	model("res://models/academy.glb")
-	var rig=model("res://models/student.glb")
+	add_child(preload("res://models/academy.glb").instantiate())
 	add_child(hero)
-	hero.position.z=6
-	hero.position.x=-1.65
+	hero.position=Vector3(-1.65,0,6)
 	hero.add_child(body)
-	rig.find_child("CL_torso",true,false).reparent(body,false)
-	head=rig.find_child("CL_head",true,false)
-	eyes=rig.find_child("CL_eyes",true,false)
-	head.reparent(body,false)
-	eyes.reparent(head,false)
-	head.position.y=1.53
-	for s in [-1,1]:
-		for leg in [true,false]:
-			var upper=rig.find_child("CL_thigh" if leg else "CL_arm",true,false).duplicate()
-			var lower=rig.find_child("CL_shin" if leg else "CL_forearm",true,false).duplicate()
-			body.add_child(upper)
-			upper.add_child(lower)
-			upper.position=Vector3(s*(0.101 if leg else 0.213),0.815 if leg else 1.232,0)
-			lower.position.y=-0.404 if leg else -0.30
-			limbs.append([upper,lower])
-	rig.queue_free()
+	body.add_child(rig)
+	rig.bind_student(preload("res://models/student.glb").instantiate())
+	rig.lighting(sun)
 
 func animate(dt,moving,run):
-	stride=move_toward(stride,moving,dt*7)
-	phase+=dt*(13.2 if run else 9.4)*stride
-	var wave=sin(phase)*stride
-	for i in 4:
-		var sign_side=-1 if i<2 else 1
-		var step=wave*sign_side
-		var leg=i%2==0
-		var bend=max(0.0,sign_side*cos(phase))*stride
-		var first=limbs[i][0]
-		var second=limbs[i][1]
-		if leg:
-			first.rotation.x=step*(0.81 if run else 0.52)+bend*0.31
-			second.rotation.x=-bend*(1.35 if run else 0.79)
-		else:
-			first.rotation.z=sign_side*(.155+.028*cos(tick*2)+.035*stride)
-			first.rotation.x=-step*0.60-0.24*stride-.084+.035*sin(tick*1.5)
-			second.rotation.x=0.22+stride*(0.91 if run else 0.38)
-	body.position.y=0.011+(.087 if run else .047)*wave*wave+.005*sin(tick*2.7)
-	body.position.x=.024*wave+.007*sin(tick*1.7)*(1-stride)
-	body.rotation.z=.028*wave+.012*sin(tick*1.7)*(1-stride)
-	body.rotation.x=-stride*(0.12 if run else 0.035)
-	body.rotation.y=wave*.115+.035*sin(tick*1.33)*(1-stride)
-	head.rotation.y=0.13*sin(tick*1.45)*(1-stride)
-	head.rotation.x=.025*sin(tick*2)+stride*.054
-	eyes.visible=fmod(tick,3.71)>0.12
+	rig.walk(dt,moving,run,tick)
+
+func batch_scenery():
+	var groups={}
+	for node in get_children():
+		if not node is MeshInstance3D or node==marker or node in motes: continue
+		var mesh=node.mesh
+		var key=[mesh.get_class(),node.material_override]
+		if mesh is CylinderMesh: key.append_array([mesh.top_radius,mesh.radial_segments])
+		if not groups.has(key): groups[key]=[]
+		groups[key].append(node)
+	for nodes in groups.values():
+		if nodes.size()<3: continue
+		var batch=MultiMesh.new()
+		batch.transform_format=MultiMesh.TRANSFORM_3D
+		batch.mesh=nodes[0].mesh
+		batch.mesh.material=nodes[0].material_override
+		batch.instance_count=nodes.size()
+		for i in nodes.size():
+			batch.set_instance_transform(i,nodes[i].transform)
+			nodes[i].queue_free()
+		var group=MultiMeshInstance3D.new()
+		group.multimesh=batch
+		add_child(group)
+	leaves.clear()
+
+func arcade():
+	for side in [-1,1]:
+		for bay in [2,4,6,8]:
+			var x=side*bay
+			block(x,1.32,-7.87,.33,2.64,.38,"fff3da","pole")
+			for y in [.19,2.49]:
+				block(x,y,-7.87,.5,.27,.52,"e8ba82")
+			block(x,4,-8.24,.16,2.7,.28,"fff3da")
+			if bay==8: continue
+			for i in 15:
+				var a=PI*i/14
+				block(x+side+cos(a),2.28+.76*sin(a),-7.88,.265,.245,.4,"fff3da").rotation.z=a-PI/2
+			block(x+side,6.16,-9.06,1,.96,.88,"ffe6ba")
+			block(x+side,6.19,-8.59,.59,.73,.08,"255669")
+			for j in [-1,1]:
+				block(x+side+.31*j,6.74,-9.05,.94,.15,1.12,"214b60").rotation.z=-j*.68
+		block(side*5,3.13,-7.98,6.2,.15,.76,"ba6243")
+		block(side*1.91,6.4,-7.88,.19,3.77,.23,"fff3da")
+		block(side*1.54,5.98,-7.77,.55,2.06,.1,"136073")
+		block(side*1.54,5.95,-7.7,.29,.29,.07,"ffd678").rotation.z=PI/4
+	for i in 12:
+		var a=i*TAU/12
+		block(.83*sin(a),6.68+.83*cos(a),-7.67,.054,.17,.05,"784532").rotation.z=-a
+	block(0,11.71,-9.9,.34,.42,.34,"ffd678","ball")
+	block(0,12.13,-9.9,.076,1,.076,"784532")
+	block(.46,12.41,-9.9,.91,.47,.05,"e76448")
 
 var preferences=preload("res://scripts/settings.gd").new()
 
@@ -561,14 +563,25 @@ func words(parent,msg,x,y,w,sz=18):
 func button(parent,msg,x,y,w,action):
 	var n=ui(parent,Button.new(),x,y,w,48)
 	n.text=msg
+	if parent==welcome or parent==hud:
+		var icon=preload("res://scripts/menu_icon.gd").new()
+		icon.kind="gear" if action==preferences.open else ("book" if action==show_roster else ("gate" if w==204 else "code"))
+		n.add_child(icon)
+		icon.position=Vector2(25,24)
+		n.text="     "+msg
 	n.focus_mode=Control.FOCUS_NONE
 	n.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	for state in ["normal","hover","pressed"]:
 		var style=StyleBoxFlat.new()
-		style.bg_color=Color("155559" if state=="normal" else ("21766d" if state=="hover" else "0d414a"))
-		style.border_color=Color("5bbbad" if state=="normal" else "ffe5a5")
+		style.bg_color=Color("105464" if state=="normal" else ("21766d" if state=="hover" else "0d414a"))
+		style.border_color=Color("83cbb6" if state=="normal" else "ffe5a5")
 		style.set_border_width_all(1)
-		style.set_corner_radius_all(9)
+		style.set_corner_radius_all(18)
+		style.corner_radius_top_left=4
+		style.corner_radius_bottom_right=4
+		style.border_width_bottom=3
+		style.shadow_color=Color("02183155")
+		style.shadow_size=3
 		n.add_theme_stylebox_override(state,style)
 	n.pressed.connect(action)
 	return n
@@ -834,7 +847,15 @@ func refresh_roster():
 	refresh_banner()
 	sun.rotation_degrees=Vector3([-43,-54,-61,-41,-29][chapter()],[-37,-21,12,30,48][chapter()],0)
 	sun.light_color=Color(["fff2d5","ffe9bd","fffaf2","ffdba6","ffb388"][chapter()])
-	get_viewport().world_3d.environment.sky.sky_material.sky_horizon_color=Color(day_colors[chapter()])
+	var env=get_viewport().world_3d.environment
+	var horizon=Color(day_colors[chapter()])
+	env.sky.sky_material.set_shader_parameter("horizon",Vector3(horizon.r,horizon.g,horizon.b))
+	var overcast=chapter()==2
+	env.sky.sky_material.set_shader_parameter("storm",float(overcast))
+	env.fog_density=.019 if overcast else .009
+	env.fog_light_color=horizon
+	sun.light_energy=.16 if overcast else .29
+	rig.lighting(sun)
 
 func hide_roster():
 	transcript.hide()
@@ -1196,11 +1217,13 @@ func meadow():
 	var batch=MultiMesh.new()
 	batch.transform_format=MultiMesh.TRANSFORM_3D
 	batch.use_colors=true
-	var blade=CylinderMesh.new()
-	blade.radial_segments=3
-	blade.top_radius=0
-	blade.bottom_radius=0.046
-	blade.height=0.23
+	grass.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var blade=ArrayMesh.new()
+	var arrays=[]
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX]=PackedVector3Array([Vector3(-.044,-.11,0),Vector3(0,.14,0),Vector3(.044,-.11,0),Vector3(0,-.11,-.04),Vector3(.04,.102,0),Vector3(0,-.11,.04)])
+	arrays[Mesh.ARRAY_NORMAL]=PackedVector3Array([Vector3.UP,Vector3.UP,Vector3.UP,Vector3.UP,Vector3.UP,Vector3.UP])
+	blade.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
 	var paint=ShaderMaterial.new()
 	paint.shader=Shader.new()
 	paint.shader.code="""shader_type spatial;
@@ -1211,12 +1234,12 @@ void vertex(){
 	COLOR.rgb*=mix(.6,1.28,tip);
 }
 void fragment(){ALBEDO=COLOR.rgb;ROUGHNESS=1.;}"""
-	blade.material=paint
+	blade.surface_set_material(0,paint)
 	batch.mesh=blade
 	batch.instance_count=14000
 	for i in batch.instance_count:
 		var x=randf_range(2.42,12)*(1 if i%2 else -1)
 		var pos=Vector3(x,0.048,randf_range(-10,12))
 		batch.set_instance_transform(i,Transform3D(Basis(Vector3.FORWARD,randf_range(-0.6,0.6)).scaled(Vector3.ONE*randf_range(0.65,1.35)),pos))
-		batch.set_instance_color(i,Color("568e36").lerp(Color("cee65c"),randf()))
+		batch.set_instance_color(i,Color("568e36").lerp(Color("dbee77"),.42*randf()+.29+.15*sin(x*2.)+.14*cos(pos.z*1.7)))
 	grass.multimesh=batch

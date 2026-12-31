@@ -1,0 +1,28 @@
+shader_type spatial;
+render_mode unshaded;
+uniform vec3 key = vec3(-0.5,0.75,0.45);
+uniform vec3 sunlight = vec3(1.0,0.95,0.86);
+varying vec3 world_normal;
+varying float height;
+void vertex(){
+	world_normal = MODEL_NORMAL_MATRIX * NORMAL;
+	height = VERTEX.y;
+}
+void fragment(){
+	vec3 n=normalize(world_normal);
+	vec3 pigment=COLOR.rgb;
+	float incidence=dot(n,normalize(key));
+	float wrap=0.18*max(n.y,0.0);
+	float band=incidence+wrap;
+	float shade=smoothstep(-0.12,-0.045,band);
+	float glow=smoothstep(0.62,0.71,band);
+	vec3 cool=vec3(0.68,0.65,0.81)*pigment+vec3(0.028,0.019,0.055);
+	vec3 base=mix(cool,pigment*vec3(0.97,0.96,0.99),shade);
+	base=mix(base,pigment*1.07+vec3(.038,.025,.012),glow);
+	float rim=smoothstep(.56,.92,1.0-abs(dot(NORMAL,VIEW)));
+	float strands=smoothstep(1.53,1.63,height)*(1.-smoothstep(.04,.14,abs(n.y-.45)));
+	base+=vec3(.115,.052,.022)*strands*shade;
+	base+=rim*vec3(.23,.16,.07)*smoothstep(.05,.6,band);
+	base*=mix(vec3(1.),sunlight,.45);
+	ALBEDO=OUTPUT_IS_SRGB ? base : pow(base,vec3(2.2));
+}
