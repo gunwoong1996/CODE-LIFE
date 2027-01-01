@@ -78,6 +78,10 @@ if ($test.ExitCode -ne 0 -or -not (Select-String -Quiet -Path verify.log -Patter
 - 저장 형식 2의 선택 필드 town에 동아리 가입, 최초 성공 ID, 구매 및 사용 ID, 초안, 액자와 협탁 위치를 기록한다. 이전 파일은 기본값으로 시작한다. 중복 ID, 미보유 장비 사용, 음수 잔액과 선행 조건 위반은 가져오기에서 거부한다.
 - 장착 정보는 student_rig.gd의 셔츠 색상, 머리 뼈 장식과 interior.gd의 자취방 구성에 반영된다. district.gd의 매장 입구에서 F를 누르면 같은 상점 화면이 열린다. --check-life의 TOWN true를 확인한다.
 
+## 창업
+
+[studio.gd](../game/scripts/studio.gd)는 선택 필드 town.studio에 회사 이름, 과제 초안 9개와 순서가 있는 사건 ID를 기록한다. 출시·납품 0~8, 확장 9~10, 채용 11~13, 교육 14~16, 투자 17을 한 번씩 적용한다. 저장 복원 시 각 거래 당시의 직원과 투자 내역으로 매출과 지출을 다시 계산한다. 상점 지출은 마지막 잔액에서 확인한다. [studio_ui.gd](../game/scripts/studio_ui.gd)는 생활 메뉴 13~16을 사용하고 과제 ID 22~30은 기존 편집기를 공유한다. --check-life에서 STUDIO true를 확인한다.
+
 ## 커리어와 편집기
 
 - [career.gd](../game/scripts/career.gd)는 기업과 과제, 급여 계산, 저장 데이터 검증을 맡는다. [career_ui.gd](../game/scripts/career_ui.gd)는 town.gd의 화면을 이용한다. 사무실은 interior.gd와 college.gd의 office 구역이다.

@@ -2,6 +2,75 @@ extends RefCounted
 
 const C=preload("res://scripts/career.gd")
 
+func studio_check(t):
+	var answers=[
+		"print(won-1000 if won>=10000 else won)",
+		"print(sum(expenses.get(category, [])))",
+		"def stock(changes):\n    n=0\n    for d in changes: n=max(0,n+d)\n    return n\nprint(stock(changes))",
+		"class Order:\n    def total(self): return self.price*self.qty\no=Order()\no.price=price\no.qty=qty\nprint(o.total())",
+		"a=sorted(set(sales))\nprint(a[-2] if len(a)>1 else 0)",
+		"d={}\nfor k,v in rows: d[k]=d.get(k,0)+v\nprint(sorted([k for k in d if d[k]>=limit]))",
+		"print(sum([max(0,d-7)*100 for d in days]))",
+		"seat=0\nfor a in range(1,n+1):\n    if a not in taken:\n        seat=a\n        break\nprint(seat)",
+		"print([i for i in range(len(plan)) if plan[i]!=sent[i]])"
+	]
+	var ui=t.studio_ui
+	var starting=t.cash()
+	var career=t.data.career.duplicate(true)
+	var legacy=t.host.snapshot()
+	legacy.town.erase("studio")
+	var ok=t.host.unpack(legacy).town.studio==t.Studio.fresh()
+	t.open(13)
+	ui.title_box.text="테스트 회사"
+	ui.found(t)
+	var s=t.data.studio
+	ok=ok and t.cash()==starting-50000
+	var solo={"title":"solo","events":[0,1,2,3,4,5]}
+	ok=ok and t.Studio.ending(solo)==1
+	solo.events=[11,14,0,1,2,3,4,5]
+	ok=ok and t.Studio.ending(solo)==3
+	ui.act(t,17)
+	ui.act(t,10)
+	ok=ok and s.events.is_empty()
+	for i in 9:
+		if i==2:
+			t.switch_tab(15)
+			for action in [9,10,11,12,13,14,15,16,17]: ui.act(t,action)
+		t.switch_tab(13 if i<6 else 14)
+		ui.act(t,i)
+		if i==0:
+			t.field.text="print(0)"
+			t.submit()
+			await wait_job(t)
+			ok=ok and s.events.is_empty() and t.cash()==starting-50000
+		if i==2:
+			t.give_hint()
+			ok=ok and "소라" in t.feedback.text
+		t.field.text=answers[i]
+		t.submit()
+		await wait_job(t)
+		if i not in s.events:
+			print("STUDIO FAIL ",i," ",t.feedback.text)
+			t.close()
+			return false
+		t.switch_tab(t.back_page())
+	var cash=t.cash()
+	ui.review(t,8)
+	t.submit()
+	await wait_job(t)
+	t.switch_tab(16)
+	var r=t.Studio.report(s)
+	ok=ok and t.cash()==cash and t.Studio.ending(s)==2 and r.pay==315000 and r.cost==650000 and r.fund==300000 and r.share==int((r.sales-330000)/5.0)
+	t.close()
+	t.host.load_progress()
+	ok=ok and t.data.studio==s and t.cash()==cash and t.data.career==career
+	var raw=JSON.parse_string(JSON.stringify(t.host.snapshot()))
+	ok=ok and t.host.unpack(raw).town.studio==s
+	raw.town.studio.events.append(1)
+	ok=ok and t.host.unpack(raw).is_empty()
+	print("STUDIO ",ok," products=",r.products," contracts=",r.contracts," profit=",r.profit)
+	return ok
+
 func wait_job(t):
 	while t.worker.is_started(): await t.get_tree().process_frame
 
@@ -168,6 +237,7 @@ func run(host):
 	ok=ok and host.unpack(raw).is_empty()
 	raw.town.erase("career")
 	ok=ok and host.unpack(raw).town.career==C.fresh()
+	ok=await studio_check(t) and ok
 	t.data=previous
 	t.commit()
 	print("CAREER ",ok," income=",expected)

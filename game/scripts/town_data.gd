@@ -1,6 +1,7 @@
 extends RefCounted
 
 # IDs are stable in exported saves. New rows go at the end.
+const Studio=preload("res://scripts/studio.gd")
 const Career=preload("res://scripts/career.gd")
 const WORK=[
 	["동아리  ·  출석부",15000,"코드씨앗 동아리","names에는 같은 사람이 여러 번 나와요. set으로 중복을 지운 뒤 인원수만 출력하세요.","print(len(names))",["@set"],[["names = ['봄','봄','유나']","2"],["names = []","0"],["names = ['솔','달','별']","3"]],"유나가 네 출석부를 동아리방에 붙였어요. 이제 한 사람이 두 자리를 차지하지 않아요."],
@@ -32,15 +33,17 @@ const INITIAL=20000
 func fresh():
 	var drafts=[]
 	for row in WORK: drafts.append(row[4])
-	return {"career":Career.fresh(),"club":false,"done":[],"owned":[],"active":[],"drafts":drafts,"frame":0,"table":0}
+	return {"studio":Studio.fresh(),"career":Career.fresh(),"club":false,"done":[],"owned":[],"active":[],"drafts":drafts,"frame":0,"table":0}
 
 func income(d,completed):
-	var total=INITIAL+completed.size()*500+Career.income(d.career)
+	var r=Studio.report(d.studio)
+	var total=r.sales+r.fund+INITIAL+completed.size()*500+Career.income(d.career)
 	for i in d.done: total+=WORK[i][1]
 	return total
 
 func cost(d):
-	var total=0
+	var r=Studio.report(d.studio)
+	var total=r.cost+r.pay+r.share
 	for i in d.owned: total+=GOODS[i][1]
 	return total
 
@@ -75,7 +78,9 @@ func parse(raw,host,completed):
 	for i in d.done:
 		if lock_reason(i,d,credits)!="": return {}
 	d.career=Career.parse(raw.get("career",Career.fresh()),host,d.done)
-	if d.career.is_empty() or balance(d,completed)<0: return {}
+	if d.career.is_empty(): return {}
+	d.studio=Studio.parse(raw.get("studio",Studio.fresh()),host,2 in d.done,income(d,completed))
+	if d.studio.is_empty() or balance(d,completed)<0: return {}
 	return d
 
 func trade(d,completed,i):

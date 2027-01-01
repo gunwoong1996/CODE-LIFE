@@ -1,6 +1,8 @@
 extends CanvasLayer
 
 const Model=preload("res://scripts/town_data.gd")
+const Studio=preload("res://scripts/studio.gd")
+var studio_ui=preload("res://scripts/studio_ui.gd").new()
 const Career=preload("res://scripts/career.gd")
 var career_ui=preload("res://scripts/career_ui.gd").new()
 var suggestions
@@ -45,7 +47,8 @@ func setup(game):
 	wallet.modulate=Color("83e8ca")
 	host.skin.rule(side,22,128,204,1)
 	for i in NAV.size(): nav.append(host.button(side,NAV[i],20,156+i*62,208,switch_tab.bind(i)))
-	host.skin.decorate(host.button(side,"커리어",20,461,208,switch_tab.bind(6)),"primary")
+	host.skin.decorate(host.button(side,"커리어",20,461,101,switch_tab.bind(6)),"primary")
+	host.button(side,"창업",127,461,101,switch_tab.bind(13))
 	status=host.words(side,"",23,512,204,14)
 	status.size.y=64
 	host.button(side,"닫기   Esc",20,578,208,close)
@@ -105,6 +108,7 @@ func switch_tab(i):
 		3: collection()
 		4: ceremony()
 		5: editor_view()
+		13,14,15,16: studio_ui.render(self,i)
 		_: career_ui.render(self,i)
 
 func text_at(msg,x,y,w,sz=17,tint="e7f2f4"):
@@ -154,26 +158,33 @@ func open_job(i):
 	switch_tab(5)
 
 func local_id():
+	if work_id>=22: return work_id-22
 	return work_id-7 if work_id>=7 else work_id
 
 func drafts():
+	if work_id>=22: return data.studio.drafts
 	return data.career.drafts if work_id>=7 else data.drafts
 
 func back_page():
+	if work_id>=22: return 13 if local_id()<6 else 14
 	if work_id<7: return 0
 	return 7 if local_id()<3 else 8
 
 func task():
 	if work_id<7: return Model.WORK[work_id]
 	var i=local_id()
+	if work_id>=22:
+		var project=Studio.TASKS[i]
+		var q=Studio.quote(data.studio.events,i)
+		return [project[0],q[0]-q[1]-q[2],"제품 출시" if i<6 else "외주 납품",project[1],project[2],project[3],project[4],"복습 작업은 매출과 급여를 다시 정산하지 않아요."]
 	var r=Career.TASKS[i]
 	return [r[0],Career.wage(i)+Career.bonus(i),"채용 시험" if i<3 else "실무 과제",r[1],r[2],r[3],r[4],"이미 완료한 과제입니다. 다시 풀어도 보상이 중복되지 않아요."]
 
 func editor_view():
 	work_id=pending
 	var row=task()
-	var done=local_id() in (data.career.passed if work_id>=7 else data.done)
-	var reward="통과 후 기술 면접" if work_id>=7 and local_id()<3 else "보상 %d원" % row[1]
+	var done=local_id() in (data.studio.events if work_id>=22 else data.career.passed if work_id>=7 else data.done)
+	var reward="통과 후 기술 면접" if work_id>=7 and work_id<22 and local_id()<3 else "보상 %d원" % row[1]
 	header(row[0],row[2]+"    /    "+("완료" if done else reward))
 	host.button(content,"목록으로",730,26,174,switch_tab.bind(back_page()))
 	paragraph(row[3],32,124,286,147,17)
@@ -181,7 +192,9 @@ func editor_view():
 	var guide="표의 각 줄마다 게임이 값을 넣고 코드를 새로 실행해요. 값은 다시 쓰지 말고 변수 이름을 사용하세요."
 	if work_id==3: guide="처음엔 1,200원짜리 3개, 다음엔 800원짜리 0개예요. 게임이 값을 바꾸니 price와 count로 계산하세요."
 	paragraph(guide,32,310,287,78,16)
-	host.button(content,"힌트",32,563,111,give_hint)
+	var reviewer=14 if local_id()<6 else 15
+	var review=work_id>=22 and reviewer in data.studio.events
+	host.button(content,"팀 리뷰" if review else "힌트",32,563,111,give_hint)
 	fix_button=host.button(content,"입력값 제거",150,563,165,remove_inputs)
 	field=host.ui(content,CodeEdit.new(),340,124,568,259,host.editor.get_theme_font_size("font_size"))
 	host.style_editor(field)
@@ -309,7 +322,10 @@ func save_draft():
 	host.save_delay.start()
 
 func give_hint():
-	feedback.text=Career.TASKS[local_id()][5] if work_id>=7 else Model.HINTS[work_id]
+	feedback.text=Studio.TASKS[local_id()][5] if work_id>=22 else Career.TASKS[local_id()][5] if work_id>=7 else Model.HINTS[work_id]
+
+	if work_id>=22 and (14 if local_id()<6 else 15) in data.studio.events:
+		feedback.text+="\n"+("소라" if local_id()<6 else "민준")+"  ·  "+Studio.REVIEW[local_id()]
 
 func submit(example=false):
 	if work_id<0 or worker.is_started(): return
@@ -352,11 +368,14 @@ func _process(_dt):
 		return
 	if not msg.ok:
 		var advice=warning()
-		if msg.matches==3: advice="출력은 모두 맞아요. 요청한 문법을 확인하세요. "+(Career.TASKS[local_id()][5] if work_id>=7 else Model.HINTS[work_id])
+		if msg.matches==3: advice="출력은 모두 맞아요. 요청한 문법을 확인하세요. "+(Studio.TASKS[local_id()][5] if work_id>=22 else Career.TASKS[local_id()][5] if work_id>=7 else Model.HINTS[work_id])
 		elif advice=="": advice="‘다름’으로 표시된 줄의 입력과 두 출력을 비교하세요."
 		feedback.text="%d / 3 일치    ·    %s" % [msg.matches,advice]
 		return
 	fix_button.disabled=input_lines().is_empty()
+	if work_id>=22:
+		studio_ui.finish(self,local_id())
+		return
 	if work_id>=7:
 		career_ui.finish(self,local_id())
 		return
@@ -463,7 +482,7 @@ func collection():
 	var count=0
 	for k in [1,2,6]:
 		if k in data.done: count+=1
-	header("수집 도감    %d / 13" % (data.owned.size()+count),"첫 지원금 20,000원    ·    수업 장려금 %d원    ·    의뢰 수입 %d원" % [host.completed.size()*500,model.income(data,{})-Model.INITIAL-Career.income(data.career)])
+	header("수집 도감    %d / 13" % (data.owned.size()+count),"첫 지원금 20,000원    ·    수업 장려금 %d원    ·    의뢰·회사 수입 %d원" % [host.completed.size()*500,model.income(data,{})-Model.INITIAL-Career.income(data.career)])
 	for i in 3:
 		var k=[1,2,6][i]
 		var found=k in data.done
