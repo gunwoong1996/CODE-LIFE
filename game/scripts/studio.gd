@@ -30,7 +30,7 @@ const CAPITAL=50000
 static func fresh():
 	var drafts=[]
 	for row in TASKS: drafts.append(row[2])
-	return {"title":"","events":[],"drafts":drafts}
+	return {"layout":0,"title":"","events":[],"drafts":drafts}
 
 # 0–8 deliveries, 9–10 offices, 11–13 hires, 14–16 training, 17 funding.
 static func allowed(events,i):
@@ -83,6 +83,8 @@ static func ending(s):
 static func parse(raw,host,graduated,available):
 	if not raw is Dictionary or not raw.get("title") is String or not raw.get("events") is Array or not raw.get("drafts") is Array: return {}
 	var s=fresh()
+	if not host.index_ok(raw.get("layout",0),2): return {}
+	s.layout=int(raw.get("layout",0))
 	s.title=raw.title
 	if s.title.length()>16 or s.title!=s.title.strip_edges() or "\n" in s.title or "\r" in s.title: return {}
 	if raw.drafts.size()!=TASKS.size() or raw.events.size()>18: return {}

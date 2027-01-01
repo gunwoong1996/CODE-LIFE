@@ -37,7 +37,7 @@ func fresh():
 
 func income(d,completed):
 	var r=Studio.report(d.studio)
-	var total=r.sales+r.fund+INITIAL+completed.size()*500+Career.income(d.career)
+	var total=r.sales+r.fund+INITIAL+d.get("trial_cash",0)+completed.size()*500+Career.income(d.career)
 	for i in d.done: total+=WORK[i][1]
 	return total
 

@@ -67,6 +67,19 @@ func build(r):
 		building(9+j*8,15,2,1,["서점","꽃집","빵집"][j])
 		building(9+j*8,-15,5+j*2,2,r.game.town.Career.FIRMS[j][0])
 	park()
+	var studio=g.town.data.studio
+	if studio.title!="":
+		var tier=preload("res://scripts/headquarters.gd").tier(studio)
+		var h=3.6+tier*2.5
+		var start=r.start_group()
+		r.piece(0,h*.5,-24,7,h,4,"376575")
+		for level in tier+1:
+			for j in 5: r.piece(-2.5+j*1.25,1.55+level*2.5,-21.94,.92,1.36,.11,"ffdc86")
+		r.piece(0,h+.55,-23,7.28,1.14,2.38,"174357")
+		r.label(studio.title,0,h+.55,-21.72,.006)
+		r.label(studio.title+"  ·  출근",0,2.05,-21.6,.005)
+		r.item("studio","우리 회사로",0,-20.6)
+		r.register_group(start,AABB(Vector3(-3.7,0,-26),Vector3(7.4,h+1.2,4.5)))
 	r.item("street","대학가로 돌아가기",0,19)
 	r.label("대학가  /  정문",0,2.6,20,.009).billboard=BaseMaterial3D.BILLBOARD_ENABLED
 	for j in (2 if low else 4): vehicle(j)

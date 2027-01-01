@@ -108,7 +108,33 @@ def validate(tree):
     return sorted(tags)
 
 
-def run(code):
+def describe(value, depth=0):
+    kind = type(value)
+    if kind in (int, bool, float, str, type(None)):
+        if kind is int and value.bit_length() > 256:
+            return "큰 정수"
+        return repr(value[:45] if kind is str else value)[:60]
+    if depth >= 2:
+        return "…"
+    if kind in (list, tuple, dict, set):
+        import itertools
+        pairs = kind is dict
+        items = value.items() if pairs else value
+        parts = []
+        for item in itertools.islice(items, 5):
+            if pairs:
+                k, v = item
+                parts.append(describe(k, depth+1) + ": " + describe(v, depth+1))
+            else:
+                parts.append(describe(item, depth+1))
+        if len(value) > 5:
+            parts.append("…")
+        marks = {list: "[]", tuple: "()", set: "{}", dict: "{}"}[kind]
+        return (marks[0] + ", ".join(parts) + marks[1])[:86]
+    return "<" + kind.__name__[:32] + ">"
+
+
+def run(code, tracing=False):
     if len(code) > MAX_CODE:
         raise Feedback("한 번에 4096자까지 실행할 수 있어요.")
     tree = ast.parse(code, filename="main.py")
@@ -124,15 +150,49 @@ def run(code):
     allowed = {name: getattr(builtins, name) for name in SAFE_NAMES}
     allowed.update(print=show, __build_class__=builtins.__build_class__, __import__=math_only)
     env = {"__builtins__": allowed, "__name__": "__main__"}
-    exec(compile(tree, "main.py", "exec"), env)
-    return {"text": "".join(output).removesuffix("\n"), "tags": tags}
+    steps = []
+    refs = {}
+
+    def record(frame, event, arg):
+        if frame.f_code.co_filename != "main.py":
+            return None
+        if event not in ("line", "return"):
+            return record
+        if len(steps) >= 100:
+            sys.settrace(None)
+            return None
+        values = []
+        for name, value in frame.f_locals.items():
+            if name.startswith(("_", ".")):
+                continue
+            ref = ""
+            if type(value) in (list, dict, set, tuple):
+                ref = " #" + str(refs.setdefault(id(value), len(refs)+1))
+            values.append(name[:32] + "  [" + type(value).__name__[:24] + ref + "]  " + describe(value))
+            if len(values) == 8:
+                break
+        steps.append([frame.f_lineno, frame.f_code.co_name[:40], event, values, "".join(output)[-140:]])
+        return record
+
+    compiled = compile(tree, "main.py", "exec")
+    if tracing:
+        sys.settrace(record)
+    try:
+        exec(compiled, env)
+    finally:
+        if tracing:
+            sys.settrace(None)
+    result = {"text": "".join(output).removesuffix("\n"), "tags": tags}
+    if tracing:
+        result["steps"] = steps
+    return result
 
 
 def worker():
     try:
         limit_memory()
         source = sys.stdin.buffer.read().decode("utf-8")
-        return run(source)
+        return run(source, sys.argv[1] == "--trace-worker")
     except Feedback as exc:
         return {"error": str(exc)}
     except Exception as exc:
@@ -174,7 +234,7 @@ def supervise(encoded):
     try:
         code = base64.b64decode(encoded, validate=True)
         process = subprocess.run(
-            [sys.executable, "-I", "-S", __file__, "--worker"],
+            [sys.executable, "-I", "-S", __file__, "--trace-worker" if sys.argv[2:] == ["--trace"] else "--worker"],
             input=code, capture_output=True, timeout=TIMEOUT,
             creationflags=subprocess.CREATE_NO_WINDOW,
         )
@@ -188,5 +248,5 @@ def supervise(encoded):
 
 
 if __name__ == "__main__":
-    result = worker() if sys.argv[1] == "--worker" else supervise(sys.argv[1])
+    result = worker() if sys.argv[1] in ("--worker", "--trace-worker") else supervise(sys.argv[1])
     print(json.dumps(result, ensure_ascii=True))

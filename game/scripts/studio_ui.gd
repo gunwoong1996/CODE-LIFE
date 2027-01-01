@@ -1,5 +1,14 @@
 extends RefCounted
 
+var news=""
+
+func visit(t):
+	if t.worker.is_started(): return
+	t.close()
+	if t.visible: return
+	if t.data.studio.title=="": return
+	t.host.life.open("studio")
+
 const S=preload("res://scripts/studio.gd")
 var title_box
 var note
@@ -34,6 +43,7 @@ func finish(t,i):
 		return
 	var q=S.quote(s.events,i)
 	s.events.append(i)
+	news=("제품 출시" if i<6 else "외주 납품")+"  ·  "+S.TASKS[i][0]+"\n순수입  +%d원" % (q[0]-q[1]-q[2])
 	t.commit()
 	t.feedback.text=("출시" if i<6 else "납품")+" 완료  +%d원  ·  매출 %d원, 급여 %d원, 투자 배분 %d원" % [q[0]-q[1]-q[2],q[0],q[1],q[2]]
 	if i==5: t.feedback.text+="\n시장과 엔딩에서 회사의 결말을 확인하세요."
@@ -57,6 +67,7 @@ func render(t,page):
 		return
 	var r=S.report(s)
 	t.header(s.title+"   /   대표실","%s     ·     제품 %d / 6     ·     납품 %d / 3     ·     기업 가치 %d원" % [S.OFFICE[r.office],r.products,r.contracts,r.value])
+	g.button(t.content,"사무실 방문",710,15,193,visit.bind(t))
 	for j in 4:
 		var b=g.button(t.content,["제품 개발","외주 계약","사무실과 팀","시장과 엔딩"][j],32+j*221,126,210,t.switch_tab.bind(13+j))
 		g.skin.decorate(b,"selected" if page==13+j else "quiet")

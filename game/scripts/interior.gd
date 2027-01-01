@@ -11,6 +11,7 @@ const GOLD="ffbf56"
 const FLOOR=80.
 var game
 var festival_sign
+var headquarters
 var workplace
 var city
 var zone
@@ -256,7 +257,10 @@ func build(owner_game,place):
 	if zone.begins_with("shop") or zone.begins_with("foyer") or zone.begins_with("interview") or zone.begins_with("meet") or zone=="office":
 		workplace=preload("res://scripts/workplace.gd").new()
 		workplace.build(self)
-	if zone=="home":
+	if zone in ["studio","executive"]:
+		headquarters=preload("res://scripts/headquarters.gd").new()
+		headquarters.build(self)
+	elif zone=="home":
 		if sea:
 			piece(-4.1,2.34,-3.78,3.23,2.32,.12,CREAM)
 			piece(-4.1,2.34,-3.69,3.04,2.12,.06,"9de2f5")

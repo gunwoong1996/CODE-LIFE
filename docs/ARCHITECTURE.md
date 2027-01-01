@@ -78,6 +78,14 @@ if ($test.ExitCode -ne 0 -or -not (Select-String -Quiet -Path verify.log -Patter
 - 저장 형식 2의 선택 필드 town에 동아리 가입, 최초 성공 ID, 구매 및 사용 ID, 초안, 액자와 협탁 위치를 기록한다. 이전 파일은 기본값으로 시작한다. 중복 ID, 미보유 장비 사용, 음수 잔액과 선행 조건 위반은 가져오기에서 거부한다.
 - 장착 정보는 student_rig.gd의 셔츠 색상, 머리 뼈 장식과 interior.gd의 자취방 구성에 반영된다. district.gd의 매장 입구에서 F를 누르면 같은 상점 화면이 열린다. --check-life의 TOWN true를 확인한다.
 
+## 테스트 모드와 학습 도구
+
+[tryout.gd](../game/scripts/tryout.gd)는 체험 전 원본 진도를 저장하고 학습·생활 상태를 메모리에 분리한다. 활성 중 save_progress는 초안만 갱신한다. load_progress, write_record, import_record와 파일 선택을 차단한다. trial_cash는 임시 생활 데이터에만 존재한다. 테스트 진도와 별개로 화면 설정은 기존처럼 PC에 저장한다.
+
+[headquarters.gd](../game/scripts/headquarters.gd)는 studio와 executive 실내를 만든다. 사무실 단계와 출시 기록에서 외관을 정하고 선택 필드 town.studio.layout은 0~2의 배치 번호로 읽는다. 이전 저장 기본값은 0이다.
+
+[coach.gd](../game/scripts/coach.gd)는 별도 스레드에서 runner.py의 --trace를 요청한다. 학습자의 main.py 프레임만 최대 100단계와 단계별 변수 8개까지 표시한다. 실제 주소를 노출하지 않고 컨테이너에 참조 번호를 부여한다. 일반 제출은 추적하지 않는다.
+
 ## 매장과 직장
 
 [workplace.gd](../game/scripts/workplace.gd)는 interior의 shop0~4, foyer0~2, interview0~2, meet0~2와 office에 붙는다. 도심과 대학가에서는 college가 출입을 처리한다. 주문은 현재 초안으로 evaluate를 호출하고 회의실 리뷰는 grade를 사용한다. 두 작업 모두 별도 스레드에서 실행하고 보상을 지급하지 않는다. 직장별 협상은 town.career.deals 배열에 0(기본), 1(두 달 인상), 2(한 달 인상)로 기록한다. 누락된 구버전은 세 기업 모두 0으로 읽는다.

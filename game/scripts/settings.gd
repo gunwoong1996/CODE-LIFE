@@ -67,6 +67,7 @@ func setup(game):
 	host.skin.rule(base,30,78,954,1)
 	status=host.words(base,"",180,24,400,16)
 	status.modulate=Color("8ed8cd")
+	host.tryout.setup(host,base)
 	host.button(base,"닫기   Esc",834,18,148,close)
 	var code=section(base,30,90,464,450,"코드 편집기")
 	stepper(code,"글자 크기","size",68,1)

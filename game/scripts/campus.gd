@@ -4,7 +4,9 @@ var hero = Node3D.new()
 var body = Node3D.new()
 var camera = Camera3D.new()
 
-const VERSION="v0.15.9"
+const VERSION="v0.17.9"
+var coach=preload("res://scripts/coach.gd").new()
+var tryout=preload("res://scripts/tryout.gd").new()
 var town=preload("res://scripts/town.gd").new()
 var festival=preload("res://scripts/festival.gd").new()
 var academics=preload("res://scripts/academics.gd").new()
@@ -517,6 +519,16 @@ func arcade():
 var preferences=preload("res://scripts/settings.gd").new()
 
 func _input(event):
+	if coach.is_inside_tree() and coach.visible:
+		if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_ESCAPE:
+			coach.close()
+			get_viewport().set_input_as_handled()
+		return
+	if is_instance_valid(tryout.veil) and tryout.veil.visible:
+		if event is InputEventKey and event.pressed and event.keycode==KEY_ESCAPE:
+			tryout.veil.hide()
+			get_viewport().set_input_as_handled()
+		return
 	if town.visible:
 		town.handle(event)
 		return
@@ -858,6 +870,9 @@ func notify_user(msg):
 	message_box.popup_centered()
 
 func choose_file(exporting):
+	if tryout.active:
+		preferences.status.text="테스트 중에는 저장 파일을 옮길 수 없어요."
+		return
 	chooser.file_mode=FileDialog.FILE_MODE_SAVE_FILE if exporting else FileDialog.FILE_MODE_OPEN_FILE
 	chooser.title="학습 기록 내보내기" if exporting else "학습 기록 불러오기"
 	chooser.current_dir=OS.get_system_dir(OS.SYSTEM_DIR_DOCUMENTS)
@@ -917,6 +932,7 @@ func read_record(path):
 	return unpack(doc.data)
 
 func write_record(path):
+	if tryout.active: return false
 	var json=JSON.stringify(snapshot())
 	if json.to_utf8_buffer().size()>LIMIT: return false
 	var temp=path+"."+str(Time.get_ticks_usec())+".tmp"
@@ -959,6 +975,7 @@ func apply_record(record):
 	question()
 
 func import_record(record,backup):
+	if tryout.active: return false
 	if record.is_empty() or not write_record(backup): return false
 	var old=unpack(snapshot())
 	apply_record(record)
@@ -1143,6 +1160,7 @@ func forward():
 	else: move(1)
 
 func load_progress():
+	if tryout.active: return
 	var config=ConfigFile.new()
 	if config.load(save_path)==OK:
 		var event_data=festival.parse(config.get_value("course","festival",festival.fresh()))
@@ -1163,7 +1181,7 @@ func load_progress():
 
 func save_progress():
 	save_delay.stop()
-	if not testing and not backup_ready and FileAccess.file_exists(save_path):
+	if not tryout.active and not testing and not backup_ready and FileAccess.file_exists(save_path):
 		if not preserve_previous(save_path):
 			save_note.text="백업 실패 · 저장 보류"
 			return false
@@ -1175,6 +1193,9 @@ func save_progress():
 	else:
 		drafts[stage]=editor.text
 		positions[stage]=pos
+	if tryout.active:
+		save_note.text="테스트 · 저장 안 함"
+		return true
 	var config=ConfigFile.new()
 	config.set_value("course","scratch",scratch)
 	config.set_value("course","festival",festival.data)
@@ -1275,11 +1296,15 @@ func interface():
 	output.add_theme_font_size_override("normal_font_size",18)
 	output.selection_enabled=true
 	skin.decorate(button(bg,"코드 초기화",400,594,160,reset_code),"quiet")
+	add_child(coach)
+	coach.setup(self)
+	button(bg,"학습 도구",574,594,172,coach.open)
 	run_button=button(bg,"실행",760,594,132,func(): submit(false))
 	send_button=button(bg,"제출    Ctrl + Enter",906,594,278,submit)
 	skin.decorate(send_button,"primary")
 	bg.add_child(suggestions)
 	suggestions.setup(editor,font)
+	add_child(tryout)
 	add_child(preferences)
 	preferences.setup(self)
 	roster()
@@ -1422,15 +1447,18 @@ func question():
 	if playground: output.text="Ctrl + Enter로 실행하세요. input() 대신 코드 안에서 직접 값을 지정하세요."
 	elif missed.has(stage): output.text="오답 복습    ·    지금까지 %d회 제출했어요. 정답을 제출하면 오답 목록에서 빠져요." % attempts.get(stage,0)
 	elif is_exam(): output.text=exam_name(chapter())+"    ·    다시 풀어도 감점은 없어요."
+	elif coach.guided: output.text=concepts[chapter()]
 	else: output.text="코드를 직접 써 보세요. 막히면 힌트를 열어 보세요."
 	update_progress()
 
-func evaluate(source):
+func evaluate(source,tracing=false):
 	if python_path.is_empty(): return {"error":"내장 Python을 준비하지 못했어요. 저장 공간을 확인하세요."}
 	if source.strip_edges().is_empty(): return {"error":"먼저 코드를 입력하세요."}
 	if source.length()>4096: return {"error":"4096자까지 입력할 수 있어요."}
 	var lines=[]
-	var status=OS.execute(python_path,["-I","-S",program,Marshalls.utf8_to_base64(source)],lines)
+	var flags=["-I","-S",program,Marshalls.utf8_to_base64(source)]
+	if tracing: flags.append("--trace")
+	var status=OS.execute(python_path,flags,lines)
 	if status==0 and lines.size():
 		var parsed=JSON.parse_string(lines[0])
 		if parsed is Dictionary: return parsed
@@ -1470,6 +1498,18 @@ func submit(grade=true):
 	result_state("실행 중…")
 	output.text=""
 
+func mismatch(want,actual):
+	var pos=0
+	while pos<mini(want.length(),actual.length()) and want[pos]==actual[pos]: pos+=1
+	var prefix=want.left(pos)
+	var row=prefix.count("\n")+1
+	var col=pos-prefix.rfind("\n")
+	var a=want[pos].replace(" ","␣").replace("\n","↵").replace("\t","⇥") if pos<want.length() else "끝"
+	var b=actual[pos].replace(" ","␣").replace("\n","↵").replace("\t","⇥") if pos<actual.length() else "끝"
+	var hint_text=""
+	if coach.guided and not is_exam() and attempts.get(stage,0)>=2: hint_text="\n접근 방법  ·  "+tasks[stage][3]
+	return "%d행 %d번째 글자부터 달라요. 기대 [%s]   내 출력 [%s]\n␣ 공백   ↵ 줄바꿈   ⇥ 탭" % [row,col,a,b]+hint_text
+
 func display_result(result,grade):
 	clear_error_row()
 	if grade:
@@ -1490,13 +1530,14 @@ func display_result(result,grade):
 			suggestions.hide()
 		result_state("실행 오류","ffad9b")
 		output.text=result.error
+		if grade and coach.guided and not is_exam() and attempts.get(stage,0)>=2: output.text+="\n접근 방법  ·  "+tasks[stage][3]
 		return
 	result_state("실행 결과")
 	output.text=result.text if result.text!="" else "출력이 없어요. print를 사용해 보세요."
 	if not grade: return
 	if result.text!=tasks[stage][5]:
 		result_state("목표 출력과 달라요","ffcc85")
-		output.text="내 출력\n"+result.text+"\n왼쪽 목표와 글자, 공백, 줄바꿈을 비교하세요."
+		output.text=mismatch(tasks[stage][5],result.text)+"\n내 출력\n"+result.text
 		return
 	for tag in tasks[stage][6].split(" ",false):
 		if tag not in result.tags:
@@ -1998,6 +2039,26 @@ func verify_life():
 	life.leave()
 	ok=ok and profile.style==2
 	toggle()
+	var before_code=editor.text
+	editor.text="x = 17\nprint(x)"
+	editor.set_caret_line(1)
+	editor.set_caret_column(4)
+	preferences.open()
+	var before_trial=snapshot()
+	var before_hash=FileAccess.get_sha256(save_path)
+	tryout.start(1)
+	var isolated=tryout.active and life.page=="office" and town.data.career.job==1
+	town.data.career.passed.append(3)
+	town.commit()
+	life.leave()
+	preferences.open()
+	tryout.stop()
+	await get_tree().process_frame
+	isolated=isolated and not tryout.active and lesson.visible and completed.is_empty() and editor.text=="x = 17\nprint(x)" and editor.get_caret_line()==1 and editor.get_caret_column()==4
+	isolated=isolated and before_trial==snapshot() and FileAccess.get_sha256(save_path)==before_hash
+	print("STUDENT RETURN ",isolated)
+	ok=ok and isolated
+	editor.text=before_code
 	var practice_ok=await verify_practice()
 	ok=ok and practice_ok
 	for i in 35:
@@ -2107,6 +2168,8 @@ func verify_life():
 	var city_ok=await verify_city()
 	print("CITY ",city_ok)
 	ok=ok and city_ok
+	var extensions_ok=await verify_extensions()
+	ok=ok and extensions_ok
 	var cache_ok=npc_meshes.size()==2
 	var count_before=0
 	for cycle in 3:
@@ -2132,6 +2195,81 @@ func verify_life():
 	print("LIFE ",ok," completed=",completed.size())
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
 	get_tree().quit(0 if ok else 1)
+
+func verify_extensions():
+	var valid=true
+	var initial=editor.text
+	editor.text="a=[1]\nb=a\na.append(2)\nprint(b)"
+	coach.open()
+	valid=valid and coach.MINI.size()==levels.size() and coach.recommendation>=0
+	coach.show_tab(1)
+	while coach.worker.is_started(): await get_tree().process_frame
+	coach.step(100)
+	valid=valid and coach.log_rows.size()==5 and coach.text_box.text.count("list #1")==2 and "[1, 2]" in coach.text_box.text
+	coach.show_tab(2)
+	for j in 3:
+		coach.code.text=coach.PROJECTS[j][4]
+		coach.check()
+		while coach.worker.is_started(): await get_tree().process_frame
+		valid=valid and "3 / 3" in coach.tag.text
+		coach.change_project(1)
+	coach.close()
+	editor.text=initial
+	valid=valid and "2행 2" in mismatch("a\nbc","a\nb ")
+	print("COACH ",valid)
+	save_progress()
+	var original=snapshot()
+	for mode in 3:
+		preferences.open()
+		tryout.toggle()
+		tryout.start(mode)
+		if not tryout.active: return false
+		var disk=FileAccess.get_sha256(save_path)
+		valid=valid and town.cash()>3000000 and completed.size()==175 and not write_record("user://blocked-test.clsave")
+		if mode==0:
+			valid=valid and town.page==7 and town.data.career.portfolio.size()==3
+			town.close()
+			town.data.studio.title="첫 창업"
+			life.open("studio")
+			valid=valid and life.room.headquarters.floor_id==0
+		elif mode==1:
+			valid=valid and life.page=="office" and town.data.career.job==1
+		else:
+			var hq=life.room.headquarters
+			valid=valid and hq.floor_id==1 and hq.staff.size()==2
+			hq.move_layout()
+			hq=life.room.headquarters
+			hq.interact("staff0")
+			valid=valid and life.popup.visible and town.data.studio.layout==1
+			life.dismiss()
+			hq.interact("investor")
+			hq.accept()
+			await get_tree().process_frame
+			await get_tree().process_frame
+			valid=valid and 17 in town.data.studio.events and life.room.headquarters.scene.visible
+			town.data.studio.events.append(10)
+			life.open("studio")
+			valid=valid and life.room.headquarters.floor_id==2
+			town.data.studio.events.append_array([2,3,4,12,13])
+			life.open("studio")
+			valid=valid and life.room.headquarters.floor_id==3 and life.room.headquarters.staff.size()==3
+			life.open("executive")
+			valid=valid and life.room.zone=="executive"
+			life.open("city")
+			hero.position=life.room.position+Vector3(0,0,-20.6)
+			life.interact()
+			valid=valid and life.page=="studio"
+		life.leave()
+		editor.text="print(777)"
+		town.commit()
+		valid=valid and FileAccess.get_sha256(save_path)==disk
+		preferences.open()
+		tryout.toggle()
+		valid=valid and not tryout.active and snapshot()==original and FileAccess.get_sha256(save_path)==disk
+		print("TRYOUT ",mode," ",valid)
+		await get_tree().process_frame
+	print("HQ ",valid)
+	return valid
 
 func verify_city():
 	var before=sun.light_color

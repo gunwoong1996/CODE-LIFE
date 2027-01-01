@@ -131,6 +131,7 @@ func open(place):
 		host.hero.rotation.y=PI
 	room.follow()
 	var names={"city":"도심","office":"회사 사무실","street":"대학가 거리","lobby":"공학관 1층 로비","home":"자취방","hall":"공학관 2층 복도","class":"강의실","lab":"컴퓨터 실습실"}
+	if room.headquarters: names[room.zone]="대표실" if place=="executive" else "나의 회사"
 	if room.workplace: names[room.zone]=room.workplace.title
 	if room.zone=="home" and 9 in host.town.data.active: names.home="바다 전망 스튜디오"
 	var tag=host.panel(self,26,24,342,101)
@@ -157,6 +158,8 @@ func open(place):
 	replies.append(host.button(popup,"수업 이야기    2",261,184,225,answer.bind(1)))
 	replies.append(host.button(popup,"다시 듣기    3",497,184,218,answer.bind(2)))
 	replies.append(host.button(popup,"개인 이야기    4",726,184,296,answer.bind(3)))
+	if room.headquarters: room.headquarters.hud(self)
+	if place=="home": host.button(self,"창업 · 회사",839,26,195,host.town.open.bind(13))
 	if room.workplace: room.workplace.hud(self)
 	if place=="street": host.button(self,"도심 이동",850,26,188,open.bind("city"))
 	if place=="office": host.button(self,"업무와 급여",850,26,188,host.town.open.bind(8))
@@ -251,6 +254,7 @@ func dismiss():
 
 func interact():
 	if not room or room.elapsed>=0: return
+	if room.headquarters and room.headquarters.investor.visible: return
 	if room.workplace and room.workplace.panel.visible: return
 	if popup.visible:
 		dismiss()
@@ -258,6 +262,7 @@ func interact():
 	var action=room.nearby()
 	if action.is_empty(): return
 	match action[0]:
+		"staff0","staff1","staff2","investor": room.headquarters.interact(action[0])
 		"jobs": host.town.open(7)
 		"orders": host.town.open(0)
 		"homes": host.town.open(1,4)
@@ -295,6 +300,9 @@ func interact():
 		_: open(action[0])
 
 func handle(event):
+	if room and room.headquarters and room.headquarters.investor.visible:
+		if event is InputEventKey and event.pressed and event.keycode==KEY_ESCAPE: room.headquarters.investor.hide()
+		return
 	if room and room.workplace and room.workplace.panel.visible:
 		if event is InputEventKey and event.pressed and not event.echo:
 			if event.keycode==KEY_ESCAPE: room.workplace.panel.hide()
@@ -338,6 +346,7 @@ func advance(dt):
 		host.rig.chat(host.tick)
 		if room.actor: room.actor.chat(host.tick+.75)
 		return
+	if room.headquarters and room.headquarters.investor.visible: return
 	if room.workplace and room.workplace.panel.visible: return
 	if room.city and room.city.menu.visible: return
 	if room.elapsed>=0:
