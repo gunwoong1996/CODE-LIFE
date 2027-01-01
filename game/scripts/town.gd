@@ -178,7 +178,7 @@ func task():
 		var q=Studio.quote(data.studio.events,i)
 		return [project[0],q[0]-q[1]-q[2],"제품 출시" if i<6 else "외주 납품",project[1],project[2],project[3],project[4],"복습 작업은 매출과 급여를 다시 정산하지 않아요."]
 	var r=Career.TASKS[i]
-	return [r[0],Career.wage(i)+Career.bonus(i),"채용 시험" if i<3 else "실무 과제",r[1],r[2],r[3],r[4],"이미 완료한 과제입니다. 다시 풀어도 보상이 중복되지 않아요."]
+	return [r[0],Career.salary(data.career,i)+Career.bonus(i),"채용 시험" if i<3 else "실무 과제",r[1],r[2],r[3],r[4],"이미 완료한 과제입니다. 다시 풀어도 보상이 중복되지 않아요."]
 
 func editor_view():
 	work_id=pending
@@ -237,7 +237,11 @@ func editor_view():
 	submit_button=host.button(content,"제출하기     Ctrl + Enter",535,563,371,submit)
 	host.skin.decorate(submit_button,"primary")
 	update_warning()
-	field.grab_focus.call_deferred()
+	focus_editor.call_deferred(field)
+
+func focus_editor(target):
+	if is_instance_valid(target) and target==field and target.is_inside_tree() and target.is_visible_in_tree():
+		target.grab_focus()
 
 func reset_results():
 	var samples=task()[6]

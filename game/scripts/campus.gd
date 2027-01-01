@@ -4,7 +4,7 @@ var hero = Node3D.new()
 var body = Node3D.new()
 var camera = Camera3D.new()
 
-const VERSION="v0.13.9"
+const VERSION="v0.15.9"
 var town=preload("res://scripts/town.gd").new()
 var festival=preload("res://scripts/festival.gd").new()
 var academics=preload("res://scripts/academics.gd").new()
@@ -2280,12 +2280,33 @@ func verify_town():
 	valid=valid and life.room.zone=="home"
 	life.leave()
 	life.open("street")
-	for i in 3:
-		hero.position=life.room.position+Vector3(3.72,0,6-i*5.4)
+	var prior_cash=town.cash()
+	var prior_items=town.data.active.duplicate()
+	for i in 5:
+		hero.position=life.room.position+Vector3(3.72 if i<3 else -3.72,0,6-(i if i<3 else i-2)*5.4)
 		life.interact()
-		valid=valid and town.visible and town.store==i and town.page==1
+		if life.page!="shop"+str(i): return false
+		var store=life.room.workplace
+		valid=valid and store.cast.size()==2
+		store.goods()
+		valid=valid and town.visible and town.store==(i if i<4 else 0) and town.page==1
 		town.close()
+		if i<3:
+			store.action("counter")
+			valid=valid and town.work_id==i+3
+			town.close()
+			for k in 2:
+				store.action("receipt")
+				while store.worker.is_started(): await get_tree().process_frame
+				valid=valid and life.popup.visible and store.screen.text.begins_with("완료")
+				life.dismiss()
+		else:
+			store.action("receipt")
+			valid=valid and store.preview==1
+		life.open("street")
 	life.leave()
+	valid=valid and prior_cash==town.cash() and prior_items==town.data.active
+	print("SHOPS ",valid)
 	town.data=original
 	town.commit()
 	return valid

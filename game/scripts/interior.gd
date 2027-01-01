@@ -11,6 +11,7 @@ const GOLD="ffbf56"
 const FLOOR=80.
 var game
 var festival_sign
+var workplace
 var city
 var zone
 var walls=[]
@@ -252,6 +253,9 @@ func build(owner_game,place):
 	light.light_color=Color("ffc07c")
 	light.light_energy=.52
 	light.omni_range=7.
+	if zone.begins_with("shop") or zone.begins_with("foyer") or zone.begins_with("interview") or zone.begins_with("meet") or zone=="office":
+		workplace=preload("res://scripts/workplace.gd").new()
+		workplace.build(self)
 	if zone=="home":
 		if sea:
 			piece(-4.1,2.34,-3.78,3.23,2.32,.12,CREAM)
@@ -297,17 +301,18 @@ func build(owner_game,place):
 		var paint=["177a72","9c5539","314e89"][career.job-1]
 		portal(4.42,"plaza","퇴근")
 		casement(-4.1)
-		piece(.1,2.4,-3.73,5.38,2.18,.17,paint)
+		piece(.1,4.05,-3.73,5.38,.65,.17,paint)
 		for i in 7:
 			var h=.2+.1*((i*3+career.job)%6)
-			piece(-1.7+i*.55,1.5+h*.5,-3.6,.29,h,.055,"7ed5c1" if i<6 else GOLD)
-		label(company[0]+"    /    "+company[2],.1,2.91,-3.55,.007)
-		label("PROJECT    •    "+game.town.Career.rank_title(career),.1,2.36,-3.55,.0046)
+			piece(1.36+i*.35,1.5+h*.5,-3.6,.29,h,.055,"7ed5c1" if i<6 else GOLD)
+		label(company[0]+"    /    "+company[2],.1,4.05,-3.55,.006)
+		label("PROJECT",2.5,3.1,-3.55,.0046)
 		for x in [-3.6,3.6]:
 			desk(x,-.28,true)
 		for x in [-5.1,5.1]: fern(x,2.73)
 		visitor(false)
 		actor.uniform(career.job-1)
+	elif workplace: pass
 	elif zone=="hall":
 		portal(-4.18,"class","강의실")
 		portal(0,"lab","컴퓨터 실습실")
@@ -391,11 +396,15 @@ func follow():
 
 func restore():
 	if city: city.restore()
+	if workplace: game.town.look()
 	game.camera.far=saved_far
 	game.camera.environment=saved_env
 
 func nearby():
 	var p=game.hero.position-position
+	if zone=="office":
+		for a in actions:
+			if a[0] in ["raise","meet0","meet1","meet2"] and p.distance_to(a[2])<1.: return a
 	if actor and p.distance_to(actor.position)<1.95:
 		if zone=="office": return ["talk","팀 동료와 대화"]
 		return ["talk","한솔 교수와 대화" if zone=="class" else "유나와 대화"]

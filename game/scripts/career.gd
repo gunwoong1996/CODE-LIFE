@@ -35,7 +35,7 @@ const TASKS=[
 static func fresh():
 	var drafts=[]
 	for row in TASKS: drafts.append(row[2])
-	return {"job":0,"intro":"","portfolio":[],"passed":[],"offers":[],"drafts":drafts}
+	return {"deals":[0,0,0],"job":0,"intro":"","portfolio":[],"passed":[],"offers":[],"drafts":drafts}
 
 static func wage(i):
 	if i<3: return 0
@@ -45,9 +45,15 @@ static func wage(i):
 static func bonus(i):
 	return [0,20000,70000][i%3] if i>=3 and i<12 else 0
 
+static func salary(c,i):
+	if i<3 or i>=12 or i%3==0: return wage(i)
+	var deal=c.deals[int(i/3.0)-1]
+	var extra=20000 if deal==1 else (30000 if deal==2 and i%3==1 else 0)
+	return wage(i)+extra
+
 static func income(c):
 	var sum_paid=0
-	for i in c.passed: sum_paid+=wage(i)+bonus(i)
+	for i in c.passed: sum_paid+=salary(c,i)+bonus(i)
 	return sum_paid
 
 static func team(c):
@@ -95,4 +101,10 @@ static func parse(raw,host,done):
 		if i<3: continue
 		if i<12 and int(i/3.0)-1 not in c.offers: return {}
 		if i%3!=0 and i-1 not in c.passed: return {}
+	var deals=raw.get("deals",[0,0,0])
+	if not deals is Array or deals.size()!=3: return {}
+	for f in 3:
+		if not host.index_ok(deals[f],2): return {}
+		if deals[f]!=0 and (f+1)*3 not in c.passed: return {}
+		c.deals[f]=int(deals[f])
 	return c

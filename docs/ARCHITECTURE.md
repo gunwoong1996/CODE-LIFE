@@ -78,6 +78,10 @@ if ($test.ExitCode -ne 0 -or -not (Select-String -Quiet -Path verify.log -Patter
 - 저장 형식 2의 선택 필드 town에 동아리 가입, 최초 성공 ID, 구매 및 사용 ID, 초안, 액자와 협탁 위치를 기록한다. 이전 파일은 기본값으로 시작한다. 중복 ID, 미보유 장비 사용, 음수 잔액과 선행 조건 위반은 가져오기에서 거부한다.
 - 장착 정보는 student_rig.gd의 셔츠 색상, 머리 뼈 장식과 interior.gd의 자취방 구성에 반영된다. district.gd의 매장 입구에서 F를 누르면 같은 상점 화면이 열린다. --check-life의 TOWN true를 확인한다.
 
+## 매장과 직장
+
+[workplace.gd](../game/scripts/workplace.gd)는 interior의 shop0~4, foyer0~2, interview0~2, meet0~2와 office에 붙는다. 도심과 대학가에서는 college가 출입을 처리한다. 주문은 현재 초안으로 evaluate를 호출하고 회의실 리뷰는 grade를 사용한다. 두 작업 모두 별도 스레드에서 실행하고 보상을 지급하지 않는다. 직장별 협상은 town.career.deals 배열에 0(기본), 1(두 달 인상), 2(한 달 인상)로 기록한다. 누락된 구버전은 세 기업 모두 0으로 읽는다.
+
 ## 도심과 그래픽
 
 [city.gd](../game/scripts/city.gd)는 interior.gd의 city 구역으로 생성한다. 고정 건물은 MultiMesh와 카메라 가림 그룹을 사용한다. 이동 시 방의 로컬 좌표를 사용하고 미니맵은 북쪽을 고정한다. college.gd가 M과 Esc를 처리한다. 도심의 하늘 재질을 복제하고 퇴장 시 광원과 카메라를 복원한다. 경량 설정은 기존 economy 값을 사용한다. 저장 형식 변경은 없다. --check-life에서 CITY true와 CACHE true를 확인한다.

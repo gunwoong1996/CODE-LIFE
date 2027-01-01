@@ -182,10 +182,24 @@ func run(host):
 		await wait_job(t)
 		ok=ok and f not in c.passed
 		if not await solve(t,f): return false
-		ui.apply_to(t,f)
-		ui.answer(t,(C.QUESTIONS[f][0][2]+1)%3)
-		ok=ok and ui.round_no==0 and f not in c.offers
-		for j in 2: ui.answer(t,C.QUESTIONS[f][j][2])
+		if f==0:
+			ui.apply_to(t,f)
+			ui.answer(t,(C.QUESTIONS[f][0][2]+1)%3)
+			ok=ok and ui.round_no==0 and f not in c.offers
+			for j in 2: ui.answer(t,C.QUESTIONS[f][j][2])
+		else:
+			t.close()
+			host.life.open("city")
+			host.hero.position=host.life.room.position+Vector3(9+f*8,0,-10.6)
+			host.life.interact()
+			if host.life.page!="foyer"+str(f): return false
+			host.life.room.workplace.action("apply")
+			if host.life.page!="interview"+str(f): return false
+			var interview=host.life.room.workplace
+			interview.action("apply")
+			interview.choose((C.QUESTIONS[f][0][2]+1)%3)
+			ok=ok and interview.turn==0 and f not in c.offers
+			for j in 2: interview.choose(C.QUESTIONS[f][j][2])
 		ok=ok and t.page==12 and f in c.offers
 		ui.accept(t)
 		ok=ok and c.job==f+1 and C.rank_title(c)=="신입"
@@ -206,7 +220,29 @@ func run(host):
 			ui.start(t,i)
 			if not await solve(t,i): return false
 			expected+=C.wage(i)+C.bonus(i)
+			if f==1 and i%3>0: expected+=20000
+			if f==2 and i%3==1: expected+=30000
 			ok=ok and t.cash()==starting+expected
+			if i%3==0:
+				t.close()
+				var room_ui=life.room.workplace
+				room_ui.action("raise")
+				room_ui.choose([2,0,1][f])
+				ok=ok and c.deals[f]==f
+				life.open("meet"+str(f))
+				var meeting=life.room.workplace
+				meeting.action("brief")
+				ok=ok and life.popup.visible
+				life.dismiss()
+				meeting.action("review")
+				while meeting.worker.is_started(): await host.get_tree().process_frame
+				ok=ok and life.popup.visible and t.cash()==starting+expected
+				life.dismiss()
+				meeting.action("pair")
+				ok=ok and t.work_id==7+i+1
+				t.close()
+				life.open("office")
+				t.open(8)
 		ok=ok and C.rank_title(c)=="팀장"
 		t.close()
 		life.leave()
@@ -233,6 +269,12 @@ func run(host):
 	var raw=host.snapshot()
 	var record=host.unpack(JSON.parse_string(JSON.stringify(raw)))
 	ok=ok and not record.is_empty() and record.town.career==c
+	var old=raw.duplicate(true)
+	old.town.career.erase("deals")
+	ok=ok and host.unpack(old).town.career.deals==[0,0,0]
+	old.town.career.deals=[0,3,0]
+	ok=ok and host.unpack(old).is_empty()
+	print("WORKPLACE ",ok," deals=",c.deals)
 	raw.town.career.passed.append(3)
 	ok=ok and host.unpack(raw).is_empty()
 	raw.town.erase("career")

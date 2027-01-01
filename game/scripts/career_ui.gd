@@ -70,7 +70,7 @@ func render(t,page):
 				var i=c.job*3+j
 				var y=258+j*93
 				var done=i in c.passed
-				var pay="계약금 %d원" % C.wage(i) if c.job==4 else "월급 %d원     성과급 %d원" % [C.wage(i),C.bonus(i)]
+				var pay="계약금 %d원" % C.salary(c,i) if c.job==4 else "월급 %d원     성과급 %d원" % [C.salary(c,i),C.bonus(i)]
 				t.text_at("%02d    %s" % [j+1,C.TASKS[i][0]],34,y,613,18,"91e1cb" if done else "fff0d9")
 				t.text_at(pay+("    ·    지급 완료" if done else ""),34,y+34,640,16)
 				g.button(t.content,"다시 열기" if done else "작업 시작",685,y+6,218,start.bind(t,i)).disabled=C.lock(c,i)!=""
@@ -161,7 +161,7 @@ func contract(t,id):
 
 func accept(t):
 	if t.page!=12: return
-	if t.host.life.page=="office": t.host.life.leave()
+	if t.host.life.page=="office" or t.host.life.page.begins_with("meet"): t.host.life.leave()
 	t.data.career.job=destination
 	t.commit()
 	t.switch_tab(7 if destination==0 else 8)
@@ -179,6 +179,6 @@ func finish(t,i):
 	if i<3:
 		t.feedback.text="채용 시험 통과! 목록에서 기술 면접을 선택하세요."
 	elif not first: t.feedback.text="이미 보상을 받은 업무입니다. 수정한 코드를 저장했어요."
-	elif c.job==4: t.feedback.text="납품 완료   ·   계약금 +%d원" % C.wage(i)
+	elif c.job==4: t.feedback.text="납품 완료   ·   계약금 +%d원" % C.salary(c,i)
 	else:
-		t.feedback.text="업무 완료   ·   월급 %d원 + 성과급 %d원\n%s 승진!   다음 업무는 목록에서 선택하세요." % [C.wage(i),C.bonus(i),C.rank_title(c)]
+		t.feedback.text="업무 완료   ·   월급 %d원 + 성과급 %d원\n%s 승진!   다음 업무는 목록에서 선택하세요." % [C.salary(c,i),C.bonus(i),C.rank_title(c)]

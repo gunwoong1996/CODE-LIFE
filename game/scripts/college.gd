@@ -131,6 +131,7 @@ func open(place):
 		host.hero.rotation.y=PI
 	room.follow()
 	var names={"city":"도심","office":"회사 사무실","street":"대학가 거리","lobby":"공학관 1층 로비","home":"자취방","hall":"공학관 2층 복도","class":"강의실","lab":"컴퓨터 실습실"}
+	if room.workplace: names[room.zone]=room.workplace.title
 	if room.zone=="home" and 9 in host.town.data.active: names.home="바다 전망 스튜디오"
 	var tag=host.panel(self,26,24,342,101)
 	host.skin.bar(tag,18,84,305).value=host.passed(host.chapter())
@@ -156,6 +157,7 @@ func open(place):
 	replies.append(host.button(popup,"수업 이야기    2",261,184,225,answer.bind(1)))
 	replies.append(host.button(popup,"다시 듣기    3",497,184,218,answer.bind(2)))
 	replies.append(host.button(popup,"개인 이야기    4",726,184,296,answer.bind(3)))
+	if room.workplace: room.workplace.hud(self)
 	if place=="street": host.button(self,"도심 이동",850,26,188,open.bind("city"))
 	if place=="office": host.button(self,"업무와 급여",850,26,188,host.town.open.bind(8))
 	if place=="lab": host.button(self,"축제 운영실",850,26,188,host.festival.open)
@@ -249,6 +251,7 @@ func dismiss():
 
 func interact():
 	if not room or room.elapsed>=0: return
+	if room.workplace and room.workplace.panel.visible: return
 	if popup.visible:
 		dismiss()
 		return
@@ -258,8 +261,10 @@ func interact():
 		"jobs": host.town.open(7)
 		"orders": host.town.open(0)
 		"homes": host.town.open(1,4)
-		"store0","store1","store2":
-			host.town.open(1,int(action[0].right(1)))
+		"store0","store1","store2","store3","store4":
+			open("shop"+action[0].right(1))
+		"counter","receipt","customer","apply","enter","brief","review","pair","raise":
+			room.workplace.action(action[0])
 		"gate","plaza":
 			leave()
 			host.hero.position=Vector3(0,0,7.1 if action[0]=="gate" else -5.23)
@@ -290,6 +295,12 @@ func interact():
 		_: open(action[0])
 
 func handle(event):
+	if room and room.workplace and room.workplace.panel.visible:
+		if event is InputEventKey and event.pressed and not event.echo:
+			if event.keycode==KEY_ESCAPE: room.workplace.panel.hide()
+			elif event.keycode in [KEY_1,KEY_2,KEY_3]: room.workplace.choose(event.keycode-KEY_1)
+			host.get_viewport().set_input_as_handled()
+		return
 	if room and room.city:
 		if event is InputEventKey and event.pressed and not event.echo and (event.keycode==KEY_M or (event.keycode==KEY_ESCAPE and room.city.menu.visible)):
 			room.city.menu.visible=not room.city.menu.visible
@@ -327,6 +338,7 @@ func advance(dt):
 		host.rig.chat(host.tick)
 		if room.actor: room.actor.chat(host.tick+.75)
 		return
+	if room.workplace and room.workplace.panel.visible: return
 	if room.city and room.city.menu.visible: return
 	if room.elapsed>=0:
 		if room.zoom_in(dt): study()

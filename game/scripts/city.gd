@@ -107,7 +107,7 @@ func building(x,z,floors,kind,caption):
 	r.label(caption,x,3.42,face+front*.53,.008).billboard=BaseMaterial3D.BILLBOARD_ENABLED
 	r.register_group(start,AABB(Vector3(x-3.75,0,z-4.4),Vector3(7.5,h+1.3,8.8)))
 	r.solid(x,z,7.1,6.65)
-	if kind==2: r.item("jobs","채용 공고 보기",x,z+4.4)
+	if kind==2: r.item("foyer"+str(int((x-9)/8.0)),caption+" 로비",x,z+4.4)
 	if kind==0: r.item("homes","집과 가구 보기",x,z-4.4)
 	if kind==1: r.item("orders","의뢰 보기",x,z-4.4)
 

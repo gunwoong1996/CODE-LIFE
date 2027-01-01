@@ -69,6 +69,10 @@ static func street(r):
 				var shop=r.game.town.model.STORES[i]
 				r.item("store"+str(i),shop+" 방문",3.72,z)
 				r.label(shop+("   ✓" if i+3 in r.game.town.data.done else ""),3.56,3.08,z,.0052).billboard=BaseMaterial3D.BILLBOARD_ENABLED
+			if s==-1 and i>0:
+				var shop_name=["","라임 피팅룸","나무 가구"][i]
+				r.item("store"+str(i+2),shop_name+" 입장",-3.72,z)
+				r.label(shop_name,-3.56,3.08,z,.0052).billboard=BaseMaterial3D.BILLBOARD_ENABLED
 			if s==-1 and i==0:
 				r.item("home","자취방으로",-3.72,z)
 				r.label("바다 전망 스튜디오" if 9 in r.game.town.data.active else "나의 자취방",-3.52,3.08,z,.0055).billboard=BaseMaterial3D.BILLBOARD_ENABLED
