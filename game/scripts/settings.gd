@@ -84,7 +84,7 @@ func setup(game):
 	stepper(screen,"창 크기","window_size",103,1)
 	stepper(screen,"밝기","brightness",155,5)
 	stepper(screen,"카메라 감도","sensitivity",207,10)
-	switch(screen,"3D 절전   ·   30 FPS","economy",259)
+	switch(screen,"경량 그래픽 · 30 FPS","economy",259)
 	var data=section(base,517,421,467,124,"저장 데이터")
 	host.transfer_controls(data)
 	host.button(data,"백업 폴더",303,16,140,func(): OS.shell_open(ProjectSettings.globalize_path("user://")))
@@ -124,6 +124,7 @@ func read_options():
 
 func apply_options():
 	host.sun.shadow_enabled=not values.economy
+	if host.grass_batch: host.grass_batch.visible_instance_count=2700 if values.economy else -1
 	values["size"]=clampi(values["size"],16,32)
 	values.sensitivity=clampi(values.sensitivity,30,200)
 	values.brightness=clampi(values.brightness,60,150)

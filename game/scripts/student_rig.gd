@@ -188,7 +188,7 @@ func walk(dt,moving,run,tick):
 	var step=sin(phase)*stride
 	var idle=sin(tick*2.3)*(1.-stride)
 	var bob=lerpf(.023,.042,sprint)*cos(phase*2.)*stride
-	set_bone_pose_position(ids.hips,Vector3(.023*step,.824+bob+.004*idle,0))
+	set_bone_pose_position(ids.hips,Vector3(.032*step,.824+bob+.007*idle,0))
 	rotate_joint("hips",0,-step*.11,.035*step)
 	rotate_joint("spine",-.04-stride*lerpf(.03,.19,sprint),step*.24+.035*idle,-.06*step)
 	rotate_joint("head",.035+.023*idle+stride*.04,-.11*step+.15*sin(tick*1.32)*(1.-stride),.025*idle)
@@ -198,13 +198,27 @@ func walk(dt,moving,run,tick):
 		var t=str(side+1)
 		var wave=side*step
 		var swing=pow(max(0.,side*cos(phase)),1.5)*stride
-		var knee=.06+swing*lerpf(.72,1.24,sprint)
+		var knee=.06+swing*lerpf(.79,1.32,sprint)
 		var hip=wave*lerpf(.49,.73,sprint)+knee*.46
 		rotate_joint("thigh"+t,hip)
 		rotate_joint("shin"+t,-knee)
 		rotate_joint("foot"+t,(knee-hip)*.8-.47*swing)
 		rotate_joint("arm"+t,-wave*.64-.13-stride*.23,0,side*(.16+.025*idle))
-		rotate_joint("elbow"+t,.26+stride*lerpf(.26,.95,sprint)+.10*wave)
+		rotate_joint("elbow"+t,.26+stride*lerpf(.26,.95,sprint)+.10*wave+.035*idle)
+
+func typing(t):
+	for side in [-1,1]:
+		var tap=sin(t*18.+side*1.35)
+		rotate_joint("arm"+str(side+1),.66+.04*tap,0,side*.16)
+		rotate_joint("elbow"+str(side+1),.92-.12*tap)
+	rotate_joint("head",.12+.055*sin(t*5.),.08*sin(t*3.))
+
+func chat(t):
+	walk(.04,0.,false,t)
+	var beat=.5+.5*sin(t*3.7)
+	rotate_joint("head",.09*beat,.1*sin(t*1.6))
+	rotate_joint("arm2",.28*beat,0,.28)
+	rotate_joint("elbow2",.62+.65*beat)
 
 func uniform(index):
 	var palette=[Vector3(.09,.49,.53),Vector3(.64,.18,.27),Vector3(.32,.25,.61),Vector3(.94,.48,.09)]
@@ -214,7 +228,7 @@ func sit(t):
 	stride=0.
 	sprint=0.
 	var lean=sin(t*PI)
-	set_bone_pose_position(ids.hips,Vector3(0,.824-.25*t,-.065*lean))
+	set_bone_pose_position(ids.hips,Vector3(0,.824-.25*t,-.09*lean))
 	rotate_joint("hips",0.)
 	rotate_joint("spine",-.1*t-.29*lean)
 	rotate_joint("head",.05*t+.17*lean)

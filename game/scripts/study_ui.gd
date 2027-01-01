@@ -2,8 +2,8 @@ extends RefCounted
 
 # Shared styles are immutable after creation. Layout is in 1280 x 720 logical units.
 const FILLS={
-	"plain":["1b3749","295566","132736"],
-	"primary":["087466","098678","08594f"],
+	"plain":["1a3548","245569","122636"],
+	"primary":["076d65","098675","07554f"],
 	"quiet":["122738","20404f","0c1e2b"],
 	"selected":["254c53","2e6266","17393f"]
 }
@@ -16,7 +16,11 @@ func decorate(control,tone="plain"):
 		for i in states.size():
 			var style=StyleBoxFlat.new()
 			style.bg_color=Color("142838" if i==3 else FILLS[tone][i])
-			style.set_corner_radius_all(10)
+			style.set_corner_radius_all(13)
+			if i==0:
+				style.shadow_color=Color("060f1938")
+				style.shadow_offset=Vector2(0,2)
+				style.shadow_size=3
 			style.set_border_width_all(1)
 			style.border_color=Color("284051" if i==3 else ("f6d798" if i==1 or tone=="selected" else ("5ed5b1" if tone=="primary" else "426170")))
 			if tone=="primary": style.border_width_bottom=3

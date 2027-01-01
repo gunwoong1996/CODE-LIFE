@@ -37,11 +37,11 @@ void fragment(){
 	if(COLOR.a<.38){
 		float shine=smoothstep(.09,.18,band)*smoothstep(.16,.24,1.-abs(n.y));
 		float ribbon=1.-smoothstep(.016,.032,abs(height-(plaid?1.556:1.695)-.019*n.x+.012*n.z));
-		base+=vec3(.18,.087,.052)*ribbon*shine;
+		base+=vec3(.24,.129,.065)*ribbon*shine;
 		base+=vec3(.042,.011,.01)*smoothstep(1.52,1.82,height);
 	} else if(COLOR.a<.62){
 		float lit=smoothstep(-.46,-.35,band);
-		base=pigment*mix(vec3(.94,.76,.78),vec3(1.,1.,1.025),lit);
+		base=pigment*mix(vec3(.96,.81,.82),vec3(1.,1.,1.025),lit);
 	} else if(COLOR.a<.88){
 		base=pigment;
 	}

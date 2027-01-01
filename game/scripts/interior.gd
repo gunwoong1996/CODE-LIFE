@@ -11,6 +11,7 @@ const GOLD="ffbf56"
 const FLOOR=80.
 var game
 var festival_sign
+var city
 var zone
 var walls=[]
 var actions=[]
@@ -58,7 +59,7 @@ func street_view():
 		pair[0].visible=not (pair[1].intersects_segment(from,to)!=null or pair[1].intersects_segment(from,to+Vector3.UP*.78)!=null)
 
 func relative_motion(dir):
-	return dir.rotated(Vector3.UP,angle) if zone=="street" else dir
+	return dir.rotated(Vector3.UP,angle) if zone in ["street","city"] else dir
 
 var distance=1.
 
@@ -210,12 +211,30 @@ func build(owner_game,place):
 	game.camera.environment=env
 	game.hero.position=position+Vector3(0,0,2.64)
 	game.hero.rotation.y=0.
+	if zone=="city":
+		city=preload("res://scripts/city.gd").new()
+		game.hero.position=position+Vector3(0,0,16)
+		city.build(self)
+		flush_geometry()
+		follow()
+		return
 	if zone=="street":
 		District.street(self)
+		item("city","도심으로 이동",0,7.9)
+		label("도심   /   공원 · 주택 · 기업",0,2.3,9.4,.007).billboard=BaseMaterial3D.BILLBOARD_ENABLED
 		flush_geometry()
 		game.hero.position=position+Vector3(-2.38,0,6)
 		follow()
 		return
+	var warm=OmniLight3D.new()
+	add_child(warm)
+	warm.position=Vector3(0,3.5,-1)
+	warm.light_color=Color("ffdaab")
+	warm.light_energy=.61 if game.period==2 else .34
+	warm.omni_range=7.
+	for x in [-3,0,3]:
+		piece(x,3.96,-1,1.76,.095,.49,INK)
+		piece(x,3.89,-1,1.66,.056,.4,"ffefbf")
 	piece(0,-.18,0,12.4,.29,8.35,WOOD)
 	for j in 16:
 		piece(0,-.035,j*.5-3.75,12,.07,.492,["cc915f","d59961","e3ad74"][j%3])
@@ -360,7 +379,7 @@ func visitor(professor):
 func follow():
 	var p=game.hero.position
 	var focus=position+Vector3(p.x*.78,.97,p.z*.76-.42)
-	if zone=="street":
+	if zone in ["street","city"]:
 		street_view()
 		return
 	elif zone=="lobby":
@@ -371,6 +390,7 @@ func follow():
 	game.camera.look_at(focus)
 
 func restore():
+	if city: city.restore()
 	game.camera.far=saved_far
 	game.camera.environment=saved_env
 
@@ -400,12 +420,14 @@ func move_by(delta):
 	for step in [Vector3(delta.x,0,0),Vector3(0,0,delta.z)]:
 		var next=(p+step).clamp(Vector3(-5.53,0,-3.27),Vector3(5.53,0,3.48))
 		if zone=="street": next=(p+step).clamp(Vector3(-4,0,-7.79),Vector3(4,0,8.08))
+		if city: next=(p+step).clamp(Vector3(-30,0,-21),Vector3(30,0,21))
 		if zone=="lobby" and abs(next.x)<1.5: next.y=clamp((1.65-next.z)/.35,0.,12.)*.16
 		if clear_at(next): p=next
 	game.hero.position=position+p
 
 func advance(dt):
 	walking_time+=dt
+	if city: city.advance(dt)
 	var dir=Vector3(int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A)),0,int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W))).normalized()
 	dir=relative_motion(dir)
 	var run=Input.is_key_pressed(KEY_SHIFT)
@@ -436,6 +458,7 @@ func zoom_in(dt):
 	game.hero.position=target_start.lerp(seat,smoothstep(0.,.81,elapsed))
 	game.hero.rotation.y=lerp_angle(facing_start,0.,smoothstep(0.,.39,elapsed))
 	game.rig.sit(t)
+	if t>.86: game.rig.typing(elapsed)
 	var f=smoothstep(.56,1.58,elapsed)
 	var screen=seat+Vector3(0,1.47,-1.17)
 	game.camera.position=camera_start.lerp(screen+Vector3(.03,.015,.78),f)+Vector3(1.34*sin(f*PI),.56*sin(f*PI),0)

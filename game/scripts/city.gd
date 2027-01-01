@@ -1,0 +1,287 @@
+extends Node3D
+
+const STOPS=["대학가","주택가","상점 거리","업무 지구","호수 공원","중앙 광장"]
+const POINTS=[Vector3(0,0,18),Vector3(-20,0,8),Vector3(17,0,8),Vector3(18,0,-8),Vector3(-18,0,-8),Vector3(0,0,-7)]
+const SEASONS=["봄","여름","가을","겨울"]
+const TIMES=["아침","낮","저녁","밤"]
+const LEAVES=["f6a7ac","559557","e98642","e4f1fa"]
+var room
+var cars=[]
+var distances=[]
+var people=[]
+var lamps=[]
+var leaves=[]
+var heading
+var rain
+var clock=0.
+var slot=-1
+var season=0
+var overcast=false
+var target=0
+var map
+var menu
+var route
+var sky
+var original
+var low=false
+
+func build(r):
+	room=r
+	r.add_child(self)
+	var g=r.game
+	low=g.preferences.values.economy
+	season=int(g.chapter()/6.0)%4
+	clock=g.period*90.
+	original=[g.sun.rotation_degrees,g.sun.light_color,g.sun.light_energy]
+	var env=g.get_viewport().world_3d.environment.duplicate()
+	env.sky=env.sky.duplicate()
+	sky=env.sky.sky_material.duplicate()
+	env.sky.sky_material=sky
+	g.camera.environment=env
+	g.camera.far=105.
+	preload("res://scripts/hills.gd").build(r,56.,15.)
+	r.piece(0,-.15,0,82,.24,59,"87aa77")
+	r.piece(0,-.07,0,62,.1,44,"dfc8aa")
+	r.piece(0,-.025,0,74,.042,7,"42576a")
+	for i in range(-15,16): r.piece(i*2,0,0,1,.01,.09,"f8db89")
+	for s in [-1,1]:
+		r.piece(0,0,s*3.57,62,.075,.16,"fff1cf")
+		r.piece(0,.002,s*13,7,.015,18,"edd9bf")
+		for i in 7: r.piece(s*6,.01,i-3,2.8,.01,.48,"fff1cf")
+		for j in 6:
+			var x=(j*5+3)*s
+			for z in [-5,5]:
+				r.piece(x,1.56,z,.09,3.12,.09,"254252","pole")
+				r.piece(x,3.35,z,.42,.52,.42,"ffda8e","pole")
+				r.piece(x,3.75,z,.69,.35,.69,"234a55","cone")
+				r.solid(x,z,.18,.18)
+				if j==1 or j==4:
+					var lamp=OmniLight3D.new()
+					add_child(lamp)
+					lamp.position=Vector3(x,3.1,z)
+					lamp.omni_range=6
+					lamp.light_color=Color("ffc478")
+					lamps.append(lamp)
+	for j in 3:
+		building(-9-j*8,15,3+j,0,["솔빛 주택","단풍 아파트","해솔 아파트"][j])
+		building(9+j*8,15,2,1,["서점","꽃집","빵집"][j])
+		building(9+j*8,-15,5+j*2,2,r.game.town.Career.FIRMS[j][0])
+	park()
+	r.item("street","대학가로 돌아가기",0,19)
+	r.label("대학가  /  정문",0,2.6,20,.009).billboard=BaseMaterial3D.BILLBOARD_ENABLED
+	for j in (2 if low else 4): vehicle(j)
+	for j in (2 if low else 6):
+		var a=preload("res://scripts/student_rig.gd").new()
+		add_child(a)
+		a.bind_student(null,"professor" if j%2 else "yuna",g.npc_meshes)
+		a.scale=Vector3.ONE*(.9+.04*(j%4))
+		people.append(a)
+	g.npc_timeout.start()
+	precipitation()
+	advance(0.)
+
+func building(x,z,floors,kind,caption):
+	var r=room
+	var start=r.start_group()
+	var front=-sign(z)
+	var h=floors*2.9
+	var trim=["ae503d","217665","305872"][kind]
+	var face=z+front*3.04
+	r.piece(x,h*.5,z,7,h,6,["f3c899","ffdfa4","aac8d1"][kind])
+	r.piece(x,h+.16,z,7.45,.32,6.36,trim)
+	r.piece(x+1,h+.7,z,3,1.1,2.8,"e8dfc9")
+	for i in floors:
+		for col in [-2.28,0,2.28]:
+			var y=i*2.9+1.49
+			r.piece(x+col,y,face,1.84,1.98,.12,"fff2cc")
+			r.piece(x+col,y,face+front*.08,1.66,1.78,.1,"ffdb90" if (i+int(col))%3==1 else "376378")
+			r.piece(x+col,y,face+front*.15,.075,1.8,.08,trim)
+		r.piece(x,2.81+i*2.9,face,7.14,.17,.65,trim)
+		if kind==0 and i>0:
+			r.piece(x,i*2.9+.76,face+front*.5,6.7,.14,.11,trim)
+			for k in range(-6,7): r.piece(x+k*.55,i*2.9+.38,face+front*.5,.055,.76,.08,trim)
+	if kind==1:
+		for i in 14: r.piece(x+i*.5-3.25,2.68,face+front*.67,.5,.15,1.68,trim if i%2 else "fff7dd","box",Basis(Vector3.RIGHT,front*.24))
+	r.piece(x,1.12,face+front*.2,1.56,2.24,.2,"204454")
+	r.piece(x,3.42,face+front*.31,5.3,.95,.26,trim)
+	r.label(caption,x,3.42,face+front*.53,.008).billboard=BaseMaterial3D.BILLBOARD_ENABLED
+	r.register_group(start,AABB(Vector3(x-3.75,0,z-4.4),Vector3(7.5,h+1.3,8.8)))
+	r.solid(x,z,7.1,6.65)
+	if kind==2: r.item("jobs","채용 공고 보기",x,z+4.4)
+	if kind==0: r.item("homes","집과 가구 보기",x,z-4.4)
+	if kind==1: r.item("orders","의뢰 보기",x,z-4.4)
+
+func park():
+	var r=room
+	r.piece(-17,.01,-15,24,.04,12,"86b379")
+	r.piece(-17,.04,-15,13,.05,6,"529eb3")
+	r.solid(-17,-15,13,6)
+	for i in 9:
+		r.piece(-22+i*1.2,.076,-15+sin(i*2.7)*2,.88,.01,.08,"c4eff0")
+	for z in [-10,-20]: r.piece(-17,.05,z,24,.06,1.4,"f1d59e")
+	for x in [-26,-8]: r.piece(x,.051,-15,1.4,.06,10,"f1d59e")
+	for x in [-28,-24,-20,-14,-10,-6]:
+		for z in [-11.6,-18.5]:
+			r.piece(x,1.55,z,.31,3.1,.31,"795244","pole")
+			r.solid(x,z,.42,.42)
+			for j in 3:
+				leaves.append(r.game.part(self,Vector3(x+.68*cos(j*2.1),3.38+.48*j,z+.52*sin(j*2.1)),Vector3(2.5,2.18,2.55),LEAVES[season],"ball"))
+	for x in [-22,-12]:
+		r.piece(x,.48,-9,3,.16,.61,"a66039")
+		r.piece(x,.87,-8.7,3,.62,.15,"be7850")
+		for j in [-1,1]: r.piece(x+j,.23,-9,.15,.46,.5,"283d4c")
+		r.solid(x,-9,3,.66)
+	for i in 3: r.piece(0,.16+i*.45,-14,5-i*1.6,.36,5-i*1.6,"e2be8f","pole")
+	r.piece(0,2.12,-14,1.3,1.3,1.3,"218777","box",Basis(Vector3.RIGHT,.78)*Basis(Vector3.FORWARD,.78))
+	r.solid(0,-14,5,5)
+	r.label("코드 광장",0,3.6,-14,.009).billboard=BaseMaterial3D.BILLBOARD_ENABLED
+
+func vehicle(i):
+	var v=Node3D.new()
+	add_child(v)
+	cars.append(v)
+	distances.append(int(i/2.0)*36.)
+	var g=room.game
+	var tone=["d95842","f6b93c","35847a","f1e4c8"][i]
+	g.part(v,Vector3(0,.61,0),Vector3(3.56,.67,1.59),tone)
+	g.part(v,Vector3(-.16,1.1,0),Vector3(2.14,.6,1.44),"23435a")
+	g.part(v,Vector3(-.16,1.44,0),Vector3(2.26,.12,1.5),tone)
+	for s in [-1,1]:
+		g.part(v,Vector3(1.79,.7,.54*s),Vector3(.06,.22,.36),"ffe49a")
+		for x in [-1.12,1.12]:
+			g.part(v,Vector3(x,.34,.8*s),Vector3(.65,.19,.65),"283041","pole").rotation.x=PI*.5
+
+func precipitation():
+	rain=CPUParticles3D.new()
+	add_child(rain)
+	rain.emission_shape=CPUParticles3D.EMISSION_SHAPE_BOX
+	rain.emission_box_extents=Vector3(9,1,9)
+	rain.lifetime=3.
+	rain.amount=130 if low else 540
+	rain.mesh=BoxMesh.new()
+	var mat=StandardMaterial3D.new()
+	mat.albedo_color=Color("c5e3f8")
+	rain.mesh.material=mat
+
+func climate():
+	var g=room.game
+	var env=g.camera.environment
+	var night=slot==3
+	overcast=season==3 or (slot+season)%3==1
+	sky.set_shader_parameter("night",float(night))
+	sky.set_shader_parameter("storm",float(overcast))
+	sky.set_shader_parameter("dusk",float(slot==2))
+	g.sun.rotation_degrees=Vector3([-28,-62,-14,-38][slot],-48+slot*38,0)
+	g.sun.light_color=Color(["ffe4bc","fff6e1","ffaf79","91aeef"][slot])
+	g.sun.light_energy=(.11 if night else .32)*(.7 if overcast else 1.)
+	env.ambient_light_color=Color("8497cc" if night else "d5e4ff")
+	env.ambient_light_energy=.22 if night else .46
+	env.fog_light_color=g.sun.light_color
+	env.fog_density=.017 if overcast else .007
+	for lamp in lamps: lamp.light_energy=1.7 if slot>=2 and not low else 0.
+	for a in people: a.lighting(g.sun)
+	g.rig.lighting(g.sun)
+	rain.emitting=overcast
+	rain.gravity=Vector3(.8,-2.6,0) if season==3 else Vector3(2,-18,0)
+	rain.mesh.size=Vector3.ONE*.06 if season==3 else Vector3(.018,.29,.018)
+	for leaf in leaves: leaf.material_override=g.mats[LEAVES[season]]
+	if heading: heading.text=SEASONS[season]+"   /   "+TIMES[slot]+"   ·   "+(("눈" if season==3 else "비") if overcast else "맑음")
+
+func advance(dt):
+	clock+=dt
+	if int(clock/90.)%4!=slot:
+		if slot==3: season=(season+1)%4
+		slot=int(clock/90.)%4
+		climate()
+	var p=room.game.hero.position-room.position
+	rain.position=p+Vector3(0,8,0)
+	for i in cars.size():
+		var v=cars[i]
+		var s=1 if i%2 else -1
+		var x=s*(distances[i]-36.)
+		var front=(p.x-x)*s
+		var stop=front>0 and front<4.2 and abs(p.z-s*1.62)<1.9
+		if cars.size()>2:
+			var gap=fposmod(distances[(i+2)%4]-distances[i],72.)
+			if gap<5.: stop=true
+		if not stop: distances[i]=fposmod(distances[i]+minf(.28,dt*5.7),72.)
+		v.position=Vector3(s*(distances[i]-36.),0,s*1.62)
+		v.rotation.y=0. if s==1 else PI
+
+	for i in people.size():
+		var a=people[i]
+		var u=clock*.085+i*1.3
+		a.position=Vector3(26*sin(u),0,(6.35+i*.2)*(1 if i%2 else -1))
+		a.rotation.y=-sign(cos(u))*PI*.5
+		a.walk(dt,abs(cos(u)),false,clock)
+	if map:
+		map.queue_redraw()
+		var d=POINTS[target]-p
+		var dir=d.rotated(Vector3.UP,-room.angle)
+		var arrows=["↑","↗","→","↘","↓","↙","←","↖"]
+		route.text=STOPS[target]+"   "+("도착" if d.length()<2 else "%s  %dm" % [arrows[posmod(roundi(atan2(dir.x,-dir.z)*4/PI),8)],roundi(d.length())])
+
+func hud(layer,title):
+	heading=title
+	climate()
+	var g=room.game
+	var card=g.panel(layer,1032,94,222,218)
+	map=g.ui(card,Control.new(),9,8,204,140)
+	map.draw.connect(draw_map)
+	route=g.words(card,"",17,151,195,16)
+	g.words(card,"M   지도와 빠른 이동",17,180,195,15).modulate=Color("91e2c8")
+	menu=g.panel(layer,318,82,644,542)
+	g.words(menu,"도시 안내    /    M 닫기",32,17,570,23)
+	g.words(menu,"길 안내를 고르면 미니맵에 방향과 거리가 표시됩니다.",32,62,580,16)
+	for i in 6:
+		var y=108+i*59
+		g.words(menu,STOPS[i],36,y+7,166,18)
+		g.button(menu,"길 안내",221,y,178,navigate.bind(i,false))
+		g.button(menu,"빠른 이동",411,y,201,navigate.bind(i,true))
+	g.button(menu,"시간 넘기기",32,470,279,skip.bind(false))
+	g.button(menu,"계절 넘기기",326,470,286,skip.bind(true))
+	menu.hide()
+	advance(0.)
+
+func skip(next_season):
+	if next_season:
+		season=(season+1)%4
+		climate()
+	else:
+		clock=(floor(clock/90.)+1)*90.
+	advance(0.)
+
+func navigate(i,instant):
+	menu.hide()
+	target=i
+	if instant:
+		if i==0:
+			room.game.life.open("street")
+			return
+		room.game.hero.position=room.position+POINTS[i]
+		room.angle=PI if i in [1,2] else 0.
+		room.game.hero.rotation.y=room.angle
+		room.follow()
+	advance(0.)
+
+func dot(p):
+	return Vector2(102,70)+Vector2(p.x,p.z)*3.
+
+func draw_map():
+	map.draw_rect(Rect2(0,0,204,140),Color("163c46"))
+	for i in range(1,5):
+		map.draw_rect(Rect2(dot(POINTS[i])+Vector2(-34,-12 if i<=2 else -29),Vector2(68,40)),Color(["","aa785e","cc9451","41748a","4b956e"][i]))
+	map.draw_line(Vector2(0,70),Vector2(204,70),Color("7898a6"),16.)
+	map.draw_line(Vector2(102,8),Vector2(102,135),Color("c5b393"),10.)
+	var p=dot(room.game.hero.position-room.position)
+	map.draw_dashed_line(p,dot(POINTS[target]),Color("ffdf80"),2.,4.)
+	for i in 6: map.draw_circle(dot(POINTS[i]),5. if i==target else 3.,Color("ffd452" if i==target else "c5e2e3"))
+	map.draw_circle(p,5.,Color.WHITE)
+	map.draw_line(p,p+Vector2.UP.rotated(-room.angle)*12,Color.WHITE,3.)
+
+func restore():
+	var g=room.game
+	g.sun.rotation_degrees=original[0]
+	g.sun.light_color=original[1]
+	g.sun.light_energy=original[2]
+	g.rig.lighting(g.sun)

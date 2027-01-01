@@ -130,14 +130,16 @@ func open(place):
 		host.hero.position=room.position+Vector3(0,0,-6.37)
 		host.hero.rotation.y=PI
 	room.follow()
-	var names={"office":"회사 사무실","street":"대학가 거리","lobby":"공학관 1층 로비","home":"자취방","hall":"공학관 2층 복도","class":"강의실","lab":"컴퓨터 실습실"}
+	var names={"city":"도심","office":"회사 사무실","street":"대학가 거리","lobby":"공학관 1층 로비","home":"자취방","hall":"공학관 2층 복도","class":"강의실","lab":"컴퓨터 실습실"}
 	if room.zone=="home" and 9 in host.town.data.active: names.home="바다 전망 스튜디오"
 	var tag=host.panel(self,26,24,342,101)
 	host.skin.bar(tag,18,84,305).value=host.passed(host.chapter())
-	host.words(tag,names[room.zone]+"    /    "+["아침","오후","저녁"][host.period],18,8,306,20).modulate=Color("ffdf94")
+	var clock_label=host.words(tag,names[room.zone]+"    /    "+["아침","오후","저녁"][host.period],18,8,306,20)
+	clock_label.modulate=Color("ffdf94")
 	host.words(tag,"%d일차   ·   %s   /   실습 %d of 6" % [host.chapter()+1,host.levels[host.chapter()],host.passed(host.chapter())],18,43,302,16)
 	host.button(self,"광장으로   Esc",1052,26,200,leave)
 	prompt=host.button(self,"WASD 이동     ·     Tab 실습",381,639,518,interact)
+	if room.city: room.city.hud(self,clock_label)
 	replies.clear()
 	popup=host.panel(self,112,411,1056,263)
 	popup.get_theme_stylebox("panel").bg_color=Color("0d2233fa")
@@ -154,6 +156,7 @@ func open(place):
 	replies.append(host.button(popup,"수업 이야기    2",261,184,225,answer.bind(1)))
 	replies.append(host.button(popup,"다시 듣기    3",497,184,218,answer.bind(2)))
 	replies.append(host.button(popup,"개인 이야기    4",726,184,296,answer.bind(3)))
+	if place=="street": host.button(self,"도심 이동",850,26,188,open.bind("city"))
 	if place=="office": host.button(self,"업무와 급여",850,26,188,host.town.open.bind(8))
 	if place=="lab": host.button(self,"축제 운영실",850,26,188,host.festival.open)
 	popup.hide()
@@ -252,6 +255,9 @@ func interact():
 	var action=room.nearby()
 	if action.is_empty(): return
 	match action[0]:
+		"jobs": host.town.open(7)
+		"orders": host.town.open(0)
+		"homes": host.town.open(1,4)
 		"store0","store1","store2":
 			host.town.open(1,int(action[0].right(1)))
 		"gate","plaza":
@@ -284,10 +290,16 @@ func interact():
 		_: open(action[0])
 
 func handle(event):
+	if room and room.city:
+		if event is InputEventKey and event.pressed and not event.echo and (event.keycode==KEY_M or (event.keycode==KEY_ESCAPE and room.city.menu.visible)):
+			room.city.menu.visible=not room.city.menu.visible
+			host.get_viewport().set_input_as_handled()
+			return
+		if room.city.menu.visible: return
 	if room and room.elapsed<0 and not popup.visible:
 		if event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_RIGHT:
 			var turn=event.relative*.00005*host.preferences.values.sensitivity
-			if room.zone=="street":
+			if room.zone in ["street","city"]:
 				room.angle=wrapf(room.angle-turn.x,-PI,PI)
 				room.elevation=clampf(room.elevation+turn.y,.13,.94)
 			else:
@@ -303,21 +315,27 @@ func handle(event):
 	elif event.keycode==KEY_ESCAPE:
 		if room and popup.visible: dismiss()
 		else: leave()
-	elif room and room.zone=="street" and event.keycode==KEY_Q:
+	elif room and room.zone in ["street","city"] and event.keycode==KEY_Q:
 		room.angle=wrapf(room.angle+PI,-PI,PI)
 	elif room and event.keycode==KEY_F: interact()
 	else: return
 	host.get_viewport().set_input_as_handled()
 
 func advance(dt):
-	if not room or popup.visible: return
+	if not room: return
+	if popup.visible:
+		host.rig.chat(host.tick)
+		if room.actor: room.actor.chat(host.tick+.75)
+		return
+	if room.city and room.city.menu.visible: return
 	if room.elapsed>=0:
 		if room.zoom_in(dt): study()
 		return
 	room.advance(dt)
 	var action=room.nearby()
 	var guide="WASD 이동   ·   우클릭 시점   ·   F 대화/사용   ·   Tab 실습"
-	if room.zone=="street": guide="우클릭 드래그 360°   ·   Q 뒤돌아보기   ·   F 출입"
+	if room.zone in ["street","city"]: guide="우클릭 드래그 360°   ·   Q 뒤돌아보기   ·   F 출입"
+	if room.city: guide="M 지도와 빠른 이동   ·   Q 뒤돌기   ·   F 방문"
 	prompt.text="F    "+action[1] if not action.is_empty() else guide
 
 func student_card():

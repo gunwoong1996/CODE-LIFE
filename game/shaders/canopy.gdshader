@@ -17,6 +17,6 @@ void fragment(){
 	vec2 uv=vec2(pos.x+.53*pos.z,pos.y+.39*pos.z);
 	float fleck=dab(uv*vec2(6.,10.))+.6*dab(uv*vec2(14.,19.));
 	vec3 tint=mix(COLOR.rgb*.83,COLOR.rgb+vec3(.16,.14,.035),smoothstep(.25,.62,fleck));
-	ALBEDO=tint;
+	ALBEDO=tint*mix(vec3(.74,.89,.92),vec3(1.08,1.04,.89),smoothstep(2.,6.5,pos.y));
 	ROUGHNESS=1.;
 }

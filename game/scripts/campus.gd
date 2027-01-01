@@ -4,7 +4,7 @@ var hero = Node3D.new()
 var body = Node3D.new()
 var camera = Camera3D.new()
 
-const VERSION="v0.11.9"
+const VERSION="v0.13.9"
 var town=preload("res://scripts/town.gd").new()
 var festival=preload("res://scripts/festival.gd").new()
 var academics=preload("res://scripts/academics.gd").new()
@@ -102,6 +102,8 @@ func _ready():
 	sun.light_energy=0.29
 	sun.shadow_enabled=true
 	sun.directional_shadow_max_distance=42
+	sun.shadow_blur=1.35
+	sun.shadow_normal_bias=.75
 	sun.light_color=Color("fff2d5")
 	campus()
 	arcade()
@@ -323,7 +325,28 @@ void fragment(){
 	var path=block(0,0,0,4.8,0.052,25,"dec39c")
 	path.material_override=stone
 
+func terrace():
+	# East reading terrace, connected to the courtyard by a crosswalk.
+	block(6.1,.008,1.8,8,.06,1.9,"e1c596")
+	block(12.5,-.19,1.8,5.4,.42,6.6,"c99c68")
+	for j in 13: block(12.5,.035,-1.2+j*.5,5.38,.04,.476,"e4bd88" if j%2 else "dbb07b")
+	for x in [10.55,14.55]:
+		for z in [-1.,4.6]:
+			block(x,1.65,z,.22,3.3,.22,"29555b")
+			obstacles.append(Vector3(x,0,z))
+		block(x,3.31,1.8,.32,.25,6.6,"22615f")
+	for i in 12: block(12.55,3.5,-1.25+i*.56,5.5,.16,.32,"ba6243")
+	for z in [-.5,4.1]:
+		block(12.5,.76,z,2.4,.12,.83,"804c36")
+		for j in [-1,0,1]:
+			block(12.5+j,.38,z,.12,.76,.61,"274758")
+			obstacles.append(Vector3(12.5+j,0,z))
+		for j in 4: block(12.8,.86+j*.069,z,.53,.065,.37,["227576","e8b355","ffdcb2","e45b48"][j])
+	for y in [.42,.88]: block(15.,y,1.8,.13,.13,6.5,"916345")
+	for j in 5: block(15,.55,j*1.55-1.3,.12,1.1,.12,"855333")
+
 func campus():
+	terrace()
 	meadow()
 	var wash=ShaderMaterial.new()
 	wash.shader=preload("res://shaders/wash.gdshader")
@@ -356,10 +379,16 @@ func campus():
 					leaf.rotation.z=randf_range(-.42,.42)
 		for i in 9:
 			var x=side*randf_range(12,18)
+			if side==1 and i in [4,5]: x=18
 			block(x,1.75,i*3-12,1.6,randf_range(4,9),1.6,"347368","ball")
 		for i in 12:
+			if side==1 and i in [5,6,7,8]: continue
 			block(side*11,0.52,i*2-11,0.16,1.1,0.16,"805236")
-		for y in [0.38,0.85]: block(side*11,y,0,0.12,0.11,24,"ba874e")
+		for y in [0.38,0.85]:
+			if side==1:
+				block(11,y,-7,.12,.11,10,"ba874e")
+				block(11,y,8.75,.12,.11,6.5,"ba874e")
+			else: block(-11,y,0,.12,.11,24,"ba874e")
 		for i in 54:
 			var x=side*randf_range(2.55,5.7)
 			var z=randf_range(-7,11)
@@ -541,6 +570,11 @@ func _input(event):
 			elif event.ctrl_pressed and event.keycode==KEY_ENTER:
 				get_viewport().set_input_as_handled()
 				submit()
+		elif event.keycode==KEY_M:
+			get_viewport().set_input_as_handled()
+			life.open("city")
+		elif event.keycode==KEY_F and hero.position.x>10.:
+			toggle()
 		elif event.keycode==KEY_H or (event.keycode==KEY_F and near()):
 			get_viewport().set_input_as_handled()
 			life.open("home" if event.keycode==KEY_H else ("street" if by_gate() else "lobby"))
@@ -592,7 +626,8 @@ func _process(dt):
 		var p=hero.position+dir*min(dt,0.05)*lerpf(3.5,6.,rig.sprint)
 		for o in obstacles:
 			if p.distance_to(o)<0.61: p=o+(p-o).normalized()*0.61
-		hero.position=p.clamp(Vector3(-10,0,-6.9),Vector3(10,0,10))
+		if hero.position.x>10.: p.z=clampf(p.z,-1.19,4.8)
+		hero.position=p.clamp(Vector3(-10,0,-6.9),Vector3(14.6 if p.z>=-1.2 and p.z<=4.81 else 10.,0,10))
 	var focus=hero.position+Vector3.UP*1.12
 	var offset=Vector3(0,sin(pitch),cos(pitch)).rotated(Vector3.UP,yaw)*zoom
 	if focus.z+offset.z < -7.37:
@@ -605,7 +640,7 @@ func _process(dt):
 			offset*=max(0.28,t-0.16)
 	camera.position=focus+offset
 	camera.look_at(focus)
-	prompt.text="F   정문 밖 대학가" if by_gate() else "F   공학관 로비" if near() else "WASD   이동     Shift   달리기     우클릭 드래그   시점     휠   확대"
+	prompt.text="F   야외 열람대에서 공부하기" if hero.position.x>10. else "F   정문 밖 대학가" if by_gate() else "F   공학관 로비" if near() else "WASD   이동     Shift   달리기     우클릭 드래그   시점     휠   확대"
 
 func ui(parent,node,x,y,w,h,sz=18):
 	parent.add_child(node)
@@ -1178,6 +1213,7 @@ func interface():
 	hud_bar=skin.bar(card,21,87,276)
 	skin.decorate(button(hud,"실습   Tab",1056,23,200,toggle),"primary")
 	skin.decorate(button(hud,"생활",354,80,150,town.open),"primary")
+	button(hud,"도심   M",680,80,150,life.open.bind("city"))
 	button(hud,"커리어",517,80,150,town.open.bind(6))
 	button(hud,"시간표",517,23,122,show_roster)
 	skin.decorate(button(hud,"축제",354,23,150,festival.open),"selected")
@@ -1665,6 +1701,7 @@ func verify():
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
 	get_tree().quit(0 if ok else 1)
 
+var grass_batch
 func meadow():
 	var grass=MultiMeshInstance3D.new()
 	add_child(grass)
@@ -1711,6 +1748,7 @@ void fragment(){ALBEDO=COLOR.rgb;ROUGHNESS=1.;}"""
 		batch.set_instance_transform(i,Transform3D(Basis(Vector3.FORWARD,randf_range(-0.6,0.6)).scaled(Vector3.ONE*randf_range(0.65,1.35)),pos))
 		batch.set_instance_color(i,Color("568e36").lerp(Color("dbee77"),.42*randf()+.29+.15*sin(x*2.)+.14*cos(pos.z*1.7)))
 	grass.multimesh=batch
+	grass_batch=batch
 
 func verify_practice():
 	var saved_source=editor.text
@@ -2066,6 +2104,9 @@ func verify_life():
 	ok=ok and town_ok
 	var career_ok=await preload("res://scripts/career_checks.gd").new().run(self)
 	ok=ok and career_ok
+	var city_ok=await verify_city()
+	print("CITY ",city_ok)
+	ok=ok and city_ok
 	var cache_ok=npc_meshes.size()==2
 	var count_before=0
 	for cycle in 3:
@@ -2091,6 +2132,43 @@ func verify_life():
 	print("LIFE ",ok," completed=",completed.size())
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
 	get_tree().quit(0 if ok else 1)
+
+func verify_city():
+	var before=sun.light_color
+	var env=camera.environment
+	life.open("street")
+	hero.position=life.room.position+Vector3(0,0,7.9)
+	life.interact()
+	if life.page!="city": return false
+	var r=life.room
+	var c=r.city
+	await get_tree().process_frame
+	var valid=c.map!=null and c.cars.size()>=2 and c.people.size()>=2
+	var start=c.cars[0].position
+	var pedestrian=c.people[0].position
+	c.advance(.05)
+	valid=valid and start!=c.cars[0].position and pedestrian!=c.people[0].position
+	for j in range(1,6):
+		c.navigate(j,true)
+		valid=valid and hero.position-r.position==c.POINTS[j] and r.clear_at(c.POINTS[j])
+	c.navigate(1,false)
+	valid=valid and c.target==1 and hero.position-r.position==c.POINTS[5]
+	for j in 4:
+		c.skip(false)
+		valid=valid and c.heading.text.contains(c.TIMES[c.slot])
+	for j in 4:
+		c.skip(true)
+		valid=valid and c.heading.text.contains(c.SEASONS[c.season])
+		if c.season==3: valid=valid and c.rain.emitting
+	for a in r.actions:
+		hero.position=r.position+a[2]
+		valid=valid and r.clear_at(a[2]) and r.nearby()[0]==a[0]
+	valid=valid and not r.clear_at(Vector3(-17,0,-15)) and not r.clear_at(Vector3(9,0,15))
+	c.navigate(0,true)
+	valid=valid and life.page=="street" and sun.light_color==before
+	life.leave()
+	await get_tree().process_frame
+	return valid and camera.environment==env
 
 func verify_festival():
 	var previous_data=festival.data.duplicate(true)
@@ -2218,7 +2296,11 @@ func style_editor(field):
 	mono.fallbacks=[font]
 	field.add_theme_font_override("font",mono)
 	var surface=StyleBoxFlat.new()
-	surface.bg_color=Color("091829")
+	surface.bg_color=Color("081a2a")
+	field.add_theme_color_override("selection_color",Color("28716f"))
+	field.add_theme_color_override("line_number_color",Color("83a8b9"))
+	field.add_theme_color_override("word_highlighted_color",Color("51cabb35"))
+	field.highlight_all_occurrences=true
 	surface.border_color=Color("426579")
 	surface.set_corner_radius_all(12)
 	surface.set_border_width_all(1)
@@ -2233,7 +2315,7 @@ func style_editor(field):
 	field.caret_blink_interval=0.65
 	field.add_theme_constant_override("caret_width",3)
 	field.add_theme_color_override("caret_color",Color("ffdb7a"))
-	field.add_theme_color_override("current_line_color",Color("29445f80"))
+	field.add_theme_color_override("current_line_color",Color("26546a94"))
 	field.highlight_current_line=true
 	field.mouse_default_cursor_shape=Control.CURSOR_IBEAM
 	field.indent_use_spaces=true
