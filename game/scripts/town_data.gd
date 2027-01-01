@@ -86,16 +86,23 @@ func trade(d,completed,i):
 	else: d.active.append(i)
 	return true
 
-func grade(host,i,code):
-	var required=WORK[i][5]
-	for sample in WORK[i][6]:
+# The trial and full submission use exactly the same inputs and output comparison.
+func grade(host,row,code,trial=false):
+	var report={"rows":[],"matches":0,"error":"","syntax":true}
+	for sample in row[6]:
 		var answer=host.evaluate(sample[0]+"\n"+code)
-		if answer.has("error"): return "입력 한 줄이 먼저 실행돼요. 표시된 행에서 1을 빼세요.\n"+answer.error
-		if answer.text.strip_edges()!=sample[1]:
-			return "자동 입력   %s\n기대 출력   %s\n내 출력   %s" % [sample[0],sample[1],answer.text.left(110)]
-		for tag in required:
-			if tag not in answer.tags: return "출력은 맞아요. 요청한 문법도 사용해 주세요. "+HINTS[i]
-	return ""
+		if answer.has("error"):
+			report.error=answer.error
+			report.rows.append(["실행 오류",false])
+			break
+		var matches=answer.text.strip_edges()==sample[1]
+		report.rows.append([answer.text.left(256) if answer.text!="" else "(출력 없음)",matches])
+		if matches: report.matches+=1
+		for tag in row[5]:
+			if tag not in answer.tags: report.syntax=false
+		if trial: break
+	report.ok=report.error=="" and report.matches==row[6].size() and report.syntax and not trial
+	return report
 
 func examples():
 	return [

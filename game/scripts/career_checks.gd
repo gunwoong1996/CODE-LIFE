@@ -40,12 +40,21 @@ func board(t):
 	t.get_viewport().push_input(key,true)
 	ok=ok and editor.text=="print()" and editor.get_caret_column()==6
 	editor.text="price = 800\ncount = 0\n\nprint(price*count)"
+	ok=ok and t.input_lines()==[0,1]
+	editor.text="price, tax = 800, 3\nprint(price*count)"
+	ok=ok and t.input_lines().is_empty()
+	editor.text="price,count = 1200,3\n\nprint(price*count)"
 	await tree.process_frame
 	var fixed=editor.text
 	ok=ok and "price" in t.suggestions.supplied_names and "count" in t.suggestions.supplied_names
 	t.submit()
 	await wait_job(t)
-	ok=ok and t.cash()==starting and t.feedback.text.contains("3600") and not t.fix_button.disabled
+	ok=ok and t.cash()==starting and t.feedback.text.contains("1 / 3") and not t.fix_button.disabled
+	ok=ok and t.input_lines()==[0] and t.feedback.text.contains("덮어써요")
+	for i in 3:
+		var cells=t.result_cells[i]
+		ok=ok and cells[0].text==("일치" if i==0 else "다름") and cells[2].text==["3600","0","4600"][i] and cells[3].text=="3600"
+	print("MULTI INPUT ",ok)
 	t.remove_inputs()
 	ok=ok and editor.text.strip_edges()=="print(price*count)"
 	editor.undo()
@@ -53,9 +62,10 @@ func board(t):
 	t.remove_inputs()
 	t.submit(true)
 	await wait_job(t)
-	ok=ok and t.feedback.text.contains("3600") and t.cash()==starting
+	ok=ok and t.result_cells[0][3].text=="3600" and t.result_cells[1][3].text=="—" and t.cash()==starting
 	t.submit()
 	await wait_job(t)
+	for cells in t.result_cells: ok=ok and cells[0].text=="일치" and cells[2].text==cells[3].text
 	ok=ok and t.cash()==starting+25000 and 3 in t.data.done
 	t.switch_tab(0)
 	var alternate=[
@@ -67,8 +77,8 @@ func board(t):
 		"a=[]\nfor k,v in stock.items():\n    if v<3: a.append(k)\na.sort()\nprint(a)",
 		"word=''.join(parts)\nprint(word[::-1])"]
 	for i in alternate.size():
-		var result=t.model.grade(t.host,i,alternate[i])
-		if result!="":
+		var result=t.model.grade(t.host,t.model.WORK[i],alternate[i])
+		if not result.ok:
 			print("ALTERNATE FAIL ",i," ",result)
 			ok=false
 	print("BOARD ",ok)

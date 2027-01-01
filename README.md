@@ -1,5 +1,5 @@
 # 💻 CODE LIFE
-코딩으로 인생을 설계해보자 · **v0.10.9**
+코딩으로 인생을 설계해보자 · **v0.10.10**
 
 > 작은 자취방에서 첫 줄의 파이썬 코드를 쓰고, 대학 과제와 개발 의뢰를 해결하며 나만의 IT 회사를 키워 가는 코딩 학습 RPG입니다.
 
@@ -51,7 +51,7 @@ Windows 64비트에서 CodeLife.exe를 실행하세요. 내장 Python 3.15.3로 
 
 ## 🗺️ 개발 로드맵
 
-현재 버전은 **v0.10.9 취업과 직장 생활**입니다. 다음 목표는 창업과 회사 운영입니다.
+현재 버전은 **v0.10.10 의뢰 채점 안내**입니다. 다음 목표는 창업과 회사 운영입니다.
 
 | 목표 버전 | 개발 방향 | 주요 내용 |
 |---|---|---|
@@ -74,9 +74,24 @@ Windows 64비트에서 CodeLife.exe를 실행하세요. 내장 Python 3.15.3로 
 날짜를 펼치면 해당 일자의 변경 이력을 확인할 수 있습니다.
 
 <details open>
-<summary><b>📅 2027.01.01</b> · v0.10.9 (1개 업데이트)</summary>
+<summary><b>📅 2027.01.01</b> · v0.10.9 ~ v0.10.10 (2개 업데이트)</summary>
 
 <details open>
+<summary><b>v0.10.10 · 입력별 채점표와 고정 입력 안내</b></summary>
+
+#### ✨ 신규
+- 의뢰와 직장 과제에서 게임이 넣는 값, 기대 출력, 내 출력을 표로 비교합니다. **예시 실행**은 첫 줄만, **제출**은 세 줄을 확인합니다. 긴 값은 마우스를 올려 읽을 수 있습니다.
+
+#### 🛠️ 개선
+- 편의점은 단가와 수량을 바꿔 세 번 실행합니다. 첫 줄에 `price, count = 1200, 3`을 쓰면 매번 3,600원이 나오는 이유를 안내합니다. **입력값 제거**를 누르면 고정 대입문만 지우고 계산식은 남깁니다. Ctrl+Z로 되돌릴 수 있습니다.
+- 실행 오류가 나면 해당 줄을 오류로 표시하고 검사를 멈춥니다. 출력이 맞아도 필수 문법이 빠졌다면 별도로 알려 줍니다.
+
+#### ✅ 검증
+- Windows EXE에서 175문제와 캠퍼스 35문제 검사를 통과했습니다. 편의점에서 고정 대입을 쓴 코드가 3개 중 1개만 맞고, 대입문을 제거하면 3개가 모두 맞는지 확인했습니다. 다른 변수가 섞인 대입문은 제거하지 않습니다.
+
+</details>
+
+<details>
 <summary><b>v0.10.9 · 취업과 직장 생활, 의뢰 편집기 개선</b></summary>
 
 #### ✨ 신규
@@ -583,5 +598,5 @@ Windows 64비트에서 CodeLife.exe를 실행하세요. 내장 Python 3.15.3로 
 ## 🧪 테스트
 
 1. 프로젝트 루트에서 `dist/CodeLife.exe --headless --log-file verify.log -- --check-life`를 실행합니다.
-2. verify.log에서 `BOARD true`, `CAREER true`, `TOWN true`와 `LIFE true completed=175`를 확인합니다. 테스트 기록은 실제 진도와 분리됩니다.
+2. verify.log에서 `MULTI INPUT true`, `BOARD true`, `CAREER true`, `TOWN true`와 `LIFE true completed=175`를 확인합니다. 테스트 기록은 실제 진도와 분리됩니다.
 3. `dist/CodeLife.exe --headless --log-file editor.log -- --check-campus`로 편집기 동작도 확인합니다. editor.log에 `CHECK true completed=35`가 남습니다.

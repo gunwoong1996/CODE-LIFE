@@ -7,6 +7,8 @@ var suggestions
 var trial=false
 var example_button
 var fix_button
+var result_cells=[]
+var explanation=""
 const NAV=["의뢰 게시판","대학가 상점","내 방과 옷장","수집 도감","졸업식"]
 var model=Model.new()
 var data=model.fresh()
@@ -174,14 +176,14 @@ func editor_view():
 	var reward="통과 후 기술 면접" if work_id>=7 and local_id()<3 else "보상 %d원" % row[1]
 	header(row[0],row[2]+"    /    "+("완료" if done else reward))
 	host.button(content,"목록으로",730,26,174,switch_tab.bind(back_page()))
-	paragraph(row[3],32,126,286,163,17)
-	text_at("자동 입력   ·   직접 쓰지 마세요",32,289,287,16,"8ae3c8")
-	paragraph(row[6][0][0],32,327,283,99,16)
-	text_at("예시 정답",32,426,274,16,"8ae3c8")
-	paragraph(row[6][0][1],32,466,276,66)
+	paragraph(row[3],32,124,286,147,17)
+	text_at("입력은 게임이 넣어 줘요",32,273,287,17,"8ae3c8")
+	var guide="표의 각 줄마다 게임이 값을 넣고 코드를 새로 실행해요. 값은 다시 쓰지 말고 변수 이름을 사용하세요."
+	if work_id==3: guide="처음엔 1,200원짜리 3개, 다음엔 800원짜리 0개예요. 게임이 값을 바꾸니 price와 count로 계산하세요."
+	paragraph(guide,32,310,287,78,16)
 	host.button(content,"힌트",32,563,111,give_hint)
 	fix_button=host.button(content,"입력값 제거",150,563,165,remove_inputs)
-	field=host.ui(content,CodeEdit.new(),340,124,568,301,host.editor.get_theme_font_size("font_size"))
+	field=host.ui(content,CodeEdit.new(),340,124,568,259,host.editor.get_theme_font_size("font_size"))
 	host.style_editor(field)
 	field.indent_automatic=host.editor.indent_automatic
 	field.auto_brace_completion_enabled=host.editor.auto_brace_completion_enabled
@@ -195,18 +197,59 @@ func editor_view():
 		suggestions.supplied_names.append(key.strip_edges())
 	suggestions.enabled=host.suggestions.enabled
 	field.text_changed.connect(save_draft)
-	feedback=host.ui(content,RichTextLabel.new(),340,440,565,115)
+	result_cells.clear()
+	var xs=[35,143,535,714]
+	var widths=[98,382,169,189]
+	host.skin.rule(content,34,441,871,1)
+	for j in 4:
+		text_at(["결과","게임이 넣는 값","기대 출력","내 출력"][j],xs[j],440,widths[j],15,"99bfd0")
+	for i in row[6].size():
+		var cells=[]
+		for j in 4:
+			var cell=text_at("",xs[j],470+i*27,widths[j],15)
+			cell.size.y=25
+			cell.clip_text=true
+			cell.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+			cell.mouse_filter=Control.MOUSE_FILTER_PASS
+			cells.append(cell)
+		result_cells.append(cells)
+	reset_results()
+	feedback=host.ui(content,RichTextLabel.new(),34,391,871,49)
 	feedback.add_theme_font_override("normal_font",host.font)
 	feedback.add_theme_font_size_override("normal_font_size",16)
 	feedback.selection_enabled=true
-	feedback.text=row[7] if done else "예시 실행은 왼쪽 입력만 사용해요. 제출하면 입력을 바꿔 세 번 검사해요."
+	explanation=row[7] if done else "예시 실행은 첫 번째 입력만 확인해요. 제출하면 세 줄을 모두 채점해요."
+	feedback.text=explanation
 	example_button=host.button(content,"예시 실행",340,563,183,submit.bind(true))
 	submit_button=host.button(content,"제출하기     Ctrl + Enter",535,563,371,submit)
 	host.skin.decorate(submit_button,"primary")
 	update_warning()
 	field.grab_focus.call_deferred()
 
-# Only offer to remove leading assignments of fixed example values. Never change a draft silently.
+func reset_results():
+	var samples=task()[6]
+	for i in result_cells.size():
+		var cells=result_cells[i]
+		for j in 4:
+			var caption=["예시" if i==0 else "대기",samples[i][0],samples[i][1],"—"][j]
+			cells[j].text=caption
+			cells[j].tooltip_text=caption
+			cells[j].modulate=Color("d4e8ed" if i==0 else "97b6c5")
+
+func display_results(report):
+	reset_results()
+	for i in report.rows.size():
+		var cells=result_cells[i]
+		var correct=report.rows[i][1]
+		var value=report.rows[i][0]
+		cells[0].text="일치" if correct else ("오류" if report.error!="" and i==report.rows.size()-1 else "다름")
+		cells[0].tooltip_text=cells[0].text
+		cells[3].text=value.replace("\n"," ↵ ")
+		cells[3].tooltip_text=value
+		cells[0].modulate=Color("8ae3c8" if correct else "ffac99")
+		cells[3].modulate=cells[0].modulate
+
+# Only leading integer assignments to supplied variables are eligible for explicit removal.
 func input_lines():
 	var names=task()[6][0][0].get_slice("=",0).replace(" ","").split(",")
 	var lines=[]
@@ -215,16 +258,33 @@ func input_lines():
 		if line=="" or line.begins_with("#"): continue
 		if "=" not in line: break
 		var lhs=line.get_slice("=",0).strip_edges()
-		var value=line.substr(line.find("=")+1).strip_edges()
-		if lhs not in names or not value.is_valid_int(): break
+		var rhs=line.substr(line.find("=")+1).strip_edges()
+		if lhs.begins_with("(") and lhs.ends_with(")"): lhs=lhs.substr(1,lhs.length()-2)
+		if rhs.begins_with("(") and rhs.ends_with(")"): rhs=rhs.substr(1,rhs.length()-2)
+		var keys=lhs.split(",")
+		var values=rhs.split(",")
+		if keys.size()!=values.size(): break
+		var safe=true
+		for j in keys.size():
+			if keys[j].strip_edges() not in names or not values[j].strip_edges().is_valid_int():
+				safe=false
+				break
+		if not safe: break
 		lines.append(i)
 	return lines
 
+func warning():
+	var lines=input_lines()
+	if lines.is_empty(): return ""
+	var nums=[]
+	for i in lines: nums.append(str(i+1))
+	return "%s행이 게임 입력을 덮어써요. ‘입력값 제거’를 누르면 계산식은 남아요. (Ctrl+Z로 복원)" % ", ".join(nums)
+
 func update_warning():
-	fix_button.disabled=input_lines().is_empty()
-	if fix_button.disabled and feedback.text.begins_with("입력 변수에 숫자"): feedback.text="예시 실행으로 결과를 확인하세요."
-	if not fix_button.disabled:
-		feedback.text="입력 변수에 숫자를 직접 넣어서 다른 예시에도 같은 값이 쓰여요. ‘입력값 제거’로 맨 앞의 고정 대입문만 지울 수 있어요. Ctrl+Z로 복원됩니다."
+	var msg=warning()
+	fix_button.disabled=msg.is_empty()
+	feedback.text=explanation if msg.is_empty() else msg
+	feedback.modulate=Color.WHITE if msg.is_empty() else Color("ffce8a")
 
 func remove_inputs():
 	if worker.is_started(): return
@@ -240,6 +300,7 @@ func remove_inputs():
 
 func save_draft():
 	if work_id<0: return
+	reset_results()
 	update_warning()
 	if field.text.length()>4096:
 		feedback.text="4,096자까지 저장할 수 있습니다."
@@ -257,8 +318,7 @@ func submit(example=false):
 	if field.text.length()>4096: return
 	suggestions.hide()
 	trial=example
-	var job=Career.check.bind(host,local_id(),field.text) if work_id>=7 else model.grade.bind(host,work_id,field.text)
-	if example: job=try_example.bind(task()[6][0],field.text)
+	var job=model.grade.bind(host,task(),field.text,trial)
 	if worker.start(job)!=OK:
 		feedback.text="검사를 시작할 수 없습니다."
 		return
@@ -278,13 +338,25 @@ func _process(_dt):
 	field.editable=true
 	submit_button.disabled=false
 	example_button.disabled=false
+	if not msg is Dictionary:
+		feedback.text="채점을 완료하지 못했어요. 다시 제출하세요."
+		return
+	display_results(msg)
+	feedback.modulate=Color.WHITE
+	feedback.scroll_to_line(0)
+	if msg.error!="":
+		feedback.text="자동 입력 한 줄을 포함한 오류입니다.\n"+msg.error
+		return
 	if trial:
-		feedback.text="내 출력   ·   예시 실행 (보상 없음)\n"+str(msg)
+		feedback.text=("예시 일치" if msg.matches==1 else "예시 불일치")+"   ·   제출해야 나머지 두 입력도 검사해요.\n"+warning()
 		return
-	if msg!="":
-		feedback.text=str(msg)
-		if not input_lines().is_empty(): feedback.text+="\n입력값 제거를 눌러 고정 대입을 지우세요."
+	if not msg.ok:
+		var advice=warning()
+		if msg.matches==3: advice="출력은 모두 맞아요. 요청한 문법을 확인하세요. "+(Career.TASKS[local_id()][5] if work_id>=7 else Model.HINTS[work_id])
+		elif advice=="": advice="‘다름’으로 표시된 줄의 입력과 두 출력을 비교하세요."
+		feedback.text="%d / 3 일치    ·    %s" % [msg.matches,advice]
 		return
+	fix_button.disabled=input_lines().is_empty()
 	if work_id>=7:
 		career_ui.finish(self,local_id())
 		return
@@ -449,9 +521,3 @@ func close():
 
 func _exit_tree():
 	if worker.is_started(): worker.wait_to_finish()
-
-func try_example(sample,code):
-	var answer=host.evaluate(sample[0]+"\n"+code)
-	if answer.has("error"): return "자동 입력이 첫 줄입니다. "+answer.error
-	var label="예시 일치   ·   제출로 전체 확인" if answer.text.strip_edges()==sample[1] else "기대 출력   "+sample[1]
-	return answer.text.left(96)+"\n"+label

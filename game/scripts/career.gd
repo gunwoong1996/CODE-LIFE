@@ -96,13 +96,3 @@ static func parse(raw,host,done):
 		if i<12 and int(i/3.0)-1 not in c.offers: return {}
 		if i%3!=0 and i-1 not in c.passed: return {}
 	return c
-
-static func check(host,i,code):
-	var row=TASKS[i]
-	for sample in row[4]:
-		var result=host.evaluate(sample[0]+"\n"+code)
-		if result.has("error"): return "입력 한 줄이 먼저 실행돼요. 오류 행에서 1을 빼세요.\n"+result.error
-		for tag in row[3]:
-			if tag not in result.tags: return "요청한 문법을 확인하세요. "+row[5]
-		if result.text.strip_edges()!=sample[1]: return sample[0]+"\n기대 출력  "+sample[1]+"\n내 출력  "+result.text.left(110)
-	return ""

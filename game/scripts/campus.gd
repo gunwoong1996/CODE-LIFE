@@ -4,7 +4,7 @@ var hero = Node3D.new()
 var body = Node3D.new()
 var camera = Camera3D.new()
 
-const VERSION="v0.10.9"
+const VERSION="v0.10.10"
 var town=preload("res://scripts/town.gd").new()
 var festival=preload("res://scripts/festival.gd").new()
 var academics=preload("res://scripts/academics.gd").new()
@@ -2142,7 +2142,7 @@ func verify_festival():
 func verify_town():
 	var original=town.data.duplicate(true)
 	var m=town.model
-	var valid=m.grade(self,3,"print(3600)")!=""
+	var valid=not m.grade(self,m.WORK[3],"print(3600)").ok
 	var legacy=snapshot()
 	legacy.erase("town")
 	valid=valid and unpack(legacy).town==m.fresh()

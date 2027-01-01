@@ -84,3 +84,5 @@ if ($test.ExitCode -ne 0 -or -not (Select-String -Quiet -Path verify.log -Patter
 - town.career에 job(0 탐색, 1~3 회사, 4 프리랜서), intro, portfolio, passed, offers, drafts를 둔다. 과제 ID 0~2는 채용, 3~11은 기업별 3개 업무, 12~14는 독립 계약이다. 소득은 중복 없는 최초 통과 기록으로 재계산한다. 기존 파일에는 빈 경력을 부여한다. 이전 형식의 progress.cfg는 첫 저장 전 사용자 폴더에 before-v0.10.9-*.cfg로 복사하고 SHA-256을 비교한다. 이 파일은 원본 설정 백업이며 .clsave 가져오기 형식과 다르다.
 - 수업과 의뢰는 campus.gd의 style_editor를 공유한다. 의뢰와 직장 과제는 분리된 초안에 저장한다. 자동 입력은 실행 시 Python 소스 첫 줄에 붙인다. 예시 실행은 보상이나 제출 기록을 변경하지 않는다.
 - [career_checks.gd](../game/scripts/career_checks.gd)에서 의뢰 입력과 급여, 면접, 진로 전환 및 이전 저장 호환을 검사한다. --check-life에서 BOARD true와 CAREER true를 확인한다.
+
+의뢰와 직장 과제는 town.gd의 task()로 같은 형식의 과제 정보를 만들고 town_data.gd의 grade()에서 예시와 제출을 처리한다. 입력별 결과와 문법 충족 여부를 분리한다. 예시 실행은 정답 보상을 주지 않으며, 제출 시에만 세 출력과 필수 문법을 모두 확인한다. career_checks.gd의 MULTI INPUT true는 정수 다중 대입을 사용한 편의점 사례를 검사한다.
