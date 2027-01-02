@@ -47,7 +47,7 @@ func render(t,page):
 				if c.job==i+1: step="재직 중"
 				elif i in c.offers and c.job!=0: step="이직하기"
 				t.text_at(f[0]+"    ·    "+f[1]+"    /    "+f[2],34,y,633,20,"8ae3c8")
-				t.text_at("월 기본급 %d원    ·    대표작 %d개    ·    %s" % [f[4],i+1,C.TASKS[i][0]],34,y+34,654,16)
+				t.text_at("월 기본급 %d원    ·    대표작 %d개    ·    %s" % [f[4],mini(i+1,2),C.TASKS[i][0]],34,y+34,654,16)
 				t.text_at(reason if reason!="" else ("입사 제안이 도착했어요." if i in c.offers else "지원 가능"),34,y+66,675,15,"ffda87")
 				g.button(t.content,step,686,y+19,216,apply_to.bind(t,i)).disabled=reason!="" or c.job==i+1
 				g.skin.rule(t.content,34,y+107,870,1)

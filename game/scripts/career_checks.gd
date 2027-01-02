@@ -135,7 +135,7 @@ func board(t):
 	t.submit()
 	await wait_job(t)
 	for cells in t.result_cells: ok=ok and cells[0].text=="일치" and cells[2].text==cells[3].text
-	ok=ok and t.cash()==starting+25000 and 3 in t.data.done
+	ok=ok and t.cash()==starting+30000 and 3 in t.data.done
 	t.switch_tab(0)
 	var alternate=[
 		"unique=set(names)\ncount=0\nfor name in unique: count+=1\nprint(count)",

@@ -69,7 +69,7 @@ static func rank_title(c):
 static func lock(c,i):
 	if i<3:
 		if c.intro.strip_edges().is_empty(): return "자기소개를 작성하세요."
-		if c.portfolio.size()<=i: return "대표작 %d개가 필요해요." % (i+1)
+		if c.portfolio.size()<mini(i+1,2): return "대표작 %d개가 필요해요." % mini(i+1,2)
 		return ""
 	if c.job!=int(i/3.0): return "해당 진로를 먼저 선택하세요."
 	if i%3!=0 and i-1 not in c.passed: return "앞 업무를 완료하세요."

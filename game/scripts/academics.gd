@@ -52,7 +52,7 @@ func summary(done):
 			points+=minf(4.5,1.0+band*0.5)
 			credits+=3
 		terms.append([value,grade,mid,final_pass])
-	var xp=stats_total[0]*10+stats_total[1]*40
+	var xp=stats_total[0]*12+stats_total[1]*48
 	return {"day":mini(day,24),"stats":stats_total,"terms":terms,"xp":xp,"level":1+int(xp/100.0),
 		"credits":credits,"gpa":points*3/credits if credits else 0.0}
 
@@ -96,8 +96,8 @@ func refresh(data,page):
 	var row=data.terms[page]
 	report.text="선택 학기   %d점  %s   ·   %d학점" % [row[0],row[1],0 if row[1]=="진행 중" else 3]
 	score.text="누적   %d학점   ·   평점 %s / 4.5" % [data.credits,"%.2f" % data.gpa if data.credits else "—"]
-	xp_label.text="Lv. %d    ·    %s" % [data.level,"최고 레벨" if data.xp==2500 else "다음 레벨까지 %d XP" % (100-data.xp%100)]
-	xp_bar.value=100 if data.xp==2500 else data.xp%100
+	xp_label.text="Lv. %d    ·    %s" % [data.level,"최고 레벨" if data.xp==3000 else "다음 레벨까지 %d XP" % (100-data.xp%100)]
+	xp_bar.value=100 if data.xp==3000 else data.xp%100
 	for i in 3:
 		stats[i].text="%s  %d   ·   %s" % [TRACKS[i],data.stats[i],GOALS[i]]
 		for j in 3:

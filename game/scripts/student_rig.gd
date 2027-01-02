@@ -1,5 +1,5 @@
 extends Skeleton3D
-# Bind the Blender pieces in one coordinate space, with two-bone blending at the joints.
+# All actors use the same mesh and rest pose. Each NPC owns its material overrides.
 var paint=ShaderMaterial.new()
 var phase=0.0
 var stride=0.0
@@ -18,12 +18,6 @@ func joint(label,parent,origin):
 
 var role="student"
 var sprint=0.
-var custom_colors=0
-const HAIR=["512335","562538","682a35","753336","602438","752c36","8f3d38","9a443c","873638","793035","662639","712838","85343b"]
-const SATCHEL=["60322c","ad6740","582e34","bd5e32","e49446","833d29","592635","ffdb82","ffd469"]
-const FORMAL={"e98336":"efdfc2","b54b28":"542c36","ffb544":"b88048","ed8d33":"d4af76","143e59":"34354a","c74c34":"492e2e","238b88":"956044"}
-const BERRY={"e98336":"ffc692","b54b28":"84364e","143e59":"802d50","238b88":"61428b","c74c34":"952949","bd5e32":"664777","e49446":"ac7794"}
-
 func bind_student(source,identity="student",cache=null):
 	role=identity
 	paint.shader=preload("res://shaders/student.gdshader")
@@ -36,40 +30,32 @@ func bind_student(source,identity="student",cache=null):
 		uniform(0)
 	joint("hips","",Vector3(0,.815,0))
 	joint("spine","hips",Vector3(0,.10,0))
-	joint("head","spine",Vector3(0,.57 if role=="student" else .615,0))
-	joint("blink","head",Vector3(0,-.005 if role=="student" else -.02,0))
+	joint("head","spine",Vector3(0,.57,0))
+	joint("blink","head",Vector3(0,-.005,0))
 	for side in [-1,1]:
 		var t=str(side+1)
 		joint("thigh"+t,"hips",Vector3(side*.098,0,0))
 		joint("shin"+t,"thigh"+t,Vector3(0,-.404,0))
 		joint("foot"+t,"shin"+t,Vector3(0,-.315,0))
-		joint("arm"+t,"spine",Vector3(side*(.18 if role=="student" else .201),.317,0))
+		joint("arm"+t,"spine",Vector3(side*.18,.317,0))
 		joint("elbow"+t,"arm"+t,Vector3(0,-.30,0))
-	var mesh
-	if cache!=null and cache.has(role):
-		mesh=cache[role][0]
-		custom_colors=cache[role][1]
-		paint=mesh.surface_get_material(0)
-	else:
-		if not source and role!="student": source=load("res://models/student.glb").instantiate()
-		mesh=assemble(source)
-		if source: source.free()
-		if cache!=null: cache[role]=[mesh,custom_colors]
-	attach_skin(mesh)
-
-func assemble(source):
 	if role=="student":
-		preload("res://scripts/student_model.gd").new().build(self)
-	else:
-		piece(source,"torso","spine","hips",.915)
-		piece(source,"head","head")
-		piece(source,"eyes","blink")
-		for side in [-1,1]:
-			var t=str(side+1)
-			piece(source,"thigh","thigh"+t,"shin"+t,.411)
-			piece(source,"shin","shin"+t,"thigh"+t,.411,"foot"+t)
-			piece(source,"arm","arm"+t,"elbow"+t,.932)
-			piece(source,"forearm","elbow"+t,"arm"+t,.932)
+		attach_skin(assemble())
+		return
+	var mesh=source.get_child(0).mesh
+	if not cache.has(role):
+		var base=mesh.surface_get_material(0).duplicate()
+		base.set_shader_parameter("hair_tint",Vector3(.24,.26,.32) if role=="professor" else Vector3(.64,.32,.46))
+		cache[role]=[mesh,base]
+	attach_skin(mesh)
+	paint=cache[role][1].duplicate()
+	get_child(0).set_surface_override_material(0,paint)
+	get_child(0).set_surface_override_material(1,mesh.surface_get_material(1).duplicate())
+	uniform(1)
+	surfaces.clear()
+
+func assemble():
+	preload("res://scripts/student_model.gd").new().build(self)
 	var mesh=ArrayMesh.new()
 	for group in surfaces:
 		var arrays=[]
@@ -115,61 +101,6 @@ func attach_skin(mesh):
 	add_child(instance)
 	instance.skeleton=NodePath("..")
 	instance.custom_aabb=AABB(Vector3(-1,-.4,-1),Vector3(2,3,2))
-
-func piece(source,label,bone,neighbor="",height=0.,ankle=""):
-	var mesh=source.find_child("CL_"+label,true,false).mesh
-	var origin=Vector3.ZERO if label=="torso" else origins[bone]
-	if label=="eyes": origin.y+=.02
-	for i in mesh.get_surface_count():
-		var arrays=mesh.surface_get_arrays(i)
-		var v=arrays[Mesh.ARRAY_VERTEX]
-		var material=mesh.surface_get_material(i)
-		var tint=material.albedo_color
-		var key=material.resource_name.to_lower()
-		var hair=label=="head" and key in HAIR
-		if role=="professor" and label=="torso" and key in SATCHEL: continue
-		if role!="student":
-			var palette=FORMAL if role=="professor" else BERRY
-			if hair:
-				tint=Color("364157" if role=="professor" else "cd7741").lightened(tint.r*.19)
-				custom_colors+=1
-			elif palette.has(key):
-				tint=Color(palette[key])
-				custom_colors+=1
-		var colors=PackedColorArray()
-		var weights=PackedFloat32Array()
-		var bones=PackedInt32Array()
-		for idx in v.size():
-			if role=="professor" and label in ["head","eyes"]:
-				v[idx].x*=.94
-				if hair and v[idx].z>0: v[idx].y=max(v[idx].y,-.066)
-			elif role=="yuna" and hair and v[idx].z>.025:
-				v[idx].y-=.135*smoothstep(.0,.15,-v[idx].y)
-				v[idx].z+=.043
-			if role=="professor" and label=="torso" and v[idx].y<.92:
-				v[idx].y-=.13*smoothstep(.0,.14,.92-v[idx].y)
-				v[idx].x*=1.09
-			if label in ["head","eyes"]:
-				# Keep pupils and lashes registered to the face in every pose.
-				v[idx].x*=.91
-				v[idx].z*=.95
-				if label=="eyes": v[idx].z-=.004
-			v[idx]+=origin
-			var other=neighbor
-			var w=0.
-			if neighbor!="":
-				var h=v[idx].y-height
-				var lower=label=="forearm" or label=="shin"
-				if label=="torso": w=1.-smoothstep(.81,1.03,v[idx].y)
-				else: w=smoothstep(-.075,.075,h if lower else -h)
-				if ankle!="" and v[idx].y<.2:
-					w=1.-smoothstep(.106,.2,v[idx].y)
-					other=ankle
-			colors.append(Color(tint.r,tint.g,tint.b,.25 if hair else (.5 if key=="ffd2a9" else (.75 if label=="eyes" else 1.))))
-			bones.append_array(PackedInt32Array([ids[bone],ids.get(other,0),0,0]))
-			weights.append_array(PackedFloat32Array([1.-w,w,0.,0.]))
-		var fine=label=="eyes" or (label=="head" and v.size()<130)
-		surfaces[1 if fine else 0].append([v,arrays[Mesh.ARRAY_NORMAL],colors,bones,weights,arrays[Mesh.ARRAY_INDEX]])
 
 func lighting(sun):
 	var direction=sun.global_transform.basis.z

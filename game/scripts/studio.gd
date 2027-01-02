@@ -69,7 +69,7 @@ static func report(s):
 		past.append(i)
 	if s.title!="": r.cost+=CAPITAL
 	r.profit=r.sales-r.pay-r.share-r.cost
-	r.value=maxi(0,r.profit+200000*r.products+90000*r.contracts+100000*r.office)
+	r.value=maxi(0,r.profit+200000*r.products+110000*r.contracts+100000*r.office)
 	r.rival=400000+160000*r.products+50000*r.contracts
 	r.market=int(100.0*r.value/(r.value+r.rival))
 	return r

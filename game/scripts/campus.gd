@@ -4,7 +4,7 @@ var hero = Node3D.new()
 var body = Node3D.new()
 var camera = Camera3D.new()
 
-const VERSION="v0.21.9"
+const VERSION="v0.24.9"
 var coach=preload("res://scripts/coach.gd").new()
 var tryout=preload("res://scripts/tryout.gd").new()
 var town=preload("res://scripts/town.gd").new()
@@ -563,7 +563,36 @@ func arcade():
 
 var preferences=preload("res://scripts/settings.gd").new()
 
+var crossing=false
+
+func travel(change,force_animation=false):
+	if crossing: return
+	if testing and not force_animation:
+		change.call()
+		return
+	crossing=true
+	var layer=CanvasLayer.new()
+	layer.layer=18
+	add_child(layer)
+	var veil=ColorRect.new()
+	veil.color=Color("102536")
+	veil.modulate.a=0.
+	layer.add_child(veil)
+	veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var tween=create_tween().set_trans(Tween.TRANS_SINE)
+	tween.tween_property(veil,"modulate:a",1.,.16)
+	tween.tween_interval(.04)
+	tween.tween_callback(change)
+	tween.tween_interval(.06)
+	tween.tween_property(veil,"modulate:a",0.,.26)
+	tween.tween_callback(func():
+		layer.queue_free()
+		crossing=false)
+
 func _input(event):
+	if crossing:
+		get_viewport().set_input_as_handled()
+		return
 	if coach.is_inside_tree() and coach.visible:
 		if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_ESCAPE:
 			coach.close()
@@ -624,6 +653,9 @@ func _input(event):
 	if event is InputEventKey and event.pressed and not event.echo:
 		if lesson.visible:
 			if event.keycode==KEY_ESCAPE and not editor.has_ime_text(): toggle()
+			elif event.keycode==KEY_F6:
+				get_viewport().set_input_as_handled()
+				expand_code()
 			elif event.keycode==KEY_F5 and not event.echo:
 				get_viewport().set_input_as_handled()
 				submit(false)
@@ -635,7 +667,7 @@ func _input(event):
 			get_viewport().set_input_as_handled()
 		elif event.keycode==KEY_M:
 			get_viewport().set_input_as_handled()
-			life.open("city")
+			travel(life.open.bind("city"))
 		elif event.keycode==KEY_F and contact_id()>=0:
 			get_viewport().set_input_as_handled()
 			town.contacts.meet(town,contact_id())
@@ -643,7 +675,7 @@ func _input(event):
 			toggle()
 		elif event.keycode==KEY_H or (event.keycode==KEY_F and near()):
 			get_viewport().set_input_as_handled()
-			life.open("home" if event.keycode==KEY_H else ("street" if by_gate() else "lobby"))
+			travel(life.open.bind("home" if event.keycode==KEY_H else ("street" if by_gate() else "lobby")))
 		elif event.keycode==KEY_TAB:
 			get_viewport().set_input_as_handled()
 			toggle()
@@ -654,6 +686,43 @@ func _input(event):
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index==4: zoom=max(2.6,zoom-0.5)
 		if event.button_index==5: zoom=min(8,zoom+0.5)
+
+var mini
+var next_draw=0.
+
+func local_map(parent,y):
+	var box=panel(parent,1056,y,200,168)
+	mini=ui(box,Control.new(),0,0,200,168)
+	mini.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	mini.draw.connect(draw_local.bind(mini))
+
+func draw_local(view):
+	var street=view!=campus_map
+	if street and (not life.room or life.room.zone!="street"): return
+	var pos=hero.position-life.room.position if street else hero.position
+	var scale_map=Vector2(10,7) if street else Vector2(6,6)
+	var center=Vector2(100,78)
+	view.draw_rect(Rect2(87,13,26,137),Color("536b70"))
+	if street:
+		for action in life.room.actions:
+			if not action[0].begins_with("store"): continue
+			var right=action[2].x>0
+			var point=Vector2(124 if right else 11,74+action[2].z*7)
+			view.draw_rect(Rect2(point,Vector2(65,24)),Color("336064"))
+			view.draw_string(font,point+Vector2(5,17),["편의점","카페","전자","미용실","가구"][int(action[0].right(1))],HORIZONTAL_ALIGNMENT_LEFT,61,13)
+	else:
+		view.draw_rect(Rect2(108,61,78,15),Color("536b70"))
+		view.draw_string(font,Vector2(133,57),"열람대",HORIZONTAL_ALIGNMENT_LEFT,55,14)
+		for npc in town.contacts.actors:
+			view.draw_circle(center+Vector2(npc.position.x,npc.position.z)*scale_map,3.6,Color("79ffbd"))
+	view.draw_string(font,Vector2(79,18),"정문" if street else "공학관",HORIZONTAL_ALIGNMENT_LEFT,77,14,Color("ffe7ae"))
+	view.draw_string(font,Vector2(81,160),"도심" if street else "대학가",HORIZONTAL_ALIGNMENT_LEFT,78,14,Color("ffe7ae"))
+	var p=center+Vector2(pos.x,pos.z)*scale_map
+	var arrow=Vector2.UP.rotated(-hero.rotation.y)
+	view.draw_circle(p,5.,Color.WHITE)
+	view.draw_line(p,p+arrow*12,Color.WHITE,3.)
+
+var campus_map
 
 func contact_id():
 	if near() or hero.position.x>10.: return -1
@@ -667,17 +736,21 @@ func near():
 
 func _process(dt):
 	if job.is_started(): finish_execution()
-	var reading=town.visible or festival.visible or lesson.visible or transcript.visible or preferences.visible or (life.visible and not life.room)
+	var reading=coach.visible or town.visible or festival.visible or lesson.visible or transcript.visible or preferences.visible or (life.visible and not life.room)
 	var dormant=inactive or (DisplayServer.get_name()!="headless" and get_window().mode==Window.MODE_MINIMIZED)
 	var fps=60
 	if dormant: fps=5
 	elif reading and Time.get_ticks_msec()>active_until: fps=15
 	elif not reading and (welcome.visible or preferences.values.economy): fps=30
 	if Engine.max_fps!=fps: Engine.max_fps=fps
-	var suspend=town.visible or festival.visible or lesson.visible or dormant or preferences.visible or transcript.visible
+	var suspend=coach.visible or town.visible or festival.visible or lesson.visible or dormant or preferences.visible or transcript.visible
 	if get_viewport().disable_3d!=suspend: get_viewport().disable_3d=suspend
-	if reading or dormant: return
+	if reading or dormant or crossing: return
 	tick+=dt
+	if tick>=next_draw:
+		next_draw=tick+.09
+		if not life.visible: campus_map.queue_redraw()
+		elif life.room and life.room.zone=="street" and is_instance_valid(mini): mini.queue_redraw()
 	if life.visible:
 		life.advance(dt)
 		return
@@ -1083,7 +1156,7 @@ func check_transfer():
 	drafts={3:'print("파이썬 " + "입문")'}
 	positions={3:Vector2i(16,0)}
 	question()
-	ok=ok and import_record(record,backup) and points_label.text.contains("500 XP")
+	ok=ok and import_record(record,backup) and points_label.text.contains("600 XP")
 	var previous_record=read_record(backup)
 	ok=ok and previous_record.stage==3 and previous_record.positions[3].x==16
 	ok=ok and previous_record.drafts[3]=='print("파이썬 " + "입문")'
@@ -1158,8 +1231,8 @@ func refresh_roster():
 		rows[i][1].disabled=unit>0 and passed(unit-1)<6
 		rows[i][2].disabled=count<6
 		rows[i][2].text=exam_name(unit)+(" ✓" if done else (" 잠김" if count<6 else ""))
-	var xp=total*10+tests*40
-	var rank="과정 수료" if xp==2500 else "Lv. %d" % academic.level
+	var xp=academic.xp
+	var rank="과정 수료" if xp==3000 else "Lv. %d" % academic.level
 	points_label.text="%s    %d XP    ·    실습 %d / 150    ·    시험 %d / 25    ·    누적 제출 %d회" % [rank,xp,total,tests,submitted]
 	hud_bar.value=passed(chapter())
 	period=2 if completed.has(exam_of(chapter())) else (1 if passed(chapter())>=3 else 0)
@@ -1224,10 +1297,22 @@ func forward():
 	if is_exam() or stage%35==29: show_roster()
 	else: move(1)
 
+func read_progress(path):
+	var cfg=ConfigFile.new()
+	if cfg.load(path)!=OK: return null
+	if not cfg.has_section("course"): return null
+	if not cfg.get_value("course","completed",{}) is Dictionary or not cfg.get_value("course","drafts",{}) is Dictionary: return null
+	return cfg
+
 func load_progress():
 	if tryout.active: return
-	var config=ConfigFile.new()
-	if config.load(save_path)==OK:
+	var config=read_progress(save_path)
+	if not config:
+		config=read_progress(save_path+".previous")
+		if config:
+			backup_ready=true
+			if not testing: notify_user.call_deferred("기본 저장을 읽지 못해 직전 자동 저장으로 복구했어요.")
+	if config:
 		var event_data=festival.parse(config.get_value("course","festival",festival.fresh()))
 		festival.data=festival.fresh() if event_data.is_empty() else event_data
 		var practice=config.get_value("course","scratch",SAMPLE)
@@ -1273,7 +1358,11 @@ func save_progress():
 	config.set_value("course","completed",completed)
 	config.set_value("course","drafts",drafts)
 	var temp=save_path+".tmp"
-	var ok=config.save(temp)==OK and DirAccess.rename_absolute(ProjectSettings.globalize_path(temp),ProjectSettings.globalize_path(save_path))==OK
+	var ok=config.save(temp)==OK
+	if ok and read_progress(save_path):
+		var old=ProjectSettings.globalize_path(save_path)
+		ok=DirAccess.copy_absolute(old,old+".previous.tmp")==OK and DirAccess.rename_absolute(old+".previous.tmp",old+".previous")==OK
+	ok=ok and DirAccess.rename_absolute(ProjectSettings.globalize_path(temp),ProjectSettings.globalize_path(save_path))==OK
 	save_note.text="자동 저장됨" if ok else "저장 실패"
 	save_note.modulate=Color("9de3c5" if ok else "ff987a")
 	return ok
@@ -1291,6 +1380,8 @@ func interface():
 	if not testing: load_progress()
 	hud=CanvasLayer.new()
 	add_child(hud)
+	local_map(hud,90)
+	campus_map=mini
 	var card=panel(hud,24,23,318,105)
 	skin.badge(card,"book",32,32,1.15)
 	campus_status=words(card,"",57,14,255,17)
@@ -1300,11 +1391,11 @@ func interface():
 	skin.decorate(button(hud,"실습   Tab",1056,23,200,toggle),"primary")
 	skin.decorate(button(hud,"생활   B",354,80,150,town.open),"primary")
 	button(hud,"사람들",843,80,150,town.open.bind(17))
-	button(hud,"도심   M",680,80,150,life.open.bind("city"))
+	button(hud,"도심   M",680,80,150,travel.bind(life.open.bind("city")))
 	button(hud,"커리어",517,80,150,town.open.bind(6))
 	button(hud,"시간표",517,23,122,show_roster)
 	skin.decorate(button(hud,"축제",354,23,150,festival.open),"selected")
-	button(hud,"자취방 H",647,23,132,life.open.bind("home"))
+	button(hud,"자취방 H",647,23,132,travel.bind(life.open.bind("home")))
 	button(hud,"학생증",787,23,122,life.open.bind("profile"))
 	button(hud,"설정   Esc",917,23,131,preferences.open)
 	prompt=words(panel(hud,330,634,620,56),"",0,10,620,17)
@@ -1346,18 +1437,25 @@ func interface():
 	previous=button(bg,"← 이전",28,594,132,backward)
 	next_button=button(bg,"다음 문제  →",174,594,195,forward)
 	skin.badge(bg,"code",414,96)
-	header=words(bg,"",437,79,525,16)
+	header=words(bg,"",437,79,382,16)
+	wide_button=button(bg,"확대   F6",827,79,126,expand_code)
+	wide_button.size.y=34
+	wide_button.add_theme_font_size_override("font_size",15)
 	cursor_status=words(bg,"",972,79,208,15)
 	cursor_status.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	cursor_status.modulate=Color("9bc2ce")
-	editor=ui(bg,CodeEdit.new(),400,117,784,286,23)
+	editor=ui(bg,CodeEdit.new(),400,117,784,364,23)
 	style_editor(editor)
 	tip.add_theme_font_override("font",editor.get_theme_font("font"))
 	editor.caret_changed.connect(update_cursor)
 	editor.text_changed.connect(changed)
-	result_title=words(bg,"",402,412,700,17)
-	panel(bg,400,452,784,131).get_theme_stylebox("panel").border_color=Color("395367")
-	output=ui(bg,RichTextLabel.new(),416,460,752,116)
+	result_title=words(bg,"",402,482,700,17)
+	results_panel=panel(bg,400,517,784,67)
+	results_panel.get_theme_stylebox("panel").border_color=Color("395367")
+	results_button=button(bg,"결과 펼치기",1031,482,153,resize_result)
+	results_button.size.y=33
+	results_button.add_theme_font_size_override("font_size",15)
+	output=ui(bg,RichTextLabel.new(),416,521,752,59)
 	output.add_theme_font_override("normal_font",font)
 	output.add_theme_font_size_override("normal_font_size",18)
 	output.selection_enabled=true
@@ -1376,6 +1474,31 @@ func interface():
 	roster()
 	question()
 	lesson.hide()
+
+var wide_button
+var results_panel
+var results_button
+
+func resize_result():
+	var offset=126 if editor.size.y>300 else 0
+	editor.size.y=364-offset
+	result_title.position.y=482-offset
+	results_button.position.y=482-offset
+	results_button.text="결과 접기" if offset else "결과 펼치기"
+	results_panel.position.y=517-offset
+	results_panel.size.y=67+offset
+	output.position.y=521-offset
+	output.size.y=59+offset
+	suggestions.hide()
+
+func expand_code():
+	commit_input()
+	suggestions.hide()
+	var wide=editor.position.x>100
+	editor.position.x=28 if wide else 400
+	editor.size.x=1156 if wide else 784
+	wide_button.text="축소   F6" if wide else "확대   F6"
+	editor.grab_focus()
 
 func toggle():
 	commit_input()
@@ -1472,7 +1595,7 @@ func update_progress():
 	var exam=is_exam()
 	var label=exam_name(chapter()) if exam else "실습 %d / 6" % ((stage%35)%6+1)
 	title.text="%d일차    /    %s     ·     %s     %s" % [chapter()+1,levels[chapter()],label,"✓ 완료" if completed.has(stage) else ""]
-	header.text="main.py    /    시험 중에는 힌트와 풀이가 없어요." if exam else "main.py    /    Python 3.15.3"
+	header.text="main.py    /    시험 중에는 힌트와 풀이가 없어요." if exam else "main.py    /    Python 3.15.3    ·    "+coach.difficulty(stage)
 	for b in help_buttons: b.visible=not exam
 	previous.text="시간표" if exam else "← 이전"
 	previous.disabled=stage%35==0
@@ -1497,6 +1620,8 @@ func place_cursor(restore):
 	result_state("실행 결과")
 
 func question():
+	if editor.size.y<300: resize_result()
+	if editor.position.x<100: expand_code()
 	clear_error_row()
 	suggestions.hide()
 	hint_level=0
@@ -1612,7 +1737,7 @@ func display_result(result,grade):
 			result_state("필수 문법 확인","ffcc85")
 			output.text="출력은 맞았어요! 이번엔 문제에서 요청한 방법을 써 보세요.\n"+(tasks[stage][3] if not is_exam() else "")
 			return
-	var reward=0 if completed.has(stage) else (40 if is_exam() else 10)
+	var reward=0 if completed.has(stage) else (48 if is_exam() else 12)
 	var before=academics.summary(completed)
 	completed[stage]=true
 	save_progress()
@@ -1627,7 +1752,7 @@ func display_result(result,grade):
 		level_effect.tween_property(result_title,"scale",Vector2(1.08,1.08),0.16)
 		level_effect.tween_property(result_title,"scale",Vector2.ONE,0.32)
 	output.text=result.text+"\n정답!   "+("+%d XP" % reward if reward else "복습 완료")
-	if reward: output.text+="    ·    +500원"
+	if reward: output.text+="    ·    +800원"
 	if after.credits>before.credits: output.text+="    ·    3학점 취득!"
 	if int(after.day/5.0)>int(before.day/5.0): output.text+="\n새 학기 시작!   "+academics.term_name(int(after.day/5.0))
 	if is_exam(): output.text+="    ·    성적 보기에서 다음 수업을 골라 보세요."
@@ -1779,7 +1904,7 @@ func verify():
 		submit()
 		submit()
 		show_roster()
-	ok=ok and points_label.text.contains("500 XP")
+	ok=ok and points_label.text.contains("600 XP")
 	await get_tree().create_timer(0.15).timeout
 	capture_test("term.png")
 	completed.clear()
@@ -1816,6 +1941,7 @@ func verify():
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(preferences.path))
 	print("CHECK ",ok," completed=",completed.size())
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path+".previous"))
 	get_tree().quit(0 if ok else 1)
 
 var grass_batch
@@ -2040,8 +2166,8 @@ func verify_life():
 		await get_tree().process_frame
 		ok=ok and life.page==zone
 		if life.room.actor:
-			print("NPC ",life.room.actor.role," colors ",life.room.actor.custom_colors)
-			ok=ok and life.room.actor.custom_colors>0
+			print("NPC ",life.room.actor.role," shared mesh ",life.room.actor.get_child(0).mesh==student_mesh)
+			ok=ok and life.room.actor.get_child(0).mesh==student_mesh and life.room.actor.scale==Vector3.ONE and life.room.actor.get_child(0).mesh.get_aabb().size.is_equal_approx(full_body.size)
 			var start=life.room.actor.position
 			life.advance(.04)
 			ok=ok and start!=life.room.actor.position
@@ -2103,11 +2229,15 @@ func verify_life():
 	await get_tree().process_frame
 	await get_tree().process_frame
 	ok=ok and not get_viewport().disable_3d and Engine.max_fps==60
-	preferences.change("economy",0)
+	preferences.change("quality",-2)
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var eco=Engine.max_fps==30 and not sun.shadow_enabled
-	preferences.change("economy",0)
+	for q in [1,2,3,0]:
+		preferences.values.quality=q
+		preferences.apply_options()
+		eco=eco and sun.shadow_enabled==(q!=0) and preferences.values.economy==(q==0)
+	preferences.change("quality",2)
 	await get_tree().process_frame
 	await get_tree().process_frame
 	eco=eco and Engine.max_fps==60 and sun.shadow_enabled
@@ -2202,7 +2332,7 @@ func verify_life():
 	change_page(-2)
 	ok=ok and rows[2][2].text.contains("중간고사") and rows[4][2].text.contains("기말고사")
 	var record_card=academics.summary(completed)
-	var academic_ok=record_card.credits==15 and record_card.gpa==4.5 and record_card.level==26 and record_card.day==24
+	var academic_ok=record_card.credits==15 and record_card.gpa==4.5 and record_card.level==31 and record_card.day==24
 	academic_ok=academic_ok and record_card.stats==[150,25,25] and record_card.terms[2][0]==100
 	academics.inspect(8)
 	academic_ok=academic_ok and academics.detail.text.contains("합계")
@@ -2218,7 +2348,7 @@ func verify_life():
 	ok=ok and academic_ok
 	hide_roster()
 
-	ok=ok and full.completed.size()==175 and full.attempts[35]==2 and not full.missed.has(35) and full.stage==174 and points_label.text.contains("2500 XP")
+	ok=ok and full.completed.size()==175 and full.attempts[35]==2 and not full.missed.has(35) and full.stage==174 and points_label.text.contains("3000 XP")
 	print("COURSE ",ok," ",points_label.text)
 	go_to(34)
 	toggle()
@@ -2263,6 +2393,29 @@ func verify_life():
 	print("STYLE ",dress_ok)
 	ok=ok and dress_ok
 	var cache_ok=npc_meshes.size()==2
+	var main_path=ProjectSettings.globalize_path(save_path)
+	var saved=save_progress() and save_progress()
+	var prior=read_progress(save_path+".previous")
+	var recovery=saved and prior!=null and prior.get_value("course","completed")==completed
+	if recovery:
+		DirAccess.remove_absolute(main_path)
+		var expected=completed.duplicate()
+		completed={}
+		load_progress()
+		recovery=completed==expected and save_progress()
+	print("RECOVERY ",recovery)
+	ok=ok and recovery
+	travel(func(): life.open("street"),true)
+	while crossing: await get_tree().process_frame
+	cache_ok=cache_ok and life.room.zone=="street"
+	life.leave()
+	expand_code()
+	cache_ok=cache_ok and editor.size.x==1156
+	expand_code()
+	cache_ok=cache_ok and editor.size==Vector2(784,364)
+	resize_result()
+	cache_ok=cache_ok and output.size.y==185
+	resize_result()
 	var count_before=0
 	for cycle in 3:
 		for place in ["street","home","class","lab"]:
@@ -2286,6 +2439,7 @@ func verify_life():
 	ok=ok and finale and dusk
 	print("LIFE ",ok," completed=",completed.size())
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path+".previous"))
 	get_tree().quit(0 if ok else 1)
 
 func verify_contacts():
@@ -2362,6 +2516,24 @@ func verify_extensions():
 		while coach.worker.is_started(): await get_tree().process_frame
 		valid=valid and "3 / 3" in coach.tag.text
 		coach.change_project(1)
+	coach.focus_unit()
+	valid=valid and coach.PROJECTS.size()==170 and coach.levels.size()==175 and coach.current.size()==3
+	coach.variant()
+	while coach.worker.is_started(): await get_tree().process_frame
+	valid=valid and coach.generating=="" and coach.current.size()==3
+	coach.code.text=coach.PROJECTS[coach.task][4]
+	coach.check()
+	while coach.worker.is_started(): await get_tree().process_frame
+	valid=valid and coach.task in town.data.training
+	var payout=town.cash()
+	coach.check()
+	while coach.worker.is_started(): await get_tree().process_frame
+	valid=valid and town.cash()==payout and town.data.training.size()==4
+	var sample_save=snapshot()
+	var sample_data=unpack(JSON.parse_string(JSON.stringify(sample_save)))
+	valid=valid and sample_data.get("town",{}).get("training",[])==town.data.training
+	sample_save.town.training.append(coach.task)
+	valid=valid and unpack(sample_save).is_empty()
 	coach.close()
 	editor.text=initial
 	valid=valid and "2행 2" in mismatch("a\nbc","a\nb ")
@@ -2562,7 +2734,7 @@ func verify_town():
 	save_progress()
 	town.data=m.fresh()
 	load_progress()
-	valid=valid and town.data.owned.size()==10 and town.cash()==left
+	valid=valid and town.data.owned.size()==m.GOODS.size() and town.cash()==left
 	life.open("home")
 	valid=valid and life.room.zone=="home"
 	life.leave()

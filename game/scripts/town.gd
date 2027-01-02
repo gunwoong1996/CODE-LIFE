@@ -134,7 +134,8 @@ func header(msg,sub):
 	host.skin.rule(content,32,108,876,1)
 
 func jobs():
-	header("의뢰 게시판","수업 한 문제마다 500원     ·     의뢰 보상은 첫 성공에만 지급     ·     오답 감점 없음")
+	header("의뢰 게시판","수업 한 문제마다 800원     ·     의뢰 보상은 첫 성공에만 지급     ·     오답 감점 없음")
+	host.button(content,"추가 알바 · 기업 과제",431,14,257,extra_jobs)
 	var join_btn=host.button(content,"가입 완료" if data.club else "코드씨앗 가입",710,14,196,join_club)
 	join_btn.disabled=data.club
 	var credits=host.academics.summary(host.completed).credits
@@ -149,6 +150,12 @@ func jobs():
 		var b=host.button(content,"다시 보기" if done else ("도전하기" if lock=="" else "잠김"),715,y+4,188,open_job.bind(i))
 		b.disabled=lock!=""
 		if not done and not b.disabled: host.skin.decorate(b,"primary")
+
+func extra_jobs():
+	close()
+	host.coach.open()
+	host.coach.task=3
+	host.coach.show_tab(2)
 
 func join_club():
 	data.club=true
@@ -475,8 +482,8 @@ func equip(i):
 func closet():
 	header("내 방과 옷장","현재 집    "+("바다 전망 스튜디오" if 9 in data.active else "캠퍼스 자취방")+"    ·    광장에서 H로 집에 들어가세요.")
 	for i in Model.GOODS.size():
-		var x=32+int(i/5.0)*449
-		var y=134+(i%5)*98
+		var x=32+int(i/6.0)*449
+		var y=129+(i%6)*84
 		var on=i in data.active
 		text_at(("✓  " if on else "")+Model.GOODS[i][0],x,y,280,18,"8ae3c8" if on else "dae7ee")
 		var b=host.button(content,("해제" if on else "적용") if i in data.owned else "상점",x+291,y,122,equip.bind(i) if i in data.owned else visit.bind(Model.GOODS[i][2]))
@@ -489,7 +496,7 @@ func closet():
 			move.add_theme_font_size_override("font_size",15)
 		else:
 			text_at(("사용 중" if on else "보관 중") if i in data.owned else "미보유",x,y+35,255,15,"99b6c6")
-		host.skin.rule(content,x,y+85,414,1)
+		host.skin.rule(content,x,y+79,414,1)
 
 func place(i):
 	if i==1: data.frame=(data.frame+1)%3
@@ -501,15 +508,15 @@ func collection():
 	var count=0
 	for k in [1,2,6]:
 		if k in data.done: count+=1
-	header("수집 도감    %d / 13" % (data.owned.size()+count),"첫 지원금 20,000원    ·    수업 장려금 %d원    ·    의뢰·회사 수입 %d원" % [host.completed.size()*500,model.income(data,{})-Model.INITIAL-Career.income(data.career)])
+	header("수집 도감    %d / 15" % (data.owned.size()+count),"첫 지원금 20,000원    ·    수업 장려금 %d원    ·    의뢰·회사 수입 %d원" % [host.completed.size()*800,model.income(data,{})-Model.INITIAL-Career.income(data.career)])
 	for i in 3:
 		var k=[1,2,6][i]
 		var found=k in data.done
 		text_at(("★   "+Model.RARE[i]) if found else "☆   미발견",35,134+i*95,280,19,"ffe0a2")
 		paragraph(Model.WORK[k][7] if found else ["동아리 두 번째 과제를 완료하세요.","졸업 프로젝트를 완료하세요.","가게 의뢰 세 개를 끝내고 특별 의뢰를 찾아보세요."][i],320,137+i*95,566,80,16)
 	host.skin.rule(content,34,412,870,1)
-	for i in 10:
-		text_at(("✓   " if i in data.owned else "○   ")+Model.GOODS[i][0],36+int(i/5.0)*447,433+i%5*37,425,16,"8ae3c8" if i in data.owned else "94adbc")
+	for i in Model.GOODS.size():
+		text_at(("✓   " if i in data.owned else "○   ")+Model.GOODS[i][0],36+int(i/6.0)*447,423+i%6*32,425,16,"8ae3c8" if i in data.owned else "94adbc")
 
 func ceremony():
 	var report=host.academics.summary(host.completed)

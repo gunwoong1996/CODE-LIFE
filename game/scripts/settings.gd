@@ -2,7 +2,7 @@ extends CanvasLayer
 
 const DEFAULTS={
 	"size":23, "indent":true, "pairs":true, "blink":true, "suggest":true,
-	"economy":false, "fullscreen":false, "sensitivity":100, "brightness":100, "window_size":1
+	"quality":2, "economy":false, "fullscreen":false, "sensitivity":100, "brightness":100, "window_size":1
 }
 var values=DEFAULTS.duplicate()
 var path="user://settings.cfg"
@@ -85,7 +85,7 @@ func setup(game):
 	stepper(screen,"창 크기","window_size",103,1)
 	stepper(screen,"밝기","brightness",155,5)
 	stepper(screen,"카메라 감도","sensitivity",207,10)
-	switch(screen,"경량 그래픽 · 30 FPS","economy",259)
+	stepper(screen,"그래픽 품질","quality",259,1)
 	var data=section(base,517,421,467,124,"저장 데이터")
 	host.transfer_controls(data)
 	host.button(data,"백업 폴더",303,16,140,func(): OS.shell_open(ProjectSettings.globalize_path("user://")))
@@ -123,9 +123,17 @@ func read_options():
 		var value=file.get_value("preferences",key,DEFAULTS[key])
 		if typeof(value)==typeof(DEFAULTS[key]): values[key]=value
 
+	if not file.has_section_key("preferences","quality") and values.economy: values.quality=0
+
 func apply_options():
+	values.quality=clampi(values.quality,0,3)
+	var q=values.quality
+	values.economy=q==0
+	controls.quality.text=["최저","낮음","높음","최상"][q]
+	get_viewport().msaa_3d=[Viewport.MSAA_DISABLED,Viewport.MSAA_DISABLED,Viewport.MSAA_2X,Viewport.MSAA_4X][q]
+	host.sun.directional_shadow_max_distance=[15.,22.,36.,48.][q]
 	host.sun.shadow_enabled=not values.economy
-	if host.grass_batch: host.grass_batch.visible_instance_count=2700 if values.economy else -1
+	if host.grass_batch: host.grass_batch.visible_instance_count=-1 if q==3 else mini([2700,5400,9000][q],host.grass_batch.instance_count)
 	values["size"]=clampi(values["size"],16,32)
 	values.sensitivity=clampi(values.sensitivity,30,200)
 	values.brightness=clampi(values.brightness,60,150)

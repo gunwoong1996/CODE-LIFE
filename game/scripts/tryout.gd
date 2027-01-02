@@ -42,8 +42,8 @@ func start(mode):
 		g.preferences.status.text="기존 진도 저장 실패 · 진입 보류"
 		return
 	for key in FIELDS: original[key]=g.get(key)
-	original.coach=[g.coach.drafts,g.coach.task,g.coach.guided]
-	g.coach.drafts=["","",""]
+	original.coach=[g.coach.drafts,g.coach.task,g.coach.guided,g.coach.drill]
+	g.coach.drafts={}
 	g.coach.task=0
 	g.coach.code=null
 	g.coach.page=0
@@ -120,6 +120,7 @@ func stop():
 	g.coach.page=0
 	g.coach.task=original.coach[1]
 	g.coach.guided=original.coach[2]
+	g.coach.drill=original.coach[3]
 	g.town.studio_ui.news=original.news
 	g.town.data=original.town
 	g.festival.data=original.festival

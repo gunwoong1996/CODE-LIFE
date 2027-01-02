@@ -55,9 +55,8 @@ func build(room):
 func person(name_tag,x,z,senior,style):
 	var a=preload("res://scripts/student_rig.gd").new()
 	add_child(a)
-	a.bind_student(null,"professor" if senior else "yuna")
+	a.bind_student(g.rig,"professor" if senior else "yuna",g.npc_meshes)
 	a.uniform(style)
-	a.scale=Vector3.ONE*(1.04 if senior else .96)
 	a.position=Vector3(x,0,z)
 	a.rotation.y=PI
 	a.lighting(g.sun)
@@ -293,7 +292,7 @@ func action(key):
 			life.show_message("손님",["가격이 달라도 수량을 곱해 주세요.","주문 전체를 한 번에 결제하고 싶어요.","재고가 3개 미만인 부품을 찾고 있어요.","옷을 입어 보고 고를 수 있나요?","협탁을 놓으면 방이 어떻게 달라질까요?"][id])
 		"apply":
 			if 2 not in t.data.done: life.show_message(title,"졸업 프로젝트를 마친 뒤 지원할 수 있어요.")
-			elif c.job==id+1: life.open("office")
+			elif c.job==id+1: g.travel(life.open.bind("office"))
 			elif id in c.offers:
 				t.open(7)
 				t.career_ui.apply_to(t,id)
@@ -303,12 +302,12 @@ func action(key):
 				else:
 					t.open(7)
 					t.career_ui.apply_to(t,id)
-			elif kind=="foyer": life.open("interview"+str(id))
+			elif kind=="foyer": g.travel(life.open.bind("interview"+str(id)))
 			else:
 				turn=0
 				question("")
 		"enter":
-			if c.job==id+1: life.open("office")
+			if c.job==id+1: g.travel(life.open.bind("office"))
 			else: life.show_message(title,"입사 후 사원증을 사용할 수 있어요.")
 		"brief": life.show_message(ROLES[id]+" 회의",C.FIRMS[id][5]+"\n오늘의 안건  ·  "+C.TASKS[next_id()][1])
 		"pair":

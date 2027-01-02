@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode unshaded;
 uniform vec3 jacket;
+uniform vec3 hair_tint=vec3(1.0);
 uniform bool plaid=false;
 uniform vec3 key = vec3(-0.5,0.75,0.45);
 uniform vec3 sunlight = vec3(1.0,0.95,0.86);
@@ -13,6 +14,7 @@ void vertex(){
 void fragment(){
 	vec3 n=normalize(world_normal);
 	vec3 pigment=COLOR.rgb;
+	if(COLOR.a<.38) pigment*=hair_tint;
 	if (COLOR.a>.9 && pigment.g>pigment.r*2. && pigment.b>.4 && height<1.32) {
 		pigment=jacket;
 		if(plaid){

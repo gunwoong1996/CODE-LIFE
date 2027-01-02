@@ -6,13 +6,20 @@
 
 `campus.gd`의 read_profile은 기존 저장의 hair와 gear를 0, plaid를 true로 보완한다. college.gd는 학생증에서만 선택값을 미리 보여 주고, 닫을 때 town.look이 저장된 외형과 옷장 우선순위를 복원한다. 머리 장식은 head 뼈에 연결하고 선택이 바뀔 때만 다시 만든다.
 
+## 추가 학습과 저장
+
+- `python -B tools/build_practice.py --check`는 기존 175개 풀이의 구문 복잡도와 추가 문제 167개의 입력 1,002건을 게임 실행기로 다시 계산해 `game/course/extension.txt`와 대조한다. 내용을 바꾼 뒤에는 --check 없이 재생성한다.
+- coach.gd에서 0~19는 프로젝트, 20~169는 단원별 실습이다. 변형 입력의 정답은 백그라운드에서 예시 풀이로 계산한다. town.training에는 최초 통과 ID만 저장하며 기존 세이브는 빈 목록으로 시작한다.
+- 직전 저장은 progress.cfg.previous에 두고 기본 파일을 읽지 못하면 시작 시 복구한다. 자동 저장과 내보내기 전 백업은 별개다.
+- campus.travel은 장면 교체 전후 입력을 잠그고 전환 중 이동을 중지한다. 테스트에서는 전환 애니메이션 자체를 검증하는 경우를 제외하고 즉시 이동한다.
+
 ## 코드 지도
 
 | 경로 | 역할 |
 |---|---|
 | [프로젝트](../game/project.godot) → [시작 장면](../game/Campus.tscn) | Godot 4.4.1, Compatibility 렌더러, 1280×720 논리 해상도에 기본 창 최대 1024×576 |
 | [campus.gd](../game/scripts/campus.gd) | 월드와 학생, 카메라, 수업·시간표, 채점, 파일 이전, 자동 검증 |
-| [student_rig.gd](../game/scripts/student_rig.gd) | Blender 부품을 Skeleton3D에 연결한다. 몸통은 모델 기준, 나머지는 관절 기준 좌표다. 역할별로 GLB 재질 이름을 사용해 색상과 형태를 변경한다. 모델 재생성 시 NPC 색상 검사를 확인한다. |
+| [student_rig.gd](../game/scripts/student_rig.gd) | 주인공과 NPC가 동일한 골격과 메시를 사용한다. 표면별 재질을 분리해 머리와 셔츠 색상을 바꾼다. |
 | [셰이더](../game/shaders) · [메뉴 아이콘](../game/scripts/menu_icon.gd) | 학생과 외곽선, 구름과 지면 재질, 벡터 메뉴 아이콘 |
 | [college.gd](../game/scripts/college.gd) · [interior.gd](../game/scripts/interior.gd) | 학생증과 대화, 3D 실내를 관리한다. 광장 위 80m에 현재 구역 하나를 생성하고 카메라 원거리 평면을 실내 25m, 거리 37m로 제한한다. 가구는 평면 사각형으로 충돌 검사한다. 퇴실하면 광장 카메라와 위치를 복원하고 실습 중에는 3D를 끈다. 기존 축제 준비 5화와 별은 완료한 시험 30~34를 참조한다. 개인 이야기와 프로젝트는 별도 festival 필드를 사용한다. |
 | [district.gd](../game/scripts/district.gd) | 대학가 건물과 나무를 묶어 interior.gd의 street_view에서 카메라와 인물 사이의 가림을 판정한다. 대학가와 1층 로비의 3D 구조, 출입 지점과 안내 데스크. 계단 12단의 높이와 폭은 interior.gd의 이동 계산과 함께 수정한다. |
@@ -62,7 +69,7 @@ if ($test.ExitCode -ne 0 -or -not (Select-String -Quiet -Path verify.log -Patter
 
 [야외 지형](../game/scripts/hills.gd)은 광장과 대학가에서 같은 시드로 세 겹의 능선을 생성한다. 광장의 풀과 수관은 MultiMesh로 그린다.
 
-플레이어는 [student_model.gd](../game/scripts/student_model.gd)에서 단면 곡선을 연결해 만들고 student_rig.gd의 기존 관절에 연결한다. 기존 student.glb는 NPC가 사용한다.
+플레이어는 [student_model.gd](../game/scripts/student_model.gd)에서 단면 곡선을 연결해 만들고 student_rig.gd의 기존 관절에 연결한다. NPC도 이 메시를 참조하며 기존 student.glb는 원본 자료로 보존한다.
 
 플레이어의 머리와 눈 깜빡임 관절은 축소된 두상에 맞춘다. 옷깃은 spine에 고정하고 소매는 어깨와 팔꿈치 사이에서 관절 가중치를 섞는다.
 

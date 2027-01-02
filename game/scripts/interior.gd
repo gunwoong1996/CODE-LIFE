@@ -250,6 +250,9 @@ func build(owner_game,place):
 	for j in 16:
 		piece(0,-.035,j*.5-3.75,12,.07,.492,["cc915f","d59961","e3ad74"][j%3])
 	var decor=game.town.data.active if zone=="home" else []
+	if 11 in decor:
+		warm.light_color=Color("ff9b54")
+		warm.light_energy=.97
 	var sea=9 in decor
 	piece(0,2.29,-4,12.4,4.6,.21,("87bccc" if sea else "f3d7a1") if zone=="home" else "adcfbd")
 	for x in [-6,6]:
@@ -277,6 +280,11 @@ func build(owner_game,place):
 		headquarters=preload("res://scripts/headquarters.gd").new()
 		headquarters.build(self)
 	elif zone=="home":
+		if 10 in decor:
+			piece(-1.4,3.06,-3.69,.93,.93,.13,"c88c41","ball")
+			piece(-1.4,3.06,-3.61,.79,.79,.06,CREAM,"ball")
+			piece(-1.4,3.19,-3.56,.045,.29,.03,INK)
+			piece(-1.27,3.06,-3.56,.27,.046,.03,INK)
 		if sea:
 			piece(-4.1,2.34,-3.78,3.23,2.32,.12,CREAM)
 			piece(-4.1,2.34,-3.69,3.04,2.12,.06,"9de2f5")
@@ -371,15 +379,15 @@ func visitor(professor):
 	actor=preload("res://scripts/student_rig.gd").new()
 	add_child(actor)
 	var role="professor" if professor else "yuna"
-	actor.bind_student(null,role,game.npc_meshes)
+	actor.bind_student(game.rig,role,game.npc_meshes)
 	game.npc_timeout.start()
 	actor.uniform(2 if professor else 1)
 	actor.lighting(game.sun)
-	actor.scale=Vector3.ONE*(1.09 if professor else .96)
 	actor.position=Vector3(-.6,0,-2.1)
 	var accessory=BoneAttachment3D.new()
 	actor.add_child(accessory)
 	accessory.bone_name="head"
+	accessory.scale=Vector3.ONE*.53
 	if professor:
 		for side in [-1,1]:
 			var glasses=TorusMesh.new()

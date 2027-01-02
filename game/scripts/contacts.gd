@@ -37,16 +37,11 @@ static func parse(source,host):
 	return data
 
 static func dress(g,a,i):
-	var mesh=a.get_child(0)
-	for j in 2:
-		var mat=mesh.mesh.surface_get_material(j).duplicate()
-		mesh.set_surface_override_material(j,mat)
-		if j==0: a.paint=mat
 	a.uniform(i%3)
-	a.scale=Vector3.ONE*[.94,.97,1.08,1.02,.99,1.04][i]
 	var mount=BoneAttachment3D.new()
 	a.add_child(mount)
 	mount.bone_name="head"
+	mount.scale=Vector3.ONE*.79
 	var color=PEOPLE[i][3]
 	if i in [0,2]:
 		for side in [-1,1]:
@@ -74,7 +69,7 @@ func setup(g):
 	for i in 3:
 		var a=preload("res://scripts/student_rig.gd").new()
 		g.add_child(a)
-		a.bind_student(null,"professor" if i==2 else "yuna",g.npc_meshes)
+		a.bind_student(g.rig,"professor" if i==2 else "yuna",g.npc_meshes)
 		dress(g,a,i)
 		a.lighting(g.sun)
 		a.position=Vector3(LANES[i],0,CENTERS[i][g.period])

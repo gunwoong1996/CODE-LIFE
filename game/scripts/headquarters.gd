@@ -90,7 +90,7 @@ func build(room):
 func add_actor(j,p):
 	var a=preload("res://scripts/student_rig.gd").new()
 	add_child(a)
-	a.bind_student(null,"professor" if j==3 else "yuna")
+	a.bind_student(g.rig,"professor" if j==3 else "yuna",g.npc_meshes)
 	a.uniform(j%3)
 	a.lighting(g.sun)
 	a.position=p

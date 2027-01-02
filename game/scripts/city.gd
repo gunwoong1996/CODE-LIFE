@@ -89,8 +89,7 @@ func build(r):
 	for j in (3 if low else 6):
 		var a=preload("res://scripts/student_rig.gd").new()
 		add_child(a)
-		a.bind_student(null,"professor" if j%2 else "yuna",g.npc_meshes)
-		a.scale=Vector3.ONE*(.9+.04*(j%4))
+		a.bind_student(g.rig,"professor" if j%2 else "yuna",g.npc_meshes)
 		if j<3:
 			g.town.Contacts.dress(g,a,j+3)
 			a.position=Vector3(g.town.Contacts.CENTERS[j+3][g.period],0,g.town.Contacts.LANES[j+3])
@@ -287,6 +286,10 @@ func skip(next_season):
 	advance(0.)
 
 func navigate(i,instant):
+	if instant: room.game.travel(arrive.bind(i,instant))
+	else: arrive(i,instant)
+
+func arrive(i,instant):
 	menu.hide()
 	target=i
 	if instant:
@@ -306,15 +309,30 @@ func draw_map():
 	map.draw_rect(Rect2(0,0,204,140),Color("163c46"))
 	for i in range(1,5):
 		map.draw_rect(Rect2(dot(POINTS[i])+Vector2(-34,-12 if i<=2 else -29),Vector2(68,40)),Color(["","aa785e","cc9451","41748a","4b956e"][i]))
+	map.draw_rect(Rect2(32,16,39,18),Color("509fbc"))
+	for side in [-1,1]:
+		for j in 4:
+			var x=102+side*(20+j*21)
+			for y in [40,101]:
+				map.draw_rect(Rect2(x-7,y,14,11),Color("17364285"))
 	map.draw_line(Vector2(0,70),Vector2(204,70),Color("7898a6"),16.)
 	map.draw_line(Vector2(102,8),Vector2(102,135),Color("c5b393"),10.)
+	for i in 10:
+		map.draw_line(Vector2(i*21,70),Vector2(i*21+9,70),Color("fff3b9"),1.)
+	for i in 3:
+		map.draw_circle(dot(people[i].position),3.,Color("79ffbd"))
+	for i in 6:
+		var at=dot(POINTS[i])+Vector2(-14,-9 if i!=5 else -12)
+		map.draw_string(room.game.font,at,["정문","주택","상점","회사","공원","광장"][i],HORIZONTAL_ALIGNMENT_LEFT,45,13,Color.WHITE)
+	map.draw_string(room.game.font,Vector2(186,16),"N",HORIZONTAL_ALIGNMENT_LEFT,16,13,Color("ffdf80"))
 	var p=dot(room.game.hero.position-room.position)
 	map.draw_dashed_line(p,dot(POINTS[target]),Color("ffdf80"),2.,4.)
 	for i in 6: map.draw_circle(dot(POINTS[i]),5. if i==target else 3.,Color("ffd452" if i==target else "c5e2e3"))
 	map.draw_arc(dot(POINTS[target]),8.,0.,TAU,24,Color("ffe5a4"),2.,true)
 	map.draw_circle(p,7.,Color("12384a"))
 	map.draw_circle(p,5.,Color.WHITE)
-	map.draw_line(p,p+Vector2.UP.rotated(-room.angle)*12,Color.WHITE,3.)
+	var forward=Vector2.UP.rotated(-room.game.hero.rotation.y)
+	map.draw_colored_polygon(PackedVector2Array([p+forward*13,p+forward.orthogonal()*5,p-forward.orthogonal()*5]),Color.WHITE)
 
 func restore():
 	var g=room.game

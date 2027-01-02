@@ -125,6 +125,10 @@ func open(place):
 	if origin=="hall" and place=="lobby":
 		host.hero.position=room.position+Vector3(0,1.92,-2.81)
 		host.hero.rotation.y=PI
+	elif origin=="city" and place=="street":
+		host.hero.position=room.position+Vector3(0,0,6.84)
+	elif origin=="street" and place=="city":
+		host.hero.position=room.position+Vector3(0,0,16)
 	elif origin=="" and place=="street":
 		room.angle=PI
 		host.hero.position=room.position+Vector3(0,0,-6.37)
@@ -139,9 +143,10 @@ func open(place):
 	var clock_label=host.words(tag,names[room.zone]+"    /    "+["아침","오후","저녁"][host.period],18,8,306,20)
 	clock_label.modulate=Color("ffdf94")
 	host.words(tag,"%d일차   ·   %s   /   실습 %d of 6" % [host.chapter()+1,host.levels[host.chapter()],host.passed(host.chapter())],18,43,302,16)
-	host.button(self,"광장으로   Esc",1052,26,200,leave)
+	host.button(self,"광장으로   Esc",1052,26,200,host.travel.bind(leave))
 	prompt=host.button(self,"WASD 이동     ·     Tab 실습",381,639,518,interact)
 	if room.city: room.city.hud(self,clock_label)
+	if place=="street": host.local_map(self,94)
 	replies.clear()
 	popup=host.panel(self,112,411,1056,263)
 	popup.get_theme_stylebox("panel").bg_color=Color("0d2233fa")
@@ -161,7 +166,7 @@ func open(place):
 	if room.headquarters: room.headquarters.hud(self)
 	if place=="home": host.button(self,"창업 · 회사",839,26,195,host.town.open.bind(13))
 	if room.workplace: room.workplace.hud(self)
-	if place=="street": host.button(self,"도심 이동",850,26,188,open.bind("city"))
+	if place=="street": host.button(self,"도심 이동",850,26,188,host.travel.bind(open.bind("city")))
 	if place=="office": host.button(self,"업무와 급여",850,26,188,host.town.open.bind(8))
 	if place=="lab": host.button(self,"축제 운영실",850,26,188,host.festival.open)
 	popup.hide()
@@ -268,14 +273,15 @@ func interact():
 		"orders": host.town.open(0)
 		"homes": host.town.open(1,4)
 		"store0","store1","store2","store3","store4":
-			open("shop"+action[0].right(1))
+			host.travel(open.bind("shop"+action[0].right(1)))
 		"counter","receipt","customer","apply","enter","brief","review","pair","raise":
 			room.workplace.action(action[0])
 		"gate","plaza":
-			leave()
-			host.hero.position=Vector3(0,0,7.1 if action[0]=="gate" else -5.23)
-			host.yaw=0.
-			host.hero.rotation.y=0. if action[0]=="gate" else PI
+			host.travel(func():
+				leave()
+				host.hero.position=Vector3(0,0,7.1 if action[0]=="gate" else -5.23)
+				host.yaw=0.
+				host.hero.rotation.y=0. if action[0]=="gate" else PI)
 		"info":
 			show_message("공학관    /    층별 안내","중앙 계단을 올라가세요. 2층 왼쪽은 강의실, 가운데는 컴퓨터 실습실입니다.")
 		"bed":
@@ -298,7 +304,7 @@ func interact():
 				return
 			prompt.hide()
 			room.sit(action)
-		_: open(action[0])
+		_: host.travel(open.bind(action[0]))
 
 func handle(event):
 	if room and room.headquarters and room.headquarters.investor.visible:
@@ -334,6 +340,7 @@ func handle(event):
 		study()
 	elif event.keycode==KEY_ESCAPE:
 		if room and popup.visible: dismiss()
+		elif room: host.travel(leave)
 		else: leave()
 	elif room and room.zone in ["street","city"] and event.keycode==KEY_Q:
 		room.angle=wrapf(room.angle+PI,-PI,PI)
