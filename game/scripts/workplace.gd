@@ -70,6 +70,8 @@ func person(name_tag,x,z,senior,style):
 func counter(x,z,width,color):
 	r.piece(x,.48,z,width,.96,.87,color)
 	r.piece(x,.99,z,width+.1,.09,.98,"f8dcad")
+	for j in 12:
+		r.piece(x+width*((j+.5)/12.-.5),.37,z+.444,width*.066,.63,.032,"ac704f")
 	r.piece(x,.75,z+.44,width,.055,.04,"ffcc7e")
 	r.solid(x,z,width,.94)
 
@@ -80,6 +82,11 @@ func shop():
 	r.label(title,0,3.13,-3.62,.008)
 	r.piece(0,.015,2.34,3.4,.03,1.83,color)
 	counter(0,-1.35,4.15,color)
+	for j in 4:
+		var x=-1.85+j*.28
+		r.piece(x,1.16,-1.38,.21,.25,.21,COLORS[(id+j)%5],"pole")
+		r.piece(x,1.3,-1.38,.23,.045,.23,"fff1d6","pole")
+		r.piece(x,1.16,-1.27,.135,.1,.015,"ffdc91")
 	cashier=person(["점장 하나","바리스타 봄","기사 준","디자이너 란","목수 현"][id],-.86,-2.59,true,id%3)
 	person("손님",3.52,.15,false,(id+1)%3)
 	r.item("customer","손님과 이야기",3.52,1.1)

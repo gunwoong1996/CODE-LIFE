@@ -25,6 +25,9 @@ static func street(r):
 	for i in 22:
 		r.piece(0,-.027,i-11.5,5.8,.05,.975,["ccab85","dbbc92","d2b38f"][i%3])
 	for s in [-1,1]:
+		for j in 20:
+			r.piece(s*3.86,.004,j-9.5,1.51,.014,.976,["e5caa1","efd9b7"][j%2])
+			r.piece(s*3.21,.016,j-9.5,.08,.018,.76,BRASS)
 		r.piece(s*3,.035,0,.18,.074,23,CREAM)
 		for i in 3:
 			var first=r.start_group()
@@ -60,6 +63,12 @@ static func street(r):
 				glow.omni_range=4.
 				glow.light_energy=.76
 				glow.light_color=Color("ffbd71")
+			for edge in [-1,1]:
+				for level in 9:
+					r.piece(s*4.63,.27+.53*level,z+edge*2.43,.18,.48,.29 if level%2 else .47,CREAM)
+				r.piece(s*4.28,3.56,z+edge*.58,.86,.065,.065,BRASS)
+			r.piece(s*3.96,3.34,z,.14,.48,1.54,trim)
+			r.piece(s*3.87,3.13,z,.07,.056,1.55,BRASS)
 			r.register_group(first,AABB(Vector3(4.14 if s>0 else -9.9,0,z-2.75),Vector3(5.76,8.1,5.5)))
 			var shade_start=r.start_group()
 			for j in 11:

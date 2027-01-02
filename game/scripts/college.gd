@@ -360,6 +360,23 @@ func advance(dt):
 	if room.city: guide="M 지도와 빠른 이동   ·   Q 뒤돌기   ·   F 방문"
 	prompt.text="F    "+action[1] if not action.is_empty() else guide
 
+var plaid=true
+var shirt_button
+var hair_choice=0
+var gear_choice=0
+var hair_button
+var gear_button
+
+func cycle_style(which):
+	if which==3: plaid=not plaid
+	shirt_button.text="무늬   "+("체크" if plaid else "단색")+"   ›"
+	host.rig.paint.set_shader_parameter("plaid",plaid)
+	if which==1: hair_choice=(hair_choice+1)%3
+	if which==2: gear_choice=(gear_choice+1)%3
+	hair_button.text="머리   "+["기본","올림머리","양갈래"][hair_choice]+"   ›"
+	gear_button.text="장식   "+["없음","헤드폰","캡 모자"][gear_choice]+"   ›"
+	host.dress(hair_choice,gear_choice)
+
 func student_card():
 	old_angle=host.hero.rotation.y
 	old_position=host.hero.position
@@ -377,13 +394,21 @@ func student_card():
 	name_box.placeholder_text="학생 이름 또는 별명 (최대 12자)"
 	name_box.text=host.profile.student
 	name_box.grab_focus()
+	host.town.hair.hide()
 	host.words(card,"셔츠 색상",40,224,428,18)
 	for i in 3:
 		options.append(host.button(card,["바다","단풍","제비꽃"][i],40+i*156,270,144,choose.bind(i)))
 	choose(host.profile.style)
-	notice=host.words(card,"학생 정보는 저장 파일에 함께 기록돼요.",40,342,460,17)
-	host.button(card,"광장으로   Esc",40,420,190,leave)
-	host.skin.decorate(host.button(card,"입학하기" if host.profile.student.is_empty() else "학생증 저장",244,420,252,register_student),"primary")
+	notice=host.words(card,"학생 정보는 저장 파일에 함께 기록돼요.",40,392,460,17)
+	plaid=host.profile.get("plaid",true)
+	shirt_button=host.button(card,"",274,211,222,cycle_style.bind(3))
+	hair_choice=host.profile.get("hair",0)
+	gear_choice=host.profile.get("gear",0)
+	hair_button=host.button(card,"",40,331,221,cycle_style.bind(1))
+	gear_button=host.button(card,"",274,331,222,cycle_style.bind(2))
+	cycle_style(0)
+	host.button(card,"광장으로   Esc",40,448,190,leave)
+	host.skin.decorate(host.button(card,"입학하기" if host.profile.student.is_empty() else "학생증 저장",244,448,252,register_student),"primary")
 
 func choose(index):
 	selected=index
@@ -393,12 +418,13 @@ func choose(index):
 		options[i].text=("✓  " if selected==i else "")+["바다","단풍","제비꽃"][i]
 
 func register_student():
+	if name_box.has_ime_text(): name_box.apply_ime()
 	var student=name_box.text.strip_edges()
 	if student.is_empty():
 		notice.text="이름이나 별명을 한 글자 이상 적어 주세요."
 		return
 	var old=host.profile
-	host.profile={"student":student,"style":selected}
+	host.profile={"student":student,"style":selected,"plaid":plaid,"hair":hair_choice,"gear":gear_choice}
 	if not host.save_progress():
 		host.profile=old
 		notice.text="저장할 수 없어요. 저장 공간을 확인하세요."

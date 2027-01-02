@@ -67,6 +67,7 @@ func render(t,page):
 		return
 	var r=S.report(s)
 	t.header(s.title+"   /   대표실","%s     ·     제품 %d / 6     ·     납품 %d / 3     ·     기업 가치 %d원" % [S.OFFICE[r.office],r.products,r.contracts,r.value])
+	g.skin.bar(t.content,34,107,864,5).value=6.*(r.products+r.contracts)/9.
 	g.button(t.content,"사무실 방문",710,15,193,visit.bind(t))
 	for j in 4:
 		var b=g.button(t.content,["제품 개발","외주 계약","사무실과 팀","시장과 엔딩"][j],32+j*221,126,210,t.switch_tab.bind(13+j))

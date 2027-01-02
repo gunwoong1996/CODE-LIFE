@@ -2,6 +2,10 @@
 
 [인수인계](HANDOFF.md) · [현재 상태](STATUS.md) · [전체 파일](../README.md)
 
+## 학생증 외형과 저장 호환
+
+`campus.gd`의 read_profile은 기존 저장의 hair와 gear를 0, plaid를 true로 보완한다. college.gd는 학생증에서만 선택값을 미리 보여 주고, 닫을 때 town.look이 저장된 외형과 옷장 우선순위를 복원한다. 머리 장식은 head 뼈에 연결하고 선택이 바뀔 때만 다시 만든다.
+
 ## 코드 지도
 
 | 경로 | 역할 |

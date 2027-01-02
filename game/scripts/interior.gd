@@ -135,6 +135,12 @@ func casement(x):
 	piece(x+.6,2.92-game.period*.28,-3.6,.54,.54,.04,"fff4bf","ball")
 	for i in 6:
 		piece(x-.94+i*.38,1.47,-3.58,.57,.76+.48*sin(i),.06,"57968b","ball")
+	for j in 7:
+		var roof=1.55+.59*abs(cos(j*1.76))
+		var center=x-.96+j*.32
+		piece(center,(roof+1.)*.5,-3.56,.31,roof-1.,.018,"427387")
+		for k in 3:
+			piece(center,roof-.12-k*.17,-3.54,.16,.076,.012,"ffe29f" if game.period==2 else "b7ded7")
 	for dx in [-1.18,0,1.18]: piece(x+dx,2.27,-3.5,.09,2.62,.1,CREAM)
 	for y in [1,2.22,3.54]: piece(x,y,-3.5,2.48,.09,.1,CREAM)
 	piece(x,.94,-3.5,2.84,.14,.49,HONEY)
@@ -162,6 +168,9 @@ func bookcase(x):
 
 func desk(x,z,pc):
 	piece(x,.81,z,2.12,.13,1.04,HONEY)
+	piece(x,.79,z+.52,2.09,.042,.025,CREAM)
+	for i in 4:
+		piece(x+.78,.91+i*.052,z-.16,.38,.048,.44,["255961","fff0ce","b74736","ffbe61"][i])
 	piece(x,.72,z,2.04,.08,.96,WOOD)
 	for s in [-1,1]:
 		piece(x+s*.9,.36,z,.13,.72,.88,TEAL)
@@ -209,7 +218,7 @@ func build(owner_game,place):
 	env.background_color=Color("1b3444")
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color=Color("ffe5cd" if game.period==2 else "fff3db")
-	env.ambient_light_energy=.58
+	env.ambient_light_energy=.49 if game.period==2 else .62
 	game.camera.environment=env
 	game.hero.position=position+Vector3(0,0,2.64)
 	game.hero.rotation.y=0.
@@ -257,6 +266,13 @@ func build(owner_game,place):
 	if zone.begins_with("shop") or zone.begins_with("foyer") or zone.begins_with("interview") or zone.begins_with("meet") or zone=="office":
 		workplace=preload("res://scripts/workplace.gd").new()
 		workplace.build(self)
+	if workplace or zone in ["studio","executive"]:
+		var shop=zone.begins_with("shop")
+		var accent=["287d78","bb654f","49688a","865688","af753a"][int(zone.right(1))] if shop else "255961"
+		for s in [-1,1]:
+			for j in 9:
+				piece(s*5.84,2.02,-3.36+j*.84,.075,3.39,.79,accent if j%3==0 else "f2dfbb")
+			for y in [.52,3.48]: piece(s*5.76,y,0,.13,.068,7.67,"ffbe61")
 	if zone in ["studio","executive"]:
 		headquarters=preload("res://scripts/headquarters.gd").new()
 		headquarters.build(self)
@@ -427,6 +443,9 @@ func nearby():
 	return best
 
 func clear_at(p):
+	if city:
+		for npc in city.people:
+			if p.distance_squared_to(npc.position)<.27 and p.distance_squared_to(npc.position)<(game.hero.position-position).distance_squared_to(npc.position): return false
 	for rect in walls:
 		if rect.has_point(Vector2(p.x,p.z)): return false
 	return not actor or actor.position.distance_to(p)>.62

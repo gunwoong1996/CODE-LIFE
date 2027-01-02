@@ -66,7 +66,9 @@ func cash():
 	return model.balance(data,host.completed)
 
 func look():
+	host.rig.paint.set_shader_parameter("plaid",host.profile.get("plaid",true))
 	hair.visible=8 in data.active
+	host.dress(0 if hair.visible else host.profile.get("hair",0),0 if hair.visible else host.profile.get("gear",0))
 	host.rig.uniform(3 if 7 in data.active else host.profile.style)
 
 func open(start=0,shop_id=0):
@@ -242,7 +244,7 @@ func editor_view():
 	feedback.selection_enabled=true
 	explanation=row[7] if done else "예시 실행은 첫 번째 입력만 확인해요. 제출하면 세 줄을 모두 채점해요."
 	feedback.text=explanation
-	example_button=host.button(content,"예시 실행",340,563,183,submit.bind(true))
+	example_button=host.button(content,"예시 실행   F5",340,563,183,submit.bind(true))
 	submit_button=host.button(content,"제출하기     Ctrl + Enter",535,563,371,submit)
 	host.skin.decorate(submit_button,"primary")
 	update_warning()
@@ -419,7 +421,7 @@ func shops():
 		paragraph(item[3],36,y+42,611,45,16)
 		var label="계약하기" if i==9 else "구매하기"
 		if confirm==i: label="결제 확인"
-		if cash()<item[1]: label="잔액 부족"
+		if cash()<item[1]: label="%d원 부족" % (item[1]-cash())
 		if i in data.owned: label="보유 중"
 		var b=host.button(content,label,680,y+18,214,purchase.bind(i))
 		b.disabled=i in data.owned or cash()<item[1]
@@ -476,8 +478,9 @@ func closet():
 		var x=32+int(i/5.0)*449
 		var y=134+(i%5)*98
 		var on=i in data.active
-		text_at(Model.GOODS[i][0],x,y,280,18,"8ae3c8" if on else "dae7ee")
+		text_at(("✓  " if on else "")+Model.GOODS[i][0],x,y,280,18,"8ae3c8" if on else "dae7ee")
 		var b=host.button(content,("해제" if on else "적용") if i in data.owned else "상점",x+291,y,122,equip.bind(i) if i in data.owned else visit.bind(Model.GOODS[i][2]))
+		if on: host.skin.decorate(b,"selected")
 		if i==9 and i in data.owned: b.text="복귀" if on else "이사"
 		if on and i in [1,3]:
 			var spots=["왼쪽","가운데","오른쪽"] if i==1 else ["창가","출입문 옆"]
@@ -543,6 +546,7 @@ func handle(event):
 		if event.keycode==KEY_ESCAPE:
 			if work_id>=0: switch_tab(back_page())
 			else: close()
+		elif work_id>=0 and event.keycode==KEY_F5: submit(true)
 		elif work_id>=0 and event.ctrl_pressed and event.keycode in [KEY_ENTER,KEY_KP_ENTER]: submit()
 		else: return
 		host.get_viewport().set_input_as_handled()

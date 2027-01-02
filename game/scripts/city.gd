@@ -45,6 +45,9 @@ func build(r):
 	r.piece(0,-.025,0,74,.042,7,"42576a")
 	for i in range(-15,16): r.piece(i*2,0,0,1,.01,.09,"f8db89")
 	for s in [-1,1]:
+		for j in 31:
+			r.piece(j*2-30,.002,s*4.17,1.97,.042,1.06,"e9d4b3" if j%2 else "f4e3c5")
+			r.piece(j*2-30,.002,s*3.18,1.94,.016,.054,"fff0ce")
 		r.piece(0,0,s*3.57,62,.075,.16,"fff1cf")
 		r.piece(0,.002,s*13,7,.015,18,"edd9bf")
 		for i in 7: r.piece(s*6,.01,i-3,2.8,.01,.48,"fff1cf")
@@ -114,6 +117,10 @@ func building(x,z,floors,kind,caption):
 			r.piece(x+col,y,face+front*.15,.075,1.8,.08,trim)
 		r.piece(x,2.81+i*2.9,face,7.14,.17,.65,trim)
 		if kind==0 and i>0:
+			var bx=x+2.28*(1 if (i+int(x))%2==0 else -1)
+			r.piece(bx,i*2.9+.37,face+front*.47,1.65,.39,.49,"c87452")
+			for j in 5:
+				r.piece(bx+j*.32-.64,i*2.9+.68,face+front*.44,.41,.31,.4,["327667","71a357","ff996e"][j%3],"ball")
 			r.piece(x,i*2.9+.76,face+front*.5,6.7,.14,.11,trim)
 			for k in range(-6,7): r.piece(x+k*.55,i*2.9+.38,face+front*.5,.055,.76,.08,trim)
 	if kind==1:
@@ -131,6 +138,15 @@ func park():
 	var r=room
 	r.piece(-17,.01,-15,24,.04,12,"86b379")
 	r.piece(-17,.04,-15,13,.05,6,"529eb3")
+	for j in (12 if low else 42):
+		var x=-23.+fposmod(j*3.71,12.)
+		var z=-15.+sin(j*2.6)*2.8
+		r.piece(x,.07,z,.19+.68*abs(sin(j)),.009,.044,"a2e3d4")
+		for s in [-1,1]:
+			r.piece(x,.11,-15+s*(3.25+abs(sin(j*1.7))),.087,.25,.09,"619249","box",Basis(Vector3.BACK,s*.41))
+		if j%4==0:
+			r.piece(x,.086,z,.47,.039,.41,"49946b","ball")
+			r.piece(x,.144,z,.18,.15,.16,"ffe3ce","ball")
 	r.solid(-17,-15,13,6)
 	for i in 9:
 		r.piece(-22+i*1.2,.076,-15+sin(i*2.7)*2,.88,.01,.08,"c4eff0")
@@ -232,7 +248,7 @@ func advance(dt):
 		var u=clock*.085+i*1.3
 		a.position=Vector3(26*sin(u),0,([8.2,-8.1,9.35][i-3]))
 		a.rotation.y=-sign(cos(u))*PI*.5
-		a.walk(dt,abs(cos(u)),false,clock)
+		if a.position.distance_squared_to(p)<(144 if low else 484): a.walk(dt,abs(cos(u)),false,clock)
 	if map:
 		map.queue_redraw()
 		var d=POINTS[target]-p
@@ -295,6 +311,8 @@ func draw_map():
 	var p=dot(room.game.hero.position-room.position)
 	map.draw_dashed_line(p,dot(POINTS[target]),Color("ffdf80"),2.,4.)
 	for i in 6: map.draw_circle(dot(POINTS[i]),5. if i==target else 3.,Color("ffd452" if i==target else "c5e2e3"))
+	map.draw_arc(dot(POINTS[target]),8.,0.,TAU,24,Color("ffe5a4"),2.,true)
+	map.draw_circle(p,7.,Color("12384a"))
 	map.draw_circle(p,5.,Color.WHITE)
 	map.draw_line(p,p+Vector2.UP.rotated(-room.angle)*12,Color.WHITE,3.)
 

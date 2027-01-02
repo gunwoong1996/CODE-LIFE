@@ -183,7 +183,8 @@ func rotate_joint(label,x,y=0.,z=0.):
 
 func walk(dt,moving,run,tick):
 	stride=lerpf(stride,moving,1.-exp(-11.*dt))
-	sprint=move_toward(sprint,1. if run and moving>0. else 0.,dt*4.3)
+	sprint=lerpf(sprint,1. if run and moving>0. else 0.,1.-exp(-13.*dt))
+	if sprint<.001: sprint=0.
 	phase=fmod(phase+dt*lerpf(8.9,12.6,sprint)*stride,TAU)
 	var step=sin(phase)*stride
 	var idle=sin(tick*2.3)*(1.-stride)
@@ -208,16 +209,19 @@ func walk(dt,moving,run,tick):
 
 func typing(t):
 	for side in [-1,1]:
-		var tap=sin(t*18.+side*1.35)
+		var tap=sin(t*18.+side*1.35)*(.65+.35*cos(t*4.+side))
 		rotate_joint("arm"+str(side+1),.66+.04*tap,0,side*.16)
 		rotate_joint("elbow"+str(side+1),.92-.12*tap)
+	rotate_joint("spine",-.14+.015*sin(t*2.))
+	set_bone_pose_scale(ids.blink,Vector3(1,maxf(.07,smoothstep(.01,.09,abs(fmod(t,3.3)-1.))),1))
 	rotate_joint("head",.12+.055*sin(t*5.),.08*sin(t*3.))
 
 func chat(t):
 	walk(.04,0.,false,t)
 	var beat=.5+.5*sin(t*3.7)
 	rotate_joint("head",.09*beat,.1*sin(t*1.6))
-	rotate_joint("arm2",.28*beat,0,.28)
+	rotate_joint("arm2",.28*beat,0,.28+.39*beat)
+	rotate_joint("spine",-.04-.085*beat,.12*beat)
 	rotate_joint("elbow2",.62+.65*beat)
 
 func uniform(index):
@@ -227,6 +231,7 @@ func uniform(index):
 func sit(t):
 	stride=0.
 	sprint=0.
+	t=smoothstep(0.,1.,t)
 	var lean=sin(t*PI)
 	set_bone_pose_position(ids.hips,Vector3(0,.824-.25*t,-.09*lean))
 	rotate_joint("hips",0.)

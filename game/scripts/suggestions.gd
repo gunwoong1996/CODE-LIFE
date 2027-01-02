@@ -6,7 +6,7 @@ const KEYWORDS="if elif else for in while break continue def return class import
 const METHODS="append extend insert remove pop clear copy count index reverse sort items keys values get update add union intersection difference split strip replace join upper lower startswith endswith find"
 const MATH="sqrt ceil floor gcd factorial sin cos tan log exp radians degrees"
 const INITIALS="ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ"
-const ALIASES={"print":"출력","len":"길이","sum":"합계","range":"범위","sorted":"정렬","max":"최댓값","min":"최솟값","append":"추가","split":"분리"}
+const ALIASES={"print":"출력","len":"길이","sum":"합계","range":"범위","sorted":"정렬","max":"최댓값","min":"최솟값","append":"추가","split":"분리","replace":"바꾸기","strip":"공백제거","int":"정수","str":"문자열","list":"리스트","dict":"딕셔너리"}
 const VISIBLE_ROWS=5
 var editor
 var enabled=true
@@ -88,6 +88,7 @@ func names(lines):
 func matches(name_text):
 	var part=prefix.to_lower()
 	if name_text.to_lower().begins_with(part): return true
+	if part!="" and ALIASES.get(name_text,"").begins_with(part): return true
 	if part=="" or not part[0] in INITIALS: return false
 	return initials(name_text).begins_with(part) or initials(ALIASES.get(name_text,"")).begins_with(part)
 
@@ -197,6 +198,9 @@ func handle(event):
 		hide()
 		return false
 	match event.keycode:
+		KEY_PAGEUP,KEY_PAGEDOWN:
+			selected=clampi(selected+(VISIBLE_ROWS if event.keycode==KEY_PAGEDOWN else -VISIBLE_ROWS),0,entries.size()-1)
+			draw_rows()
 		KEY_UP,KEY_DOWN:
 			selected=posmod(selected+(1 if event.keycode==KEY_DOWN else -1),entries.size())
 			draw_rows()

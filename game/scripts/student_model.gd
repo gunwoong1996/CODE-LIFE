@@ -42,7 +42,7 @@ func loft(color,rows,count=24,pleat=0.):
 			var radius=1.+pleat*cos(a*10.)*(1.-float(j)/(rows.size()-1))
 			var p=center+Vector3(row[3]*sin(a),0,-row[4]*cos(a))*radius
 			if bone=="head" or bone=="blink":
-				p=Vector3(0,1.382,0)+(p-Vector3(0,1.397,0))*.82
+				p=Vector3(0,1.382,0)+(p-Vector3(0,1.397,0))*Vector3(.85,.837,.84)
 			v.append(p)
 			c.append(tint)
 			var other=bone
@@ -116,7 +116,7 @@ func face():
 	bone="head"
 	oval(SKIN,0,1.478,-.116,.005,.008,.005)
 	oval("c58068",.001,1.474,-.121,.0024,.0013,.001)
-	line("a95549",[Vector3(-.019,1.451,-.11),Vector3(-.007,1.448,-.112),Vector3(.008,1.448,-.112),Vector3(.019,1.452,-.11)],.00145)
+	line("a95549",[Vector3(-.019,1.455,-.11),Vector3(-.007,1.448,-.112),Vector3(.008,1.448,-.112),Vector3(.019,1.456,-.11)],.00145)
 	detail=false
 
 func hair():

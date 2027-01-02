@@ -4,7 +4,7 @@ var hero = Node3D.new()
 var body = Node3D.new()
 var camera = Camera3D.new()
 
-const VERSION="v0.18.9"
+const VERSION="v0.21.9"
 var coach=preload("res://scripts/coach.gd").new()
 var tryout=preload("res://scripts/tryout.gd").new()
 var town=preload("res://scripts/town.gd").new()
@@ -168,12 +168,12 @@ func opening():
 	face.font_weight=700
 	logo.add_theme_font_override("font",face)
 	logo.modulate=Color("fff6df")
-	words(welcome,"나의 첫 코딩 캠퍼스",81,280,490,26)
+	words(welcome,"Python으로 시작하는 캠퍼스 생활",81,280,490,26)
 	banner=words(welcome,"",82,361,505,18)
 	banner.modulate=Color("b5efe2")
 	welcome_bar=skin.bar(welcome,82,402,356,5)
 	refresh_banner()
-	var main=button(welcome,"실습 시작     ·     Tab",80,418,360,begin.bind(true))
+	var main=button(welcome,"이어서 실습     ·     Tab" if completed else "첫 실습 시작     ·     Tab",80,418,360,begin.bind(true))
 	main.size.y=62
 	main.get_child(-1).position=Vector2(41,31)
 	main.get_child(-1).scale=Vector2.ONE*1.35
@@ -402,6 +402,10 @@ func campus():
 			block(x,.31,z,.10,.065,.1,"ffa527","ball")
 		for z in [-5,4]:
 			block(side*3,1.3,z,0.105,2.6,0.105,"264957","pole")
+			for y in [.23,2.32,2.99]:
+				block(side*3,y,z,.24,.105,.24,"ffbe61","pole")
+			for dx in [-.17,.17]:
+				block(side*3+dx,2.68,z,.036,.61,.42,"254955")
 			block(side*3,2.68,z,0.39,0.58,0.39,"ffe49a")
 			block(side*3,3.1,z,0.72,0.4,0.72,"254955","cone")
 			obstacles.append(Vector3(side*3,0,z))
@@ -412,6 +416,11 @@ func campus():
 		block(side*2.52,1.54,10.54,.68,3.08,.68,"fff0ce")
 		block(side*2.52,3.1,10.54,.87,.2,.87,"255961")
 		block(side*2.52,3.49,10.54,.53,.53,.53,"ffbe61","ball")
+		for j in 10:
+			block(side*(3.28+j*.78),.47,10.54,.57,.63,.34,"fff0ce")
+			block(side*(3.28+j*.78),.47,10.54,.43,.49,.36,"255961")
+		for y in [.18,2.68,2.86]:
+			block(side*2.52,y,10.54,.77,.09,.77,"255961")
 		block(side*6.87,.48,10.54,8.08,.96,.31,"cf9361")
 		block(side*6.87,1.01,10.54,8.13,.13,.46,"fff0ce")
 	# Academy facade and clock
@@ -429,6 +438,14 @@ func campus():
 	block(0,8.32,-9.9,4.65,0.32,4.4,"fff1cc")
 	block(0,10,-9.9,6.6,3.5,6.6,"286477","cone").mesh.radial_segments=4
 	get_child(-1).rotation.y=PI/4
+	for i in 12:
+		var a=i*TAU/12
+		block(.87*sin(a),6.68+.87*cos(a),-7.68,.058,.148,.045,"275364").rotation.z=-a
+	for side in [-1,1]:
+		for floor_y in [1.55,4.]:
+			for j in 3:
+				var col=side*(3+j*2.)
+				block(col,floor_y-.89,-8.21,1.51,.12,.45,"fff0ce")
 	block(0,6.68,-7.9,2.26,2.26,0.22,"275364","ball")
 	block(0,6.68,-7.81,2,2,0.22,"fff1cc","ball")
 	block(0,7,-7.68,0.075,0.7,0.08,"22364a")
@@ -460,6 +477,33 @@ func student():
 	body.add_child(rig)
 	rig.bind_student(null)
 	rig.lighting(sun)
+
+var headwear
+var outfit=Vector2i(-1,-1)
+
+func dress(hair,gear):
+	if outfit==Vector2i(hair,gear): return
+	outfit=Vector2i(hair,gear)
+	if headwear: headwear.free()
+	headwear=BoneAttachment3D.new()
+	rig.add_child(headwear)
+	headwear.bone_name="head"
+	if hair==1:
+		part(headwear,Vector3(0,.096,.103),Vector3(.103,.1,.106),"f4c366","ball")
+		part(headwear,Vector3(0,.069,.096),Vector3(.108,.024,.098),"255961","pole")
+	elif hair==2:
+		for side in [-1,1]:
+			part(headwear,Vector3(side*.087,-.055,.081),Vector3(.077,.19,.093),"f4c366","ball").rotation.z=side*.24
+			part(headwear,Vector3(side*.082,-.006,.081),Vector3(.084,.022,.092),"be4852","pole")
+	if gear==1:
+		for side in [-1,1]:
+			part(headwear,Vector3(side*.11,-.034,-.002),Vector3(.044,.095,.085),"214454","ball")
+			part(headwear,Vector3(side*.129,-.034,-.002),Vector3(.014,.061,.058),"ffc066","ball")
+			part(headwear,Vector3(side*.107,.045,0),Vector3(.017,.15,.03),"214454").rotation.z=side*.17
+		part(headwear,Vector3(0,.126,0),Vector3(.2,.015,.029),"214454")
+	elif gear==2:
+		part(headwear,Vector3(0,.105,.007),Vector3(.25,.157,.262),"255961","ball")
+		part(headwear,Vector3(0,.067,-.088),Vector3(.249,.019,.185),"ffbe61","ball")
 
 func animate(dt,moving,run):
 	rig.walk(dt,moving,run,tick)
@@ -580,9 +624,15 @@ func _input(event):
 	if event is InputEventKey and event.pressed and not event.echo:
 		if lesson.visible:
 			if event.keycode==KEY_ESCAPE and not editor.has_ime_text(): toggle()
-			elif event.ctrl_pressed and event.keycode==KEY_ENTER:
+			elif event.keycode==KEY_F5 and not event.echo:
+				get_viewport().set_input_as_handled()
+				submit(false)
+			elif event.ctrl_pressed and event.keycode in [KEY_ENTER,KEY_KP_ENTER]:
 				get_viewport().set_input_as_handled()
 				submit()
+		elif event.keycode==KEY_B:
+			town.open()
+			get_viewport().set_input_as_handled()
 		elif event.keycode==KEY_M:
 			get_viewport().set_input_as_handled()
 			life.open("city")
@@ -645,6 +695,9 @@ func _process(dt):
 	if dir.length()>0:
 		hero.rotation.y=lerp_angle(hero.rotation.y,atan2(-dir.x,-dir.z),min(1,dt*13))
 		var p=hero.position+dir*min(dt,0.05)*lerpf(3.5,6.,rig.sprint)
+		for npc in town.contacts.actors:
+			if p.distance_squared_to(npc.position)<.27 and p.distance_squared_to(npc.position)<hero.position.distance_squared_to(npc.position):
+				p=npc.position+(p-npc.position).normalized()*.52
 		for o in obstacles:
 			if p.distance_to(o)<0.61: p=o+(p-o).normalized()*0.61
 		if hero.position.x>10.: p.z=clampf(p.z,-1.19,4.8)
@@ -676,7 +729,7 @@ func ui(parent,node,x,y,w,h,sz=18):
 func panel(parent,x,y,w,h):
 	var n=ui(parent,Panel.new(),x,y,w,h)
 	var style=StyleBoxFlat.new()
-	style.bg_color=Color("102536f5")
+	style.bg_color=Color("10293af9")
 	style.shadow_color=Color("0717224a")
 	style.shadow_size=5
 	style.set_corner_radius_all(14)
@@ -901,7 +954,9 @@ func index_ok(n,maximum):
 
 func read_profile(value):
 	if value is Dictionary and value.get("student") is String and value.student.length()<=12 and not value.student.contains("\n") and not value.student.contains("\r") and index_ok(value.get("style"),2):
-		return {"student":value.student.strip_edges(),"style":int(value.style)}
+		if not value.get("plaid",true) is bool: return {}
+		if not index_ok(value.get("hair",0),2) or not index_ok(value.get("gear",0),2): return {}
+		return {"student":value.student.strip_edges(),"style":int(value.style),"plaid":value.get("plaid",true),"hair":int(value.get("hair",0)),"gear":int(value.get("gear",0))}
 	return {}
 
 func unpack(data):
@@ -1243,7 +1298,7 @@ func interface():
 	goal=words(card,"",21,49,280,17)
 	hud_bar=skin.bar(card,21,87,276)
 	skin.decorate(button(hud,"실습   Tab",1056,23,200,toggle),"primary")
-	skin.decorate(button(hud,"생활",354,80,150,town.open),"primary")
+	skin.decorate(button(hud,"생활   B",354,80,150,town.open),"primary")
 	button(hud,"사람들",843,80,150,town.open.bind(17))
 	button(hud,"도심   M",680,80,150,life.open.bind("city"))
 	button(hud,"커리어",517,80,150,town.open.bind(6))
@@ -1310,7 +1365,7 @@ func interface():
 	add_child(coach)
 	coach.setup(self)
 	button(bg,"학습 도구",574,594,172,coach.open)
-	run_button=button(bg,"실행",760,594,132,func(): submit(false))
+	run_button=button(bg,"실행   F5",760,594,132,func(): submit(false))
 	send_button=button(bg,"제출    Ctrl + Enter",906,594,278,submit)
 	skin.decorate(send_button,"primary")
 	bg.add_child(suggestions)
@@ -1538,8 +1593,10 @@ func display_result(result,grade):
 			error_row=int(line)-1
 			editor.set_line_background_color(error_row,Color("b945485c"))
 			editor.set_caret_line(error_row)
+			editor.set_caret_column(editor.get_line(error_row).length()-editor.get_line(error_row).lstrip(" \t").length())
+			editor.center_viewport_to_caret()
 			suggestions.hide()
-		result_state("실행 오류","ffad9b")
+		result_state(("오류  ·  %d행" % (error_row+1)) if error_row>=0 else "실행 오류","ffad9b")
 		output.text=result.error
 		if grade and coach.guided and not is_exam() and attempts.get(stage,0)>=2: output.text+="\n접근 방법  ·  "+tasks[stage][3]
 		return
@@ -1585,7 +1642,7 @@ func capture_test(name):
 func verify_suggestions():
 	var original=editor.text
 	var ok=true
-	for pair in [["pr","print()"],["score = 7\nprint(sc","score = 7\nprint(score"],["점수 = 9\nㅈㅅ","점수 = 9\n점수"],["ㅊㄹ","print()"],["def total(n):\n    return n\ntot","def total(n):\n    return n\ntotal()"],["items.ap","items.append()"],["math.sq","math.sqrt()"]]:
+	for pair in [["pr","print()"],["score = 7\nprint(sc","score = 7\nprint(score"],["점수 = 9\nㅈㅅ","점수 = 9\n점수"],["ㅊㄹ","print()"],["출력","print()"],["items.바꾸기","items.replace()"],["def total(n):\n    return n\ntot","def total(n):\n    return n\ntotal()"],["items.ap","items.append()"],["math.sq","math.sqrt()"]]:
 		editor.text=pair[0]
 		editor.set_caret_line(editor.get_line_count()-1)
 		editor.set_caret_column(editor.get_line(editor.get_caret_line()).length())
@@ -1653,6 +1710,14 @@ func verify():
 	await get_tree().create_timer(0.35).timeout
 	capture_test("title5.png")
 	print("WINDOW ",get_window().size)
+	for width in preferences.WIDTHS:
+		var bounds=Rect2(Vector2.ZERO,Vector2(width,width*9./16.))
+		for layer in [welcome,hud]:
+			for widget in layer.get_children():
+				if widget is Button:
+					var rect=widget.get_rect()
+					if not bounds.encloses(Rect2(rect.position*width/1280.,rect.size*width/1280.)):
+						push_error("Button outside viewport: "+widget.text)
 	var tab=InputEventKey.new()
 	tab.keycode=KEY_TAB
 	tab.pressed=true
@@ -1870,7 +1935,11 @@ func verify_life():
 	ok=ok and model_ok
 	life.name_box.text="테스트"
 	life.choose(2)
+	life.cycle_style(1)
+	life.cycle_style(2)
+	life.cycle_style(3)
 	life.register_student()
+	ok=ok and profile.get("hair")==1 and profile.get("gear")==1
 	ok=ok and life.page=="intro" and profile.style==2
 	var legacy=snapshot()
 	legacy.erase("profile")
@@ -1880,7 +1949,7 @@ func verify_life():
 	ok=ok and unpack(bad).is_empty()
 	profile={}
 	load_progress()
-	ok=ok and profile.student=="테스트" and profile.style==2
+	ok=ok and profile.student=="테스트" and profile.style==2 and outfit==Vector2i(1,1) and profile.get("plaid")==false
 	life.dismiss()
 	await get_tree().process_frame
 	ok=ok and not get_viewport().disable_3d and life.room.zone=="home"
@@ -2183,6 +2252,16 @@ func verify_life():
 	ok=ok and friends_ok
 	var extensions_ok=await verify_extensions()
 	ok=ok and extensions_ok
+	var legacy_style=read_profile({"student":"이전","style":1})
+	var dress_ok=legacy_style.get("hair")==0 and legacy_style.get("gear")==0
+	for i in 3:
+		dress(i,2-i)
+		dress_ok=dress_ok and headwear.bone_name=="head" and headwear.get_child_count()>0
+	legacy_style.gear=3
+	dress_ok=dress_ok and read_profile(legacy_style).is_empty()
+	town.look()
+	print("STYLE ",dress_ok)
+	ok=ok and dress_ok
 	var cache_ok=npc_meshes.size()==2
 	var count_before=0
 	for cycle in 3:
@@ -2535,7 +2614,10 @@ func style_editor(field):
 	surface.set_border_width_all(1)
 	surface.set_content_margin_all(13)
 	field.add_theme_stylebox_override("normal",surface)
-	field.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
+	var focus_ring=surface.duplicate()
+	focus_ring.draw_center=false
+	focus_ring.border_color=Color("59cbb7")
+	field.add_theme_stylebox_override("focus",focus_ring)
 	field.add_theme_constant_override("line_spacing",6)
 	field.caret_multiple=false
 	field.caret_move_on_right_click=false
