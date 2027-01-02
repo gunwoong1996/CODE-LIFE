@@ -1,6 +1,7 @@
 extends Node3D
 
 # Room coordinates are local. Keep the campus outside the indoor camera's far plane.
+const Art=preload("res://scripts/neighborhood.gd")
 const District=preload("res://scripts/district.gd")
 const WOOD="874633"
 const HONEY="c98248"
@@ -12,6 +13,7 @@ const FLOOR=80.
 var game
 var festival_sign
 var headquarters
+var venue
 var workplace
 var city
 var zone
@@ -66,7 +68,17 @@ func relative_motion(dir):
 var distance=1.
 
 var batches={}
-var tint_material=StandardMaterial3D.new()
+var finishes={}
+
+func finish(kind):
+	var style={"wood":1,"glass":2,"water":3,"reed":4}.get(kind,0)
+	if not finishes.has(style):
+		var mat=ShaderMaterial.new()
+		mat.shader=preload("res://shaders/neighborhood.gdshader")
+		mat.set_shader_parameter("surface_kind",style)
+		mat.set_shader_parameter("simple",game.preferences.values.quality<2)
+		finishes[style]=mat
+	return finishes[style]
 
 func piece(x,y,z,w,h,d,c,kind="box",rotation=Basis.IDENTITY):
 	# Window lights use the shared emissive material controlled by the time of day.
@@ -83,7 +95,7 @@ func flush_geometry():
 		batch.transform_format=MultiMesh.TRANSFORM_3D
 		batch.use_colors=true
 		match kind:
-			"box": batch.mesh=game.cube
+			"box","wood","glass","water","reed": batch.mesh=game.cube
 			"ball": batch.mesh=game.orb
 			_:
 				var pole=CylinderMesh.new()
@@ -98,7 +110,7 @@ func flush_geometry():
 			batch.set_instance_color(i,entries[i][1])
 		var group=MultiMeshInstance3D.new()
 		group.multimesh=batch
-		group.material_override=tint_material
+		group.material_override=finish(kind)
 		add_child(group)
 	batches.clear()
 
@@ -131,7 +143,7 @@ func portal(x,id,text):
 
 func casement(x):
 	piece(x,2.27,-3.8,2.62,2.82,.18,WOOD)
-	piece(x,2.27,-3.68,2.39,2.59,.08,["90daeb","67bdea","e68f74"][game.period])
+	piece(x,2.27,-3.68,2.39,2.59,.08,["90daeb","67bdea","e68f74"][game.period],"glass")
 	piece(x+.6,2.92-game.period*.28,-3.6,.54,.54,.04,"fff4bf","ball")
 	for i in 6:
 		piece(x-.94+i*.38,1.47,-3.58,.57,.76+.48*sin(i),.06,"57968b","ball")
@@ -167,7 +179,7 @@ func bookcase(x):
 	solid(x,-3.49,2,.9)
 
 func desk(x,z,pc):
-	piece(x,.81,z,2.12,.13,1.04,HONEY)
+	piece(x,.81,z,2.12,.13,1.04,HONEY,"wood")
 	piece(x,.79,z+.52,2.09,.042,.025,CREAM)
 	for i in 4:
 		piece(x+.78,.91+i*.052,z-.16,.38,.048,.44,["255961","fff0ce","b74736","ffbe61"][i])
@@ -205,9 +217,6 @@ func desk(x,z,pc):
 
 func build(owner_game,place):
 	game=owner_game
-	tint_material.vertex_color_use_as_albedo=true
-	tint_material.diffuse_mode=BaseMaterial3D.DIFFUSE_TOON
-	tint_material.specular_mode=BaseMaterial3D.SPECULAR_DISABLED
 	zone=place
 	position.y=FLOOR
 	saved_far=game.camera.far
@@ -231,6 +240,7 @@ func build(owner_game,place):
 		return
 	if zone=="street":
 		District.street(self)
+		Art.street(self)
 		item("city","도심으로 이동",0,7.9)
 		label("도심   /   공원 · 주택 · 기업",0,2.3,9.4,.007).billboard=BaseMaterial3D.BILLBOARD_ENABLED
 		flush_geometry()
@@ -248,7 +258,7 @@ func build(owner_game,place):
 		piece(x,3.89,-1,1.66,.056,.4,"ffefbf")
 	piece(0,-.18,0,12.4,.29,8.35,WOOD)
 	for j in 16:
-		piece(0,-.035,j*.5-3.75,12,.07,.492,["cc915f","d59961","e3ad74"][j%3])
+		piece(0,-.035,j*.5-3.75,12,.07,.492,["cc915f","d59961","e3ad74"][j%3],"wood")
 	var decor=game.town.data.active if zone=="home" else []
 	if 11 in decor:
 		warm.light_color=Color("ff9b54")
@@ -276,7 +286,10 @@ func build(owner_game,place):
 			for j in 9:
 				piece(s*5.84,2.02,-3.36+j*.84,.075,3.39,.79,accent if j%3==0 else "f2dfbb")
 			for y in [.52,3.48]: piece(s*5.76,y,0,.13,.068,7.67,"ffbe61")
-	if zone in ["studio","executive"]:
+	if zone.begins_with("venue"):
+		venue=preload("res://scripts/storefront.gd").new()
+		venue.build(self,int(zone.right(1)))
+	elif zone in ["studio","executive"]:
 		headquarters=preload("res://scripts/headquarters.gd").new()
 		headquarters.build(self)
 	elif zone=="home":
@@ -372,6 +385,7 @@ func build(owner_game,place):
 			if 2 in game.town.data.done: label("졸업 축하   "+game.profile.student,-.25,1.52,-3.43,.004)
 		for x in [-3.86,-.95,1.96]: desk(x,-.54,zone=="lab")
 		visitor(zone=="class")
+	Art.finish_room(self)
 	flush_geometry()
 	follow()
 
@@ -463,7 +477,9 @@ func move_by(delta):
 	for step in [Vector3(delta.x,0,0),Vector3(0,0,delta.z)]:
 		var next=(p+step).clamp(Vector3(-5.53,0,-3.27),Vector3(5.53,0,3.48))
 		if zone=="street": next=(p+step).clamp(Vector3(-4,0,-7.79),Vector3(4,0,8.08))
-		if city: next=(p+step).clamp(Vector3(-30,0,-21),Vector3(30,0,21))
+		if city:
+			next=(p+step).clamp(Vector3(-30,0,-21),Vector3(30,0,21))
+			next.y=.107 if abs(next.x+17.)<.93 and next.z>=-13.28 and next.z<=-10.64 else 0.
 		if zone=="lobby" and abs(next.x)<1.5: next.y=clamp((1.65-next.z)/.35,0.,12.)*.16
 		if clear_at(next): p=next
 	game.hero.position=position+p

@@ -104,6 +104,7 @@ func building(x,z,floors,kind,caption):
 	var front=-sign(z)
 	var h=floors*2.9
 	var trim=["ae503d","217665","305872"][kind]
+	if kind==1: trim=["2a536f","368161","ba5739"][int((x-9)/8.)]
 	var face=z+front*3.04
 	r.piece(x,h*.5,z,7,h,6,["f3c899","ffdfa4","aac8d1"][kind])
 	r.piece(x,h+.16,z,7.45,.32,6.36,trim)
@@ -112,7 +113,7 @@ func building(x,z,floors,kind,caption):
 		for col in [-2.28,0,2.28]:
 			var y=i*2.9+1.49
 			r.piece(x+col,y,face,1.84,1.98,.12,"fff2cc")
-			r.piece(x+col,y,face+front*.08,1.66,1.78,.1,"ffdb90" if (i+int(col))%3==1 else "376378")
+			r.piece(x+col,y,face+front*.08,1.66,1.78,.1,"ffdb90" if (i+int(col))%3==1 else "376378","glass")
 			r.piece(x+col,y,face+front*.15,.075,1.8,.08,trim)
 		r.piece(x,2.81+i*2.9,face,7.14,.17,.65,trim)
 		if kind==0 and i>0:
@@ -124,19 +125,21 @@ func building(x,z,floors,kind,caption):
 			for k in range(-6,7): r.piece(x+k*.55,i*2.9+.38,face+front*.5,.055,.76,.08,trim)
 	if kind==1:
 		for i in 14: r.piece(x+i*.5-3.25,2.68,face+front*.67,.5,.15,1.68,trim if i%2 else "fff7dd","box",Basis(Vector3.RIGHT,front*.24))
+	r.Art.facade(r,x,front,face,h,kind)
 	r.piece(x,1.12,face+front*.2,1.56,2.24,.2,"204454")
 	r.piece(x,3.42,face+front*.31,5.3,.95,.26,trim)
-	r.label(caption,x,3.42,face+front*.53,.008).billboard=BaseMaterial3D.BILLBOARD_ENABLED
+	r.label((caption+"  ✓" if kind==1 and 170+int((x-9)/8.) in r.game.town.data.training else caption),x,3.42,face+front*.53,.008).billboard=BaseMaterial3D.BILLBOARD_ENABLED
 	r.register_group(start,AABB(Vector3(x-3.75,0,z-4.4),Vector3(7.5,h+1.3,8.8)))
 	r.solid(x,z,7.1,6.65)
 	if kind==2: r.item("foyer"+str(int((x-9)/8.0)),caption+" 로비",x,z+4.4)
-	if kind==0: r.item("homes","집과 가구 보기",x,z-4.4)
-	if kind==1: r.item("orders","의뢰 보기",x,z-4.4)
+	if kind==0: r.item("venue"+str(3+int((-x-9)/8.)),caption+" 둘러보기",x,z-4.4)
+	if kind==1: r.item("venue"+str(int((x-9)/8.)),caption+" 입장",x,z-4.4)
 
 func park():
 	var r=room
 	r.piece(-17,.01,-15,24,.04,12,"86b379")
-	r.piece(-17,.04,-15,13,.05,6,"529eb3")
+	r.piece(-17,.04,-15,13,.05,6,"529eb3","water")
+	r.Art.park(r)
 	for j in (12 if low else 42):
 		var x=-23.+fposmod(j*3.71,12.)
 		var z=-15.+sin(j*2.6)*2.8
@@ -146,7 +149,11 @@ func park():
 		if j%4==0:
 			r.piece(x,.086,z,.47,.039,.41,"49946b","ball")
 			r.piece(x,.144,z,.18,.15,.16,"ffe3ce","ball")
-	r.solid(-17,-15,13,6)
+	# Leave the centre of the pier walkable while keeping the water blocked.
+	r.solid(-17,-15.7,13,4.6)
+	for side in [-1,1]:
+		r.solid(-17+side*3.69,-12.7,5.62,1.4)
+		r.solid(-17+side*.86,-12.1,.14,2.3)
 	for i in 9:
 		r.piece(-22+i*1.2,.076,-15+sin(i*2.7)*2,.88,.01,.08,"c4eff0")
 	for z in [-10,-20]: r.piece(-17,.05,z,24,.06,1.4,"f1d59e")
@@ -155,6 +162,11 @@ func park():
 		for z in [-11.6,-18.5]:
 			r.piece(x,1.55,z,.31,3.1,.31,"795244","pole")
 			r.solid(x,z,.42,.42)
+			for j in 5:
+				var a=j*TAU/5+x
+				var tilt=Basis(Quaternion(Vector3.UP,Vector3(cos(a),1.4,sin(a)).normalized()))
+				r.piece(x+.41*cos(a),2.62,z+.41*sin(a),.17,1.61,.17,"815539","pole",tilt)
+				r.piece(x+.22*cos(a),.15,z+.22*sin(a),.17,.63,.18,"795244","pole",tilt)
 			for j in 3:
 				leaves.append(r.game.part(self,Vector3(x+.68*cos(j*2.1),3.38+.48*j,z+.52*sin(j*2.1)),Vector3(2.5,2.18,2.55),LEAVES[season],"ball"))
 	for x in [-22,-12]:
@@ -209,6 +221,7 @@ func climate():
 	env.ambient_light_energy=.22 if night else .46
 	env.fog_light_color=g.sun.light_color
 	env.fog_density=.017 if overcast else .007
+	room.finish("glass").set_shader_parameter("sky_tone",Vector3(.24,.36,.56) if night else Vector3(1.,.71,.48) if slot==2 else Vector3.ONE)
 	for lamp in lamps: lamp.light_energy=1.7 if slot>=2 and not low else 0.
 	for a in people: a.lighting(g.sun)
 	g.rig.lighting(g.sun)
@@ -315,6 +328,13 @@ func draw_map():
 			var x=102+side*(20+j*21)
 			for y in [40,101]:
 				map.draw_rect(Rect2(x-7,y,14,11),Color("17364285"))
+	for i in 3:
+		for side in [-1,1]:
+			var door=dot(Vector3(side*(9+8*i),0,10.6))
+			map.draw_rect(Rect2(door-Vector2(2,2),Vector2(5,5)),Color("ffde93"))
+			if side==1:
+				var color=Color("79ffbd" if 170+i in room.game.town.data.training else "fff2ce")
+				map.draw_string(room.game.font,door+Vector2(-6,19),["책","꽃","빵"][i],HORIZONTAL_ALIGNMENT_LEFT,19,12,color)
 	map.draw_line(Vector2(0,70),Vector2(204,70),Color("7898a6"),16.)
 	map.draw_line(Vector2(102,8),Vector2(102,135),Color("c5b393"),10.)
 	for i in 10:

@@ -39,6 +39,7 @@ func fresh():
 	return {"contacts":Contacts.fresh(),"studio":Studio.fresh(),"career":Career.fresh(),"club":false,"done":[],"training":[],"owned":[],"active":[],"drafts":drafts,"frame":0,"table":0}
 
 func training_pay(i):
+	if i>=170: return 12000
 	if i>=20: return 400
 	return 12000 if i in [3,4,5,6,19] else 3000
 
@@ -72,7 +73,7 @@ func parse(raw,host,completed):
 	var training=raw.get("training",[])
 	if not training is Array: return {}
 	for i in training:
-		if not host.index_ok(i,169) or int(i) in d.training: return {}
+		if not host.index_ok(i,172) or int(i) in d.training: return {}
 		d.training.append(int(i))
 	d.contacts=Contacts.parse(raw.get("contacts",Contacts.fresh()),host)
 	if d.contacts.is_empty(): return {}

@@ -27,7 +27,14 @@ func load_bank():
 	var data=JSON.parse_string(FileAccess.get_file_as_string("res://course/extension.txt"))
 	PROJECTS.append_array(data[0])
 	PROJECTS.append_array(data[1])
+	PROJECTS.append_array(preload("res://scripts/storefront.gd").TASKS)
 	levels=data[2]
+
+func commission(index):
+	open()
+	if not visible: return
+	task=170+index
+	show_tab(4)
 
 func difficulty(index):
 	load_bank()
@@ -86,10 +93,11 @@ func use_variant(report):
 
 func show_prompt():
 	var p=PROJECTS[task]
-	var title=p[0] if page==2 else g.levels[drill]+" · "+p[0]
+	var title=p[0] if page!=3 else g.levels[drill]+" · "+p[0]
 	var count=20 if page==2 else 6
 	var index=task if page==2 else (task-PRACTICE_START)%6
 	tag.text="%s    ·    %d / %d    %s" % [title,index+1,count,"✓ 통과" if task in g.town.data.training else ""]
+	if page==4: tag.text=title+("   ·   완료한 의뢰" if task in g.town.data.training else "   ·   보상 12,000원")
 	text_box.text=p[1]+"\n\n자동 입력 · 직접 쓰지 마세요\n"+current[0][0]+"\n기대 출력   "+current[0][1]+"\n\n세 입력으로 검사합니다. 첫 통과 보상은 저장되며 초안은 이번 실행 동안 유지됩니다."
 var guided=false
 var recommendation=-1
@@ -209,8 +217,11 @@ func show_tab(i):
 			for row in PROJECTS.slice(0,PRACTICE_START): pick.add_item(row[0])
 			pick.selected=task
 			pick.item_selected.connect(func(idx): change_project(idx-task))
-		g.button(body,"이전 과제",24,457,184,change_project.bind(-1))
-		g.button(body,"다음 과제",222,457,184,change_project.bind(1))
+		if i==4:
+			g.button(body,"매장으로 돌아가기",24,457,380,close)
+		else:
+			g.button(body,"이전 과제",24,457,184,change_project.bind(-1))
+			g.button(body,"다음 과제",222,457,184,change_project.bind(1))
 		g.button(body,"세 입력 검사",420,457,209,check)
 		g.button(body,"풀이 보기",646,457,182,solution)
 		g.button(body,"입력 변형",842,457,245,variant)
@@ -283,6 +294,7 @@ func _process(_dt):
 				g.town.data.training.erase(task)
 				bonus=-1
 			g.town.sync()
+			if page==4 and g.life.room and g.life.room.venue: g.life.room.venue.update_sign()
 		tag.text=PROJECTS[task][0]+"   ·   %d / 3 일치" % report.matches
 		if bonus>0: tag.text+="   +%d원" % bonus
 		elif bonus<0: tag.text+="   저장 실패 · 재시도해 주세요"

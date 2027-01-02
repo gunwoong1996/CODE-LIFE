@@ -107,8 +107,15 @@ func study():
 	leave()
 	host.toggle()
 
+var street_return={}
+var offer=false
+var dialog_action
+
 func open(place):
 	var origin=page
+	if origin=="city" and place.begins_with("venue"):
+		street_return={"clock":room.city.clock,"season":room.city.season,"target":room.city.target,"angle":room.angle,"distance":room.distance,"elevation":room.elevation}
+	offer=false
 	if visible: leave()
 	page=place
 	host.hud.hide()
@@ -122,7 +129,19 @@ func open(place):
 	room=preload("res://scripts/interior.gd").new()
 	host.add_child(room)
 	room.build(host,"home" if page=="intro" else page)
-	if origin=="hall" and place=="lobby":
+	if origin.begins_with("venue") and place=="city":
+		var id=int(origin.right(1))
+		host.hero.position=room.position+Vector3((9+8*(id%3))*(1 if id<3 else -1),0,10.45)
+		if street_return:
+			room.angle=street_return.angle
+			room.distance=street_return.distance
+			room.elevation=street_return.elevation
+			room.city.clock=street_return.clock
+			room.city.season=street_return.season
+			room.city.slot=-1
+			room.city.target=street_return.target
+			room.city.advance(0.)
+	elif origin=="hall" and place=="lobby":
 		host.hero.position=room.position+Vector3(0,1.92,-2.81)
 		host.hero.rotation.y=PI
 	elif origin=="city" and place=="street":
@@ -136,6 +155,7 @@ func open(place):
 	room.follow()
 	var names={"city":"도심","office":"회사 사무실","street":"대학가 거리","lobby":"공학관 1층 로비","home":"자취방","hall":"공학관 2층 복도","class":"강의실","lab":"컴퓨터 실습실"}
 	if room.headquarters: names[room.zone]="대표실" if place=="executive" else "나의 회사"
+	if room.venue: names[room.zone]=room.venue.NAMES[room.venue.id]
 	if room.workplace: names[room.zone]=room.workplace.title
 	if room.zone=="home" and 9 in host.town.data.active: names.home="바다 전망 스튜디오"
 	var tag=host.panel(self,26,24,342,101)
@@ -143,7 +163,8 @@ func open(place):
 	var clock_label=host.words(tag,names[room.zone]+"    /    "+["아침","오후","저녁"][host.period],18,8,306,20)
 	clock_label.modulate=Color("ffdf94")
 	host.words(tag,"%d일차   ·   %s   /   실습 %d of 6" % [host.chapter()+1,host.levels[host.chapter()],host.passed(host.chapter())],18,43,302,16)
-	host.button(self,"광장으로   Esc",1052,26,200,host.travel.bind(leave))
+	if room.venue: host.button(self,"도심으로   Esc",1052,26,200,host.travel.bind(open.bind("city")))
+	else: host.button(self,"광장으로   Esc",1052,26,200,host.travel.bind(leave))
 	prompt=host.button(self,"WASD 이동     ·     Tab 실습",381,639,518,interact)
 	if room.city: room.city.hud(self,clock_label)
 	if place=="street": host.local_map(self,94)
@@ -158,7 +179,7 @@ func open(place):
 	dialog.size.y=91
 	dialog.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	dialog.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	host.button(popup,"닫기    F",865,12,160,dismiss)
+	dialog_action=host.button(popup,"닫기    F",865,12,160,interact)
 	replies.append(host.button(popup,"축제 준비    1",32,184,218,answer.bind(0)))
 	replies.append(host.button(popup,"수업 이야기    2",261,184,225,answer.bind(1)))
 	replies.append(host.button(popup,"다시 듣기    3",497,184,218,answer.bind(2)))
@@ -184,6 +205,7 @@ func resume():
 	room.follow()
 
 func show_message(title,text):
+	dialog_action.text="의뢰 열기   F" if offer else "닫기    F"
 	portrait.kind="letter"
 	portrait.queue_redraw()
 	for reply in replies:
@@ -254,6 +276,8 @@ func answer(index):
 		dialog.text=(TIPS if page=="class" else CHATS)[unit]
 
 func dismiss():
+	offer=false
+	dialog_action.text="닫기    F"
 	popup.hide()
 	prompt.show()
 
@@ -262,7 +286,9 @@ func interact():
 	if room.headquarters and room.headquarters.investor.visible: return
 	if room.workplace and room.workplace.panel.visible: return
 	if popup.visible:
+		var accepted=offer
 		dismiss()
+		if accepted: host.coach.commission(room.venue.id)
 		return
 	var action=room.nearby()
 	if action.is_empty(): return
@@ -270,7 +296,13 @@ func interact():
 		"contact3","contact4","contact5": host.town.contacts.meet(host.town,int(action[0].right(1)))
 		"staff0","staff1","staff2","investor": room.headquarters.interact(action[0])
 		"jobs": host.town.open(7)
-		"orders": host.town.open(0)
+		"commission":
+			var shop=room.venue
+			offer=true
+			show_message(shop.KEEPERS[shop.id],shop.NOTES[shop.id]+"\nF   "+("의뢰 복습" if shop.FIRST+shop.id in host.town.data.training else "의뢰 시작   ·   12,000원")+"      Esc   나중에")
+		"browse":
+			var shop=room.venue
+			show_message(shop.STOCK[shop.id],["예약 도서는 중복 없이 코드 순으로 정리해요.","꽃 세 송이가 한 다발이에요. 남는 꽃은 다음 주문에 써요.","한 종류당 두 개까지 팔고 나머지는 기부해요."][shop.id])
 		"homes": host.town.open(1,4)
 		"store0","store1","store2","store3","store4":
 			host.travel(open.bind("shop"+action[0].right(1)))
@@ -340,6 +372,7 @@ func handle(event):
 		study()
 	elif event.keycode==KEY_ESCAPE:
 		if room and popup.visible: dismiss()
+		elif room and room.venue: host.travel(open.bind("city"))
 		elif room: host.travel(leave)
 		else: leave()
 	elif room and room.zone in ["street","city"] and event.keycode==KEY_Q:

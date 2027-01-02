@@ -4,7 +4,7 @@ var hero = Node3D.new()
 var body = Node3D.new()
 var camera = Camera3D.new()
 
-const VERSION="v0.24.9"
+const VERSION="v0.24.10"
 var coach=preload("res://scripts/coach.gd").new()
 var tryout=preload("res://scripts/tryout.gd").new()
 var town=preload("res://scripts/town.gd").new()
@@ -2375,6 +2375,9 @@ func verify_life():
 	ok=ok and town_ok
 	var career_ok=await preload("res://scripts/career_checks.gd").new().run(self)
 	ok=ok and career_ok
+	var spaces_ok=await verify_spaces()
+	print("VENUES ",spaces_ok)
+	ok=ok and spaces_ok
 	var city_ok=await verify_city()
 	print("CITY ",city_ok)
 	ok=ok and city_ok
@@ -2517,7 +2520,7 @@ func verify_extensions():
 		valid=valid and "3 / 3" in coach.tag.text
 		coach.change_project(1)
 	coach.focus_unit()
-	valid=valid and coach.PROJECTS.size()==170 and coach.levels.size()==175 and coach.current.size()==3
+	valid=valid and coach.PROJECTS.size()==173 and coach.levels.size()==175 and coach.current.size()==3
 	coach.variant()
 	while coach.worker.is_started(): await get_tree().process_frame
 	valid=valid and coach.generating=="" and coach.current.size()==3
@@ -2592,6 +2595,67 @@ func verify_extensions():
 	print("HQ ",valid)
 	return valid
 
+func verify_spaces():
+	var saved=town.data.duplicate(true)
+	var start=town.cash()
+	var valid=true
+	life.open("city")
+	life.room.city.skip(true)
+	var season=life.room.city.season
+	for i in 6:
+		var x=(9+8*(i%3))*(1 if i<3 else -1)
+		hero.position=life.room.position+Vector3(x,0,10.6)
+		life.interact()
+		if not life.room.venue or life.room.venue.id!=i:
+			print("BAD ENTRANCE ",i)
+			life.leave()
+			return false
+		var r=life.room
+		valid=valid and r.clear_at(Vector3(0,0,2.64)) and not town.visible
+		for action in r.actions:
+			valid=valid and r.clear_at(action[2])
+		if i<3:
+			hero.position=r.position+Vector3(-3.18,0,1.4)
+			life.interact()
+			valid=valid and life.popup.visible
+			life.dismiss()
+			hero.position=r.position+Vector3(0,0,-.33)
+			life.interact()
+			valid=valid and life.offer
+			life.interact()
+			valid=valid and coach.visible and coach.task==170+i
+			coach.code.text="print(-1)"
+			coach.check()
+			while coach.worker.is_started(): await get_tree().process_frame
+			valid=valid and not r.venue.parcel.visible and town.cash()==start+i*12000
+			coach.code.text=coach.PROJECTS[170+i][4]
+			for attempt in 2:
+				coach.check()
+				while coach.worker.is_started(): await get_tree().process_frame
+				valid=valid and town.cash()==start+12000*(i+1) and r.venue.display.visible
+			coach.close()
+			valid=valid and not unpack(JSON.parse_string(JSON.stringify(snapshot()))).is_empty()
+		else:
+			hero.position=r.position+Vector3(0,0,-.38)
+			life.interact()
+			valid=valid and town.visible and town.store==4
+			town.close()
+		hero.position=r.position+Vector3(4.48,0,-3.05)
+		life.interact()
+		await get_tree().process_frame
+		if life.page!="city": return false
+		valid=valid and is_equal_approx(hero.position.x,float(x)) and life.room.city.season==season
+		if i<3:
+			life.interact()
+			valid=valid and life.room.venue and life.room.venue.parcel.visible and life.room.venue.display.visible
+			hero.position=life.room.position+Vector3(4.48,0,-3.05)
+			life.interact()
+			await get_tree().process_frame
+	life.leave()
+	town.data=saved
+	town.commit()
+	return valid
+
 func verify_city():
 	var before=sun.light_color
 	var env=camera.environment
@@ -2622,6 +2686,7 @@ func verify_city():
 	for a in r.actions:
 		hero.position=r.position+a[2]
 		valid=valid and r.clear_at(a[2]) and r.nearby()[0]==a[0]
+	valid=valid and r.clear_at(Vector3(-17,0,-12)) and not r.clear_at(Vector3(-18,0,-12))
 	valid=valid and not r.clear_at(Vector3(-17,0,-15)) and not r.clear_at(Vector3(9,0,15))
 	c.navigate(0,true)
 	valid=valid and life.page=="street" and sun.light_color==before

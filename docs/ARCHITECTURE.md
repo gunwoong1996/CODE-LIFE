@@ -87,7 +87,7 @@ if ($test.ExitCode -ne 0 -or -not (Select-String -Quiet -Path verify.log -Patter
 
 - [town.gd](../game/scripts/town.gd)는 생활 메뉴, 편집기와 졸업식, 매장 실행을 관리한다. [town_data.gd](../game/scripts/town_data.gd)는 과제 7개와 상품 10개, 입력 검증과 잔액 계산을 담당한다. 배열의 위치를 저장 ID로 쓰므로 새 항목은 끝에 추가하고, 기존 초안 배열을 이전하는 코드를 함께 작성한다.
 - 저장 형식 2의 선택 필드 town에 동아리 가입, 최초 성공 ID, 구매 및 사용 ID, 초안, 액자와 협탁 위치를 기록한다. 이전 파일은 기본값으로 시작한다. 중복 ID, 미보유 장비 사용, 음수 잔액과 선행 조건 위반은 가져오기에서 거부한다.
-- 장착 정보는 student_rig.gd의 셔츠 색상, 머리 뼈 장식과 interior.gd의 자취방 구성에 반영된다. district.gd의 매장 입구에서 F를 누르면 같은 상점 화면이 열린다. --check-life의 TOWN true를 확인한다.
+- 장착 정보는 student_rig.gd의 셔츠 색상, 머리 뼈 장식과 interior.gd의 자취방 구성에 반영된다. district.gd의 매장 입구에서 F를 누르면 매장 실내로 이동한다. --check-life의 TOWN true를 확인한다.
 
 ## NPC와 공동 코딩
 
@@ -104,6 +104,12 @@ if ($test.ExitCode -ne 0 -or -not (Select-String -Quiet -Path verify.log -Patter
 ## 매장과 직장
 
 [workplace.gd](../game/scripts/workplace.gd)는 interior의 shop0~4, foyer0~2, interview0~2, meet0~2와 office에 붙는다. 도심과 대학가에서는 college가 출입을 처리한다. 주문은 현재 초안으로 evaluate를 호출하고 회의실 리뷰는 grade를 사용한다. 두 작업 모두 별도 스레드에서 실행하고 보상을 지급하지 않는다. 직장별 협상은 town.career.deals 배열에 0(기본), 1(두 달 인상), 2(한 달 인상)로 기록한다. 누락된 구버전은 세 기업 모두 0으로 읽는다.
+
+## 도심 실내와 공통 재질
+
+- [storefront.gd](../game/scripts/storefront.gd)의 venue0~2는 서점·꽃집·빵집, venue3~5는 주택 전시 공간이다. 매장 전용 과제는 town.training의 170~172를 사용하며 최초 성공에 12,000원씩 지급한다. 기존 프로젝트·연습 번호와 주거 계약은 유지한다.
+- [neighborhood.gd](../game/scripts/neighborhood.gd)가 공통 소품을 각 구역의 MultiMesh에 넣는다. [neighborhood.gdshader](../game/shaders/neighborhood.gdshader)의 재질은 기본형, 목재, 유리, 수면과 갈대다. 재질은 구역 안에서 공유한다.
+- college.gd에서 도심의 계절, 시간, 목표와 카메라를 기억하고 매장·주택 출구에서 건물 앞으로 복귀한다. --check-life의 VENUES, CITY, CACHE 결과를 확인한다.
 
 ## 도심과 그래픽
 
