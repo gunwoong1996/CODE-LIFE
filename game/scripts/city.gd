@@ -55,7 +55,7 @@ func build(r):
 			var x=(j*5+3)*s
 			for z in [-5,5]:
 				r.piece(x,1.56,z,.09,3.12,.09,"254252","pole")
-				r.piece(x,3.35,z,.42,.52,.42,"ffda8e","pole")
+				r.piece(x,3.35,z,.42,.52,.42,"ffda8e","lantern")
 				r.piece(x,3.75,z,.69,.35,.69,"234a55","cone")
 				r.solid(x,z,.18,.18)
 				if j==1 or j==4:
@@ -70,6 +70,7 @@ func build(r):
 		building(9+j*8,15,2,1,["서점","꽃집","빵집"][j])
 		building(9+j*8,-15,5+j*2,2,r.game.town.Career.FIRMS[j][0])
 	park()
+	preload("res://scripts/outdoors.gd").landscape(r,low)
 	var studio=g.town.data.studio
 	if studio.title!="":
 		var tier=preload("res://scripts/headquarters.gd").tier(studio)
@@ -84,7 +85,7 @@ func build(r):
 		r.item("studio","우리 회사로",0,-20.6)
 		r.register_group(start,AABB(Vector3(-3.7,0,-26),Vector3(7.4,h+1.2,4.5)))
 	r.item("street","대학가로 돌아가기",0,19)
-	r.label("대학가  /  정문",0,2.6,20,.009).billboard=BaseMaterial3D.BILLBOARD_ENABLED
+	preload("res://scripts/outdoors.gd").waypoint(r,19,1,"대학가")
 	for j in (2 if low else 4): vehicle(j)
 	for j in (3 if low else 6):
 		var a=preload("res://scripts/student_rig.gd").new()
@@ -126,10 +127,11 @@ func building(x,z,floors,kind,caption):
 	if kind==1:
 		for i in 14: r.piece(x+i*.5-3.25,2.68,face+front*.67,.5,.15,1.68,trim if i%2 else "fff7dd","box",Basis(Vector3.RIGHT,front*.24))
 	r.Art.facade(r,x,front,face,h,kind)
+	preload("res://scripts/outdoors.gd").crown(r,x,z,h,kind)
 	r.piece(x,1.12,face+front*.2,1.56,2.24,.2,"204454")
 	r.piece(x,3.42,face+front*.31,5.3,.95,.26,trim)
 	r.label((caption+"  ✓" if kind==1 and 170+int((x-9)/8.) in r.game.town.data.training else caption),x,3.42,face+front*.53,.008).billboard=BaseMaterial3D.BILLBOARD_ENABLED
-	r.register_group(start,AABB(Vector3(x-3.75,0,z-4.4),Vector3(7.5,h+1.3,8.8)))
+	r.register_group(start,AABB(Vector3(x-3.75,0,z-4.4),Vector3(7.5,h+4.3,8.8)))
 	r.solid(x,z,7.1,6.65)
 	if kind==2: r.item("foyer"+str(int((x-9)/8.0)),caption+" 로비",x,z+4.4)
 	if kind==0: r.item("venue"+str(3+int((-x-9)/8.)),caption+" 둘러보기",x,z-4.4)
@@ -221,7 +223,7 @@ func climate():
 	env.ambient_light_energy=.22 if night else .46
 	env.fog_light_color=g.sun.light_color
 	env.fog_density=.017 if overcast else .007
-	room.finish("glass").set_shader_parameter("sky_tone",Vector3(.24,.36,.56) if night else Vector3(1.,.71,.48) if slot==2 else Vector3.ONE)
+	room.light_cycle(slot,overcast)
 	for lamp in lamps: lamp.light_energy=1.7 if slot>=2 and not low else 0.
 	for a in people: a.lighting(g.sun)
 	g.rig.lighting(g.sun)

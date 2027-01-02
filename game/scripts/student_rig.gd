@@ -100,6 +100,7 @@ func attach_skin(mesh):
 	instance.skin=create_skin_from_rest_transforms()
 	add_child(instance)
 	instance.skeleton=NodePath("..")
+	preload("res://scripts/scenery.gd").contact(self,0,.059,0,.98,.66)
 	instance.custom_aabb=AABB(Vector3(-1,-.4,-1),Vector3(2,3,2))
 
 func lighting(sun):

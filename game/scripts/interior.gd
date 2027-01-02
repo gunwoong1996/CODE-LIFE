@@ -1,4 +1,4 @@
-extends Node3D
+extends "res://scripts/scenery.gd"
 
 # Room coordinates are local. Keep the campus outside the indoor camera's far plane.
 const Art=preload("res://scripts/neighborhood.gd")
@@ -10,7 +10,6 @@ const INK="233649"
 const TEAL="22646a"
 const GOLD="ffbf56"
 const FLOOR=80.
-var game
 var festival_sign
 var headquarters
 var venue
@@ -66,53 +65,6 @@ func relative_motion(dir):
 	return dir.rotated(Vector3.UP,angle) if zone in ["street","city"] else dir
 
 var distance=1.
-
-var batches={}
-var finishes={}
-
-func finish(kind):
-	var style={"wood":1,"glass":2,"water":3,"reed":4}.get(kind,0)
-	if not finishes.has(style):
-		var mat=ShaderMaterial.new()
-		mat.shader=preload("res://shaders/neighborhood.gdshader")
-		mat.set_shader_parameter("surface_kind",style)
-		mat.set_shader_parameter("simple",game.preferences.values.quality<2)
-		finishes[style]=mat
-	return finishes[style]
-
-func piece(x,y,z,w,h,d,c,kind="box",rotation=Basis.IDENTITY):
-	# Window lights use the shared emissive material controlled by the time of day.
-	if c=="ffe49a":
-		game.part(self,Vector3(x,y,z),Vector3(w,h,d),c,kind)
-		return
-	if not batches.has(kind): batches[kind]=[]
-	var matrix=Transform3D(rotation*Basis.from_scale(Vector3(w,h,d)),Vector3(x,y,z))
-	batches[kind].append([matrix,Color(c)])
-
-func flush_geometry():
-	for kind in batches:
-		var batch=MultiMesh.new()
-		batch.transform_format=MultiMesh.TRANSFORM_3D
-		batch.use_colors=true
-		match kind:
-			"box","wood","glass","water","reed": batch.mesh=game.cube
-			"ball": batch.mesh=game.orb
-			_:
-				var pole=CylinderMesh.new()
-				pole.height=1
-				pole.radial_segments=8
-				if kind=="cone": pole.top_radius=0
-				batch.mesh=pole
-		var entries=batches[kind]
-		batch.instance_count=entries.size()
-		for i in entries.size():
-			batch.set_instance_transform(i,entries[i][0])
-			batch.set_instance_color(i,entries[i][1])
-		var group=MultiMeshInstance3D.new()
-		group.multimesh=batch
-		group.material_override=finish(kind)
-		add_child(group)
-	batches.clear()
 
 func solid(x,z,w,d):
 	walls.append(Rect2(x-w*.5-.26,z-d*.5-.26,w+.52,d+.52))
@@ -179,6 +131,7 @@ func bookcase(x):
 	solid(x,-3.49,2,.9)
 
 func desk(x,z,pc):
+	contact(self,x,.013,z,3.02,1.76)
 	piece(x,.81,z,2.12,.13,1.04,HONEY,"wood")
 	piece(x,.79,z+.52,2.09,.042,.025,CREAM)
 	for i in 4:
@@ -218,6 +171,7 @@ func desk(x,z,pc):
 func build(owner_game,place):
 	game=owner_game
 	zone=place
+	light_cycle(game.period,game.chapter()==2)
 	position.y=FLOOR
 	saved_far=game.camera.far
 	saved_env=game.camera.environment
@@ -226,7 +180,7 @@ func build(owner_game,place):
 	env.background_mode=Environment.BG_COLOR
 	env.background_color=Color("1b3444")
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color=Color("ffe5cd" if game.period==2 else "fff3db")
+	env.ambient_light_color=Color(["ffedce","f6f1e5","ffdab9"][game.period])
 	env.ambient_light_energy=.49 if game.period==2 else .62
 	game.camera.environment=env
 	game.hero.position=position+Vector3(0,0,2.64)
@@ -241,8 +195,10 @@ func build(owner_game,place):
 	if zone=="street":
 		District.street(self)
 		Art.street(self)
+		preload("res://scripts/outdoors.gd").canal(self)
 		item("city","도심으로 이동",0,7.9)
-		label("도심   /   공원 · 주택 · 기업",0,2.3,9.4,.007).billboard=BaseMaterial3D.BILLBOARD_ENABLED
+		preload("res://scripts/outdoors.gd").waypoint(self,7.65,1,"도심")
+		preload("res://scripts/outdoors.gd").waypoint(self,-7.43,-1,"광장")
 		flush_geometry()
 		game.hero.position=position+Vector3(-2.38,0,6)
 		follow()

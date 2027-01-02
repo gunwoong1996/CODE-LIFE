@@ -133,6 +133,8 @@ func apply_options():
 	get_viewport().msaa_3d=[Viewport.MSAA_DISABLED,Viewport.MSAA_DISABLED,Viewport.MSAA_2X,Viewport.MSAA_4X][q]
 	host.sun.directional_shadow_max_distance=[15.,22.,36.,48.][q]
 	host.sun.shadow_enabled=not values.economy
+	host.plaza_art.set_quality(q)
+	host.sun.shadow_blur=[.5,.82,1.25,1.65][q]
 	if host.grass_batch: host.grass_batch.visible_instance_count=-1 if q==3 else mini([2700,5400,9000][q],host.grass_batch.instance_count)
 	values["size"]=clampi(values["size"],16,32)
 	values.sensitivity=clampi(values.sensitivity,30,200)

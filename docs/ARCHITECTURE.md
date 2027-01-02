@@ -2,6 +2,12 @@
 
 [인수인계](HANDOFF.md) · [현재 상태](STATUS.md) · [전체 파일](../README.md)
 
+## 야외 그래픽과 이동
+
+- `scenery.gd`는 재질과 품질 설정을 관리하고 같은 형상의 소품을 MultiMesh로 묶는다. `interior.gd`가 이를 상속하고 광장도 같은 도구를 사용한다. `breeze.gdshaderinc`는 수목·잔디·물결에 쓰는 바람 함수다.
+- `outdoors.gd`는 광장, 매장 외관, 도심 건물과 수변을 꾸민다. 외벽 부속은 해당 건물의 가림 처리 그룹에 넣는다. 이동 고리는 안내용이고 전환은 F와 기존 버튼이 담당한다.
+- `college.gd`는 실내에서 거리로 복귀할 때 목적지의 actions에서 건물 ID를 찾아 문 바깥쪽에 캐릭터를 놓는다. 대학가 실내 shop 번호는 거리 store 번호에 대응한다.
+
 ## 학생증 외형과 저장 호환
 
 `campus.gd`의 read_profile은 기존 저장의 hair와 gear를 0, plaid를 true로 보완한다. college.gd는 학생증에서만 선택값을 미리 보여 주고, 닫을 때 town.look이 저장된 외형과 옷장 우선순위를 복원한다. 머리 장식은 head 뼈에 연결하고 선택이 바뀔 때만 다시 만든다.

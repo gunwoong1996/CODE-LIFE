@@ -111,9 +111,19 @@ var street_return={}
 var offer=false
 var dialog_action
 
+func return_to_door(origin):
+	var door=origin.replace("shop","store")
+	for action in room.actions:
+		if action[0]!=door: continue
+		var p=action[2]
+		var outward=Vector3(-sign(p.x),0,0) if page=="street" else Vector3(0,0,-sign(p.z))
+		host.hero.position=room.position+p+outward*.23
+		host.hero.rotation.y=atan2(-outward.x,-outward.z)
+		return
+
 func open(place):
 	var origin=page
-	if origin=="city" and place.begins_with("venue"):
+	if origin=="city" and (place.begins_with("venue") or place.begins_with("foyer") or place=="studio"):
 		street_return={"clock":room.city.clock,"season":room.city.season,"target":room.city.target,"angle":room.angle,"distance":room.distance,"elevation":room.elevation}
 	offer=false
 	if visible: leave()
@@ -129,9 +139,10 @@ func open(place):
 	room=preload("res://scripts/interior.gd").new()
 	host.add_child(room)
 	room.build(host,"home" if page=="intro" else page)
-	if origin.begins_with("venue") and place=="city":
-		var id=int(origin.right(1))
-		host.hero.position=room.position+Vector3((9+8*(id%3))*(1 if id<3 else -1),0,10.45)
+	if place=="street" and (origin.begins_with("shop") or origin=="home"):
+		return_to_door(origin)
+	elif place=="city" and (origin.begins_with("venue") or origin.begins_with("foyer") or origin=="studio"):
+		return_to_door(origin)
 		if street_return:
 			room.angle=street_return.angle
 			room.distance=street_return.distance
@@ -163,7 +174,8 @@ func open(place):
 	var clock_label=host.words(tag,names[room.zone]+"    /    "+["아침","오후","저녁"][host.period],18,8,306,20)
 	clock_label.modulate=Color("ffdf94")
 	host.words(tag,"%d일차   ·   %s   /   실습 %d of 6" % [host.chapter()+1,host.levels[host.chapter()],host.passed(host.chapter())],18,43,302,16)
-	if room.venue: host.button(self,"도심으로   Esc",1052,26,200,host.travel.bind(open.bind("city")))
+	if page.begins_with("shop") or page=="home": host.button(self,"대학가로   Esc",1052,26,200,host.travel.bind(open.bind("street")))
+	elif room.venue or page.begins_with("foyer") or page=="studio": host.button(self,"도심으로   Esc",1052,26,200,host.travel.bind(open.bind("city")))
 	else: host.button(self,"광장으로   Esc",1052,26,200,host.travel.bind(leave))
 	prompt=host.button(self,"WASD 이동     ·     Tab 실습",381,639,518,interact)
 	if room.city: room.city.hud(self,clock_label)
@@ -372,7 +384,8 @@ func handle(event):
 		study()
 	elif event.keycode==KEY_ESCAPE:
 		if room and popup.visible: dismiss()
-		elif room and room.venue: host.travel(open.bind("city"))
+		elif room and (page.begins_with("shop") or page=="home"): host.travel(open.bind("street"))
+		elif room and (room.venue or page.begins_with("foyer") or page=="studio"): host.travel(open.bind("city"))
 		elif room: host.travel(leave)
 		else: leave()
 	elif room and room.zone in ["street","city"] and event.keycode==KEY_Q:

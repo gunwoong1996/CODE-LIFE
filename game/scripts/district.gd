@@ -10,7 +10,7 @@ static func street(r):
 	r.game.camera.environment=null
 	r.game.camera.far=76.
 	preload("res://scripts/hills.gd").build(r,23.,10.)
-	r.piece(0,-.14,13,27,.17,4,"579eac")
+	r.piece(0,-.14,13,27,.17,4,"579eac","water")
 	for i in 13:
 		r.piece(i*1.5-9,.54,9.86,.12,1.1,.15,COAL)
 	for y in [.34,.98]: r.piece(0,y,9.86,19,.11,.13,PINE)
@@ -69,7 +69,8 @@ static func street(r):
 				r.piece(s*4.28,3.56,z+edge*.58,.86,.065,.065,BRASS)
 			r.piece(s*3.96,3.34,z,.14,.48,1.54,trim)
 			r.piece(s*3.87,3.13,z,.07,.056,1.55,BRASS)
-			r.register_group(first,AABB(Vector3(4.14 if s>0 else -9.9,0,z-2.75),Vector3(5.76,8.1,5.5)))
+			preload("res://scripts/outdoors.gd").shopfront(r,s,z,i)
+			r.register_group(first,AABB(Vector3(3.31 if s>0 else -9.9,0,z-2.75),Vector3(6.59,8.1,5.5)))
 			var shade_start=r.start_group()
 			for j in 11:
 				r.piece(s*4.12,2.68,z+(j-5)*.42,1.39,.12,.419,trim if j%2==0 else CREAM,"box",Basis(Vector3.BACK,s*.29))

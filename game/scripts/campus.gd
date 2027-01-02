@@ -4,7 +4,7 @@ var hero = Node3D.new()
 var body = Node3D.new()
 var camera = Camera3D.new()
 
-const VERSION="v0.24.10"
+const VERSION="v0.24.11"
 var coach=preload("res://scripts/coach.gd").new()
 var tryout=preload("res://scripts/tryout.gd").new()
 var town=preload("res://scripts/town.gd").new()
@@ -72,6 +72,8 @@ func part(parent, pos, size, color, kind="box"):
 func block(x,y,z,w,h,d,c,k="box"):
 	return part(self,Vector3(x,y,z),Vector3(w,h,d),c,k)
 
+var plaza_art=preload("res://scripts/scenery.gd").new()
+
 func _ready():
 	seed(82)
 	add_child(npc_timeout)
@@ -95,6 +97,7 @@ func _ready():
 	env.ambient_light_energy = 0.47
 	env.fog_enabled=true
 	env.fog_sky_affect=.12
+	env.fog_aerial_perspective=.32
 	env.fog_density=0.009
 	env.fog_light_color=Color("b1e2ff")
 	get_viewport().world_3d.environment=env
@@ -110,6 +113,9 @@ func _ready():
 	campus()
 	arcade()
 	batch_scenery()
+	add_child(plaza_art)
+	plaza_art.game=self
+	preload("res://scripts/outdoors.gd").plaza(plaza_art)
 	student()
 	add_child(camera)
 	camera.fov=58
@@ -1265,6 +1271,7 @@ func refresh_roster():
 	env.fog_density=.019 if overcast else .009
 	env.fog_light_color=horizon
 	sun.light_energy=.16 if overcast else .29
+	plaza_art.light_cycle(period,overcast)
 	rig.lighting(sun)
 
 func hide_roster():
@@ -1974,9 +1981,10 @@ func meadow():
 	paint.shader=Shader.new()
 	paint.shader.code="""shader_type spatial;
 render_mode cull_disabled;
+#include "res://shaders/breeze.gdshaderinc"
 void vertex(){
 	float tip=smoothstep(-.08,.12,VERTEX.y);
-	VERTEX.x+=tip*(.052*sin(TIME*2.2+MODEL_MATRIX[3].x*1.5+MODEL_MATRIX[3].z)+.035);
+	VERTEX.x+=tip*(.052*wind_at(MODEL_MATRIX[3].xyz,TIME)+.035);
 	COLOR.rgb=mix(COLOR.rgb*vec3(.45,.62,.58),COLOR.rgb*1.12+vec3(.08,.045,.0),tip);
 }
 void fragment(){ALBEDO=COLOR.rgb;ROUGHNESS=1.;}"""
@@ -2089,7 +2097,8 @@ func verify_life():
 	hero.position=life.room.position+Vector3(4.35,0,-3.)
 	life.interact()
 	ok=ok and life.page=="street"
-	for i in 24: life.room.move_by(Vector3(.1,0,0))
+	ok=ok and life.room.nearby()[0]=="home"
+	for i in 35: life.room.move_by(Vector3(.1,0,0))
 	for i in 135: life.room.move_by(Vector3(0,0,-.1))
 	life.interact()
 	ok=ok and not life.visible and near()==false
@@ -2395,7 +2404,12 @@ func verify_life():
 	town.look()
 	print("STYLE ",dress_ok)
 	ok=ok and dress_ok
-	var cache_ok=npc_meshes.size()==2
+	var cache_ok=npc_meshes.size()==2 and plaza_art.batches.is_empty() and plaza_art.get_child_count()>=5
+	for q in 4:
+		plaza_art.set_quality(q)
+		for mat in plaza_art.finishes.values():
+			cache_ok=cache_ok and mat.get_shader_parameter("quality")==q and mat.get_shader_parameter("simple")==(q<2)
+	plaza_art.set_quality(preferences.values.quality)
 	var main_path=ProjectSettings.globalize_path(save_path)
 	var saved=save_progress() and save_progress()
 	var prior=read_progress(save_path+".previous")
@@ -2426,7 +2440,9 @@ func verify_life():
 			await get_tree().process_frame
 			await get_tree().process_frame
 			if place=="street":
-				cache_ok=cache_ok and life.room.find_children("*","GeometryInstance3D",true,false).size()<100
+				var objects=life.room.find_children("*","GeometryInstance3D",true,false).size()
+				if cycle==0: print("STREET OBJECTS ",objects)
+				cache_ok=cache_ok and objects<100
 			if place=="lab":
 				cache_ok=cache_ok and life.room.actor.get_child(0).mesh==npc_meshes["yuna"][0]
 			life.leave()
@@ -2659,8 +2675,15 @@ func verify_spaces():
 func verify_city():
 	var before=sun.light_color
 	var env=camera.environment
-	life.open("street")
+	for store_id in 5:
+		life.open("shop"+str(store_id))
+		hero.position=life.room.position+Vector3(4.43,0,-3.05)
+		life.interact()
+		if life.page!="street" or life.room.nearby().is_empty() or life.room.nearby()[0]!="store"+str(store_id): return false
+		await get_tree().process_frame
 	hero.position=life.room.position+Vector3(0,0,7.9)
+	life.room.move_by(Vector3(0,0,.3))
+	if life.page!="street": return false
 	life.interact()
 	if life.page!="city": return false
 	var r=life.room

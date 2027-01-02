@@ -1,9 +1,10 @@
 shader_type spatial;
 render_mode diffuse_lambert_wrap, specular_disabled, cull_disabled;
+#include "res://shaders/breeze.gdshaderinc"
 varying vec3 pos;
 void vertex(){
 	pos=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
-	float gust=sin(pos.x*1.5+pos.z+TIME*2.2);
+	float gust=wind_at(pos,TIME);
 	VERTEX.x+=.05*gust*(.5+VERTEX.y);
 	NORMAL=normalize(NORMAL+vec3(0.,.68,0.));
 }
