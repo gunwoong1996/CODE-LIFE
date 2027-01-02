@@ -4,7 +4,7 @@ var hero = Node3D.new()
 var body = Node3D.new()
 var camera = Camera3D.new()
 
-const VERSION="v0.24.11"
+const VERSION="v0.24.12"
 var coach=preload("res://scripts/coach.gd").new()
 var tryout=preload("res://scripts/tryout.gd").new()
 var town=preload("res://scripts/town.gd").new()
@@ -2144,13 +2144,13 @@ func verify_life():
 		var forward=-camera.global_basis.z
 		forward.y=0
 		camera_ok=camera_ok and forward.normalized().dot(street.relative_motion(Vector3.FORWARD))>.999
-	# Verify that a wall behind the camera cuts away and returns when we turn.
+	# Orbit next to every facade without hiding a building or entering a wall.
 	street.angle=PI/2
 	street.follow()
-	var hidden=street.blockers.filter(func(entry): return not entry[0].visible)
+	camera_ok=camera_ok and verify_walls(street,6)
 	street.angle=PI
 	street.follow()
-	camera_ok=camera_ok and not hidden.is_empty() and hidden.any(func(entry): return entry[0].visible)
+	camera_ok=camera_ok and street.buildings.all(func(entry): return entry[0].visible)
 	print("ORBIT ",camera_ok)
 	ok=ok and camera_ok
 	for i in 124: life.room.move_by(street.relative_motion(Vector3.FORWARD)*.1)
@@ -2410,6 +2410,8 @@ func verify_life():
 		for mat in plaza_art.finishes.values():
 			cache_ok=cache_ok and mat.get_shader_parameter("quality")==q and mat.get_shader_parameter("simple")==(q<2)
 	plaza_art.set_quality(preferences.values.quality)
+	var graphics_ok=await profile_route()
+	cache_ok=cache_ok and graphics_ok
 	var main_path=ProjectSettings.globalize_path(save_path)
 	var saved=save_progress() and save_progress()
 	var prior=read_progress(save_path+".previous")
@@ -2672,6 +2674,59 @@ func verify_spaces():
 	town.commit()
 	return valid
 
+# Same route and number of simulation steps for each preset. No synthetic FPS.
+func profile_route():
+	var saved=preferences.values.quality
+	var valid=true
+	for q in 4:
+		preferences.values.quality=q
+		preferences.apply_options()
+		var load_us=0
+		var update_us=0
+		var objects=0
+		for place in ["street","city","venue2","home","lab"]:
+			var start=Time.get_ticks_usec()
+			life.open(place)
+			load_us+=Time.get_ticks_usec()-start
+			await get_tree().process_frame
+			var r=life.room
+			valid=valid and r.detail==q and r.batches.is_empty()
+			objects+=r.find_children("*","GeometryInstance3D",true,false).size()
+			start=Time.get_ticks_usec()
+			for k in 60:
+				if r.city: r.city.advance(1./60.)
+				if place in ["street","city"]: r.angle=k*TAU/60.
+				r.follow()
+			update_us+=Time.get_ticks_usec()-start
+		print("PROFILE ",q," load_us=",load_us," update_us=",update_us," geometry=",objects," static_bytes=",OS.get_static_memory_usage() if OS.is_debug_build() else "unavailable")
+		life.leave()
+		await get_tree().process_frame
+	preferences.values.quality=saved
+	preferences.apply_options()
+	return valid
+
+func verify_walls(r,count):
+	var saved=hero.position
+	var previous=r.angle
+	var valid=r.signs.size()==count and r.buildings.size()>=count
+	for tag in r.signs:
+		var n=tag.global_basis.z
+		valid=valid and n.dot(r.position-tag.global_position)>0.
+		var pos=tag.global_position+n*.57
+		pos.y=r.position.y
+		hero.position=pos
+		valid=valid and tag.billboard==BaseMaterial3D.BILLBOARD_DISABLED and tag.is_visible_in_tree()
+		for k in 8:
+			r.angle=k*TAU/8.
+			r.follow()
+			for b in r.buildings:
+				valid=valid and b[0].visible and not b[1].has_point(camera.position-r.position)
+	hero.position=saved
+	r.angle=previous
+	r.follow()
+	print("FACADES ",r.zone," ",valid)
+	return valid
+
 func verify_city():
 	var before=sun.light_color
 	var env=camera.environment
@@ -2689,7 +2744,7 @@ func verify_city():
 	var r=life.room
 	var c=r.city
 	await get_tree().process_frame
-	var valid=c.map!=null and c.cars.size()>=2 and c.people.size()>=2
+	var valid=not c.overcast and not c.rain.emitting and verify_walls(r,9) and c.map!=null and c.cars.size()>=2 and c.people.size()>=2
 	var start=c.cars[0].position
 	var pedestrian=c.people[0].position
 	c.advance(.05)

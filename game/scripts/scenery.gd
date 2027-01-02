@@ -4,6 +4,7 @@ var game
 const SURFACES={"wood":1,"glass":2,"water":3,"reed":4,"brick":5,"metal":6,"stone":7,"cloth":8,"leaf":9,"lantern":10,"slate":11}
 const PALETTE=["214755","317669","b45940","edb762","fff0cf"]
 var batches={}
+var primitives={}
 var detail=-1
 
 func set_quality(q):
@@ -62,11 +63,14 @@ func flush_geometry():
 			"box","wood","glass","water","reed","brick","metal","stone","cloth","lantern","slate": batch.mesh=game.cube
 			"ball","leaf": batch.mesh=game.orb
 			_:
-				var pole=CylinderMesh.new()
-				pole.height=1
-				pole.radial_segments=8
-				if kind=="cone": pole.top_radius=0
-				batch.mesh=pole
+				if not primitives.has(kind):
+					var pole=CylinderMesh.new()
+					pole.height=1
+					pole.radial_segments=8
+					pole.rings=0
+					if kind=="cone": pole.top_radius=0
+					primitives[kind]=pole
+				batch.mesh=primitives[kind]
 		var entries=batches[kind]
 		batch.instance_count=entries.size()
 		for i in entries.size():

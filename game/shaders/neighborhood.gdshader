@@ -66,11 +66,18 @@ void fragment() {
 	} else if(surface_kind==4) {
 		paint*=.76+.42*(local.y+.5);
 	} else if(surface_kind==5){
-		vec2 course=wall*vec2(1.84,4.68);
+		bool paving=abs(face.y)>.5;
+		vec2 course=wall*(paving?vec2(1.45,3.05):vec2(1.84,4.68));
 		course.x+=.5*mod(floor(course.y),2.);
 		vec2 edge=abs(fract(course)-.5);
 		float seam=smoothstep(.456,.495,max(edge.x,edge.y));
-		paint*=.84+.25*grain_hash(floor(course));
+		float grain=grain_hash(floor(course));
+		paint*=.84+.25*grain;
+		if(paving){
+			paint=mix(paint,vec3(.33,.155,.105),.31*grain);
+			paint*=.72+.2*grain;
+			if(!simple) paint*=1.-.14*smoothstep(.398,.485,max(edge.x,edge.y))*dist_fade;
+		}
 		paint=mix(paint,vec3(.85,.71,.54),.54*seam*dist_fade);
 	} else if(surface_kind==6){
 		float rim=pow(1.-abs(dot(NORMAL,VIEW)),2.);

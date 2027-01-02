@@ -119,13 +119,14 @@ func walk(dt,moving,run,tick):
 	if sprint<.001: sprint=0.
 	phase=fmod(phase+dt*lerpf(8.9,12.6,sprint)*stride,TAU)
 	var step=sin(phase)*stride
-	var idle=sin(tick*2.3)*(1.-stride)
+	var breath=tick*2.3+float(get_instance_id()%17)*.37
+	var idle=sin(breath)*(1.-stride)
 	var bob=lerpf(.023,.042,sprint)*cos(phase*2.)*stride
 	set_bone_pose_position(ids.hips,Vector3(.032*step,.824+bob+.007*idle,0))
 	rotate_joint("hips",0,-step*.11,.035*step)
 	rotate_joint("spine",-.04-stride*lerpf(.03,.19,sprint),step*.24+.035*idle,-.06*step)
-	rotate_joint("head",.035+.023*idle+stride*.04,-.11*step+.15*sin(tick*1.32)*(1.-stride),.025*idle)
-	var blink=abs(fmod(tick+1.,3.7)-1.8)
+	rotate_joint("head",.035+.023*idle+stride*(.04+.095*sprint)-bob*.35,-.11*step+.15*sin(breath*.57)*(1.-stride),.025*idle+.026*step)
+	var blink=abs(fmod(breath/2.3+1.,3.7)-1.8)
 	set_bone_pose_scale(ids.blink,Vector3(1,max(.075,smoothstep(.01,.095,blink)),1))
 	for side in [-1,1]:
 		var t=str(side+1)
@@ -135,7 +136,8 @@ func walk(dt,moving,run,tick):
 		var hip=wave*lerpf(.49,.73,sprint)+knee*.46
 		rotate_joint("thigh"+t,hip)
 		rotate_joint("shin"+t,-knee)
-		rotate_joint("foot"+t,(knee-hip)*.8-.47*swing)
+		var push=maxf(0.,-wave)*maxf(0.,-side*cos(phase))
+		rotate_joint("foot"+t,(knee-hip)*.8-.47*swing-.34*push)
 		rotate_joint("arm"+t,-wave*.64-.13-stride*.23,0,side*(.16+.025*idle))
 		rotate_joint("elbow"+t,.26+stride*lerpf(.26,.95,sprint)+.10*wave+.035*idle)
 

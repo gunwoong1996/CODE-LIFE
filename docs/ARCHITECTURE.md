@@ -5,8 +5,11 @@
 ## 야외 그래픽과 이동
 
 - `scenery.gd`는 재질과 품질 설정을 관리하고 같은 형상의 소품을 MultiMesh로 묶는다. `interior.gd`가 이를 상속하고 광장도 같은 도구를 사용한다. `breeze.gdshaderinc`는 수목·잔디·물결에 쓰는 바람 함수다.
-- `outdoors.gd`는 광장, 매장 외관, 도심 건물과 수변을 꾸민다. 외벽 부속은 해당 건물의 가림 처리 그룹에 넣는다. 이동 고리는 안내용이고 전환은 F와 기존 버튼이 담당한다.
+- `outdoors.gd`는 광장, 매장 외관, 도심 건물과 수변을 꾸민다. 외벽 부속은 건물 그룹에 넣고 간판은 facade_sign으로 벽면에 고정한다. street_view는 건물 경계에서 카메라의 수평 거리를 줄인다. 차양이나 나무 등만 선택적으로 숨긴다. 이동 고리는 안내용이고 전환은 F와 기존 버튼이 담당한다.
 - `college.gd`는 실내에서 거리로 복귀할 때 목적지의 actions에서 건물 ID를 찾아 문 바깥쪽에 캐릭터를 놓는다. 대학가 실내 shop 번호는 거리 store 번호에 대응한다.
+
+- `furnishings.gd`는 방을 완성하기 전 기존 가구 위치를 기준으로 전용 설비와 소품을 추가한다. 도심 첫 진입은 clear_arrival로 맑게 시작하고 실내 복귀 시 기존 상태를 복원한다.
+- `--check-life`의 profile_route는 품질마다 대학가 → 도심 → 빵집 → 자취방 → 실습실을 연다. 준비 시간 합계와 장소당 60회 갱신 시간, 그리기 객체 수 합계와 디버그 엔진에서 마지막 시점의 Godot 정적 메모리를 출력한다. 릴리스 빌드의 메모리 항목은 unavailable로 표시한다. 화면을 그리지 않으므로 실제 FPS와 GPU 사용률은 별도 측정한다.
 
 ## 학생증 외형과 저장 호환
 
@@ -28,7 +31,7 @@
 | [student_rig.gd](../game/scripts/student_rig.gd) | 주인공과 NPC가 동일한 골격과 메시를 사용한다. 표면별 재질을 분리해 머리와 셔츠 색상을 바꾼다. |
 | [셰이더](../game/shaders) · [메뉴 아이콘](../game/scripts/menu_icon.gd) | 학생과 외곽선, 구름과 지면 재질, 벡터 메뉴 아이콘 |
 | [college.gd](../game/scripts/college.gd) · [interior.gd](../game/scripts/interior.gd) | 학생증과 대화, 3D 실내를 관리한다. 광장 위 80m에 현재 구역 하나를 생성하고 카메라 원거리 평면을 실내 25m, 거리 37m로 제한한다. 가구는 평면 사각형으로 충돌 검사한다. 퇴실하면 광장 카메라와 위치를 복원하고 실습 중에는 3D를 끈다. 기존 축제 준비 5화와 별은 완료한 시험 30~34를 참조한다. 개인 이야기와 프로젝트는 별도 festival 필드를 사용한다. |
-| [district.gd](../game/scripts/district.gd) | 대학가 건물과 나무를 묶어 interior.gd의 street_view에서 카메라와 인물 사이의 가림을 판정한다. 대학가와 1층 로비의 3D 구조, 출입 지점과 안내 데스크. 계단 12단의 높이와 폭은 interior.gd의 이동 계산과 함께 수정한다. |
+| [district.gd](../game/scripts/district.gd) | 대학가 건물과 나무의 카메라 처리 범위를 분리한다. 대학가와 1층 로비의 3D 구조, 출입 지점과 안내 데스크. 계단 12단의 높이와 폭은 interior.gd의 이동 계산과 함께 수정한다. |
 | [study_ui.gd](../game/scripts/study_ui.gd) | 공용 버튼 스타일, 진행 막대와 구분선, 인물 아이콘 배치. 버튼별 스타일 변경은 공유 자원을 직접 수정하지 않고 decorate로 교체한다. |
 | [settings.gd](../game/scripts/settings.gd) | 게임 화면 밝기 필터, 창 크기 및 PC별 환경 설정. 저장 데이터 버튼은 campus.gd의 transfer_controls를 호출한다. |
 | [lessons.txt](../game/course/lessons.txt) | 한 줄에 제목, 지시, 시작 코드, 힌트, 풀이, 목표 출력, 필수 구문을 세로줄로 구분한다. 실습만 여덟 번째 칸에 해설을 둔다. 줄바꿈은 문자 그대로 `\n`이다. |
@@ -57,7 +60,7 @@ if ($test.ExitCode -ne 0 -or -not (Select-String -Quiet -Path verify.log -Patter
 
 ## 렌더링과 구역 전환
 
-- interior.gd는 가구와 거리 소품을 모양별 MultiMesh로 묶는다. 가림 처리가 필요한 그룹 경계와 구역 생성 끝에 flush_geometry를 호출하고 발광 창문은 별도로 둔다.
+- interior.gd는 가구와 거리 소품을 모양별 MultiMesh로 묶는다. 가림 처리가 필요한 그룹 경계와 구역 생성 끝에 flush_geometry를 호출하고 발광 창문은 같은 그룹의 등과 묶는다.
 - NPC 모델 캐시는 역할 두 개만 보관한다. 마지막 NPC 입장 45초 후 참조를 해제하며 화면에 남은 인물의 골격은 각 인스턴스가 관리한다.
 - 설정의 3D 절전은 기본 꺼짐이다. 활성화하면 이동 화면 최대 30fps와 햇빛 그림자 끄기를 적용한다. 실습 대기 15fps, 비활성 5fps 정책은 그대로 유지한다.
 

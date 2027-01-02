@@ -124,7 +124,7 @@ func return_to_door(origin):
 func open(place):
 	var origin=page
 	if origin=="city" and (place.begins_with("venue") or place.begins_with("foyer") or place=="studio"):
-		street_return={"clock":room.city.clock,"season":room.city.season,"target":room.city.target,"angle":room.angle,"distance":room.distance,"elevation":room.elevation}
+		street_return={"clear":room.city.clear_arrival,"clock":room.city.clock,"season":room.city.season,"target":room.city.target,"angle":room.angle,"distance":room.distance,"elevation":room.elevation}
 	offer=false
 	if visible: leave()
 	page=place
@@ -147,6 +147,7 @@ func open(place):
 			room.angle=street_return.angle
 			room.distance=street_return.distance
 			room.elevation=street_return.elevation
+			room.city.clear_arrival=street_return["clear"]
 			room.city.clock=street_return.clock
 			room.city.season=street_return.season
 			room.city.slot=-1

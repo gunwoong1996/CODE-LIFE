@@ -33,29 +33,50 @@ var elevation=.49
 var blockers=[]
 var last_view=[]
 
-# Flush before and after each cutaway so the camera can hide it independently.
+var buildings=[]
+var signs=[]
+
+func facade_sign(text,x,y,z,normal,width):
+	var tag=label(text,x,y,z)
+	tag.rotation.y=atan2(normal.x,normal.z)
+	var measured=game.font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,tag.font_size).x
+	tag.pixel_size=minf(.007,width/maxf(measured,1.))
+	tag.double_sided=false
+	signs.append(tag)
+
+# Only vegetation and freestanding foreground pieces may be cut away.
 func start_group():
 	flush_geometry()
 	return get_child_count()
 
-func register_group(first,bounds):
+func register_group(first,bounds,building=false):
 	flush_geometry()
 	var group=Node3D.new()
 	var end=get_child_count()
 	add_child(group)
 	for child in get_children().slice(first,end):
 		child.reparent(group,false)
-	blockers.append([group,bounds])
+	if building: buildings.append([group,bounds])
+	else: blockers.append([group,bounds])
 
 func street_view():
 	var center=game.hero.position+Vector3.UP*1.13
 	var arm=Vector3(0,sin(elevation),cos(elevation)).rotated(Vector3.UP,angle)
 	var eye=center+arm*5.93*distance
-	game.camera.position=eye
-	game.camera.look_at(center)
-	# Only cut away foreground objects between the camera and the player.
 	if last_view==[center,eye]: return
 	last_view=[center,eye]
+	# Shorten the horizontal orbit against the actual walls. Keep headroom at close range.
+	var origin=center-position
+	var flat=Vector3(arm.x,0,arm.z).normalized()
+	var reach=Vector2(arm.x,arm.z).length()*5.93*distance
+	var limit=reach
+	for building in buildings:
+		var hit=building[1].intersects_segment(origin,origin+flat*limit)
+		if hit!=null: limit=minf(limit,maxf(.08,origin.distance_to(hit)-.16))
+	if limit<reach:
+		eye=center+flat*limit+Vector3.UP*maxf(arm.y*5.93*distance,2.95*(1.-limit/reach))
+	game.camera.position=eye
+	game.camera.look_at(center)
 	for pair in blockers:
 		var from=eye-position
 		var to=center-position
@@ -342,6 +363,7 @@ func build(owner_game,place):
 		for x in [-3.86,-.95,1.96]: desk(x,-.54,zone=="lab")
 		visitor(zone=="class")
 	Art.finish_room(self)
+	preload("res://scripts/furnishings.gd").decorate(self)
 	flush_geometry()
 	follow()
 

@@ -9,7 +9,7 @@ varying vec3 world_normal;
 varying float height;
 void vertex(){
 	world_normal = MODEL_NORMAL_MATRIX * NORMAL;
-	height = plaid ? UV.y : VERTEX.y;
+	height = UV.y;
 }
 void fragment(){
 	vec3 n=normalize(world_normal);
@@ -38,7 +38,7 @@ void fragment(){
 	float rim=smoothstep(.56,.92,1.0-abs(dot(NORMAL,VIEW)));
 	if(COLOR.a<.38){
 		float shine=smoothstep(.09,.18,band)*smoothstep(.16,.24,1.-abs(n.y));
-		float ribbon=1.-smoothstep(.016,.032,abs(height-(plaid?1.556:1.695)-.019*n.x+.012*n.z));
+		float ribbon=1.-smoothstep(.016,.032,abs(height-1.556-.019*n.x+.012*n.z));
 		base+=vec3(.24,.129,.065)*ribbon*shine;
 		base+=vec3(.042,.011,.01)*smoothstep(1.52,1.82,height);
 	} else if(COLOR.a<.62){

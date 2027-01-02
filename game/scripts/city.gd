@@ -12,11 +12,13 @@ var people=[]
 var lamps=[]
 var leaves=[]
 var heading
+var map_elapsed=0.
 var rain
 var clock=0.
 var slot=-1
 var season=0
 var overcast=false
+var clear_arrival=true
 var target=0
 var map
 var menu
@@ -41,7 +43,7 @@ func build(r):
 	g.camera.far=105.
 	preload("res://scripts/hills.gd").build(r,56.,15.)
 	r.piece(0,-.15,0,82,.24,59,"87aa77")
-	r.piece(0,-.07,0,62,.1,44,"dfc8aa")
+	r.piece(0,-.07,0,62,.1,44,"ad7962","brick")
 	r.piece(0,-.025,0,74,.042,7,"42576a")
 	for i in range(-15,16): r.piece(i*2,0,0,1,.01,.09,"f8db89")
 	for s in [-1,1]:
@@ -49,7 +51,7 @@ func build(r):
 			r.piece(j*2-30,.002,s*4.17,1.97,.042,1.06,"e9d4b3" if j%2 else "f4e3c5")
 			r.piece(j*2-30,.002,s*3.18,1.94,.016,.054,"fff0ce")
 		r.piece(0,0,s*3.57,62,.075,.16,"fff1cf")
-		r.piece(0,.002,s*13,7,.015,18,"edd9bf")
+		r.piece(0,.002,s*13,7,.015,18,"bb8968","brick")
 		for i in 7: r.piece(s*6,.01,i-3,2.8,.01,.48,"fff1cf")
 		for j in 6:
 			var x=(j*5+3)*s
@@ -83,7 +85,7 @@ func build(r):
 		r.label(studio.title,0,h+.55,-21.72,.006)
 		r.label(studio.title+"  ·  출근",0,2.05,-21.6,.005)
 		r.item("studio","우리 회사로",0,-20.6)
-		r.register_group(start,AABB(Vector3(-3.7,0,-26),Vector3(7.4,h+1.2,4.5)))
+		r.register_group(start,AABB(Vector3(-3.7,0,-26),Vector3(7.4,h+1.2,4.5)),true)
 	r.item("street","대학가로 돌아가기",0,19)
 	preload("res://scripts/outdoors.gd").waypoint(r,19,1,"대학가")
 	for j in (2 if low else 4): vehicle(j)
@@ -130,8 +132,8 @@ func building(x,z,floors,kind,caption):
 	preload("res://scripts/outdoors.gd").crown(r,x,z,h,kind)
 	r.piece(x,1.12,face+front*.2,1.56,2.24,.2,"204454")
 	r.piece(x,3.42,face+front*.31,5.3,.95,.26,trim)
-	r.label((caption+"  ✓" if kind==1 and 170+int((x-9)/8.) in r.game.town.data.training else caption),x,3.42,face+front*.53,.008).billboard=BaseMaterial3D.BILLBOARD_ENABLED
-	r.register_group(start,AABB(Vector3(x-3.75,0,z-4.4),Vector3(7.5,h+4.3,8.8)))
+	r.facade_sign((caption+"  ✓" if kind==1 and 170+int((x-9)/8.) in r.game.town.data.training else caption),x,3.42,face+front*.57,Vector3(0,0,front),4.94)
+	r.register_group(start,AABB(Vector3(x-3.58,0,z-3.49),Vector3(7.16,h+4.3,6.98)),true)
 	r.solid(x,z,7.1,6.65)
 	if kind==2: r.item("foyer"+str(int((x-9)/8.0)),caption+" 로비",x,z+4.4)
 	if kind==0: r.item("venue"+str(3+int((-x-9)/8.)),caption+" 둘러보기",x,z-4.4)
@@ -200,6 +202,7 @@ func precipitation():
 	rain=CPUParticles3D.new()
 	add_child(rain)
 	rain.emission_shape=CPUParticles3D.EMISSION_SHAPE_BOX
+	rain.emitting=false
 	rain.emission_box_extents=Vector3(9,1,9)
 	rain.lifetime=3.
 	rain.amount=130 if low else 540
@@ -212,7 +215,7 @@ func climate():
 	var g=room.game
 	var env=g.camera.environment
 	var night=slot==3
-	overcast=season==3 or (slot+season)%3==1
+	overcast=not clear_arrival and (season==3 or (slot+season)%3==1)
 	sky.set_shader_parameter("night",float(night))
 	sky.set_shader_parameter("storm",float(overcast))
 	sky.set_shader_parameter("dusk",float(slot==2))
@@ -236,6 +239,7 @@ func climate():
 func advance(dt):
 	clock+=dt
 	if int(clock/90.)%4!=slot:
+		if slot>=0: clear_arrival=false
 		if slot==3: season=(season+1)%4
 		slot=int(clock/90.)%4
 		climate()
@@ -263,7 +267,9 @@ func advance(dt):
 		a.position=Vector3(26*sin(u),0,([8.2,-8.1,9.35][i-3]))
 		a.rotation.y=-sign(cos(u))*PI*.5
 		if a.position.distance_squared_to(p)<(144 if low else 484): a.walk(dt,abs(cos(u)),false,clock)
-	if map:
+	map_elapsed+=dt
+	if map and (dt==0. or map_elapsed>=(.12 if low else .06)):
+		map_elapsed=0.
 		map.queue_redraw()
 		var d=POINTS[target]-p
 		var dir=d.rotated(Vector3.UP,-room.angle)
@@ -293,6 +299,7 @@ func hud(layer,title):
 	advance(0.)
 
 func skip(next_season):
+	clear_arrival=false
 	if next_season:
 		season=(season+1)%4
 		climate()
