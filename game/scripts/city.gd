@@ -83,11 +83,14 @@ func build(r):
 	r.item("street","대학가로 돌아가기",0,19)
 	r.label("대학가  /  정문",0,2.6,20,.009).billboard=BaseMaterial3D.BILLBOARD_ENABLED
 	for j in (2 if low else 4): vehicle(j)
-	for j in (2 if low else 6):
+	for j in (3 if low else 6):
 		var a=preload("res://scripts/student_rig.gd").new()
 		add_child(a)
 		a.bind_student(null,"professor" if j%2 else "yuna",g.npc_meshes)
 		a.scale=Vector3.ONE*(.9+.04*(j%4))
+		if j<3:
+			g.town.Contacts.dress(g,a,j+3)
+			a.position=Vector3(g.town.Contacts.CENTERS[j+3][g.period],0,g.town.Contacts.LANES[j+3])
 		people.append(a)
 	g.npc_timeout.start()
 	precipitation()
@@ -223,8 +226,11 @@ func advance(dt):
 
 	for i in people.size():
 		var a=people[i]
+		if i<3:
+			room.game.town.Contacts.patrol(a,i+3,slot,clock,dt,p,low)
+			continue
 		var u=clock*.085+i*1.3
-		a.position=Vector3(26*sin(u),0,(6.35+i*.2)*(1 if i%2 else -1))
+		a.position=Vector3(26*sin(u),0,([8.2,-8.1,9.35][i-3]))
 		a.rotation.y=-sign(cos(u))*PI*.5
 		a.walk(dt,abs(cos(u)),false,clock)
 	if map:

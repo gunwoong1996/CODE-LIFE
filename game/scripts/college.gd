@@ -262,6 +262,7 @@ func interact():
 	var action=room.nearby()
 	if action.is_empty(): return
 	match action[0]:
+		"contact3","contact4","contact5": host.town.contacts.meet(host.town,int(action[0].right(1)))
 		"staff0","staff1","staff2","investor": room.headquarters.interact(action[0])
 		"jobs": host.town.open(7)
 		"orders": host.town.open(0)

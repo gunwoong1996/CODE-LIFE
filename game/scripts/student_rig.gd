@@ -174,7 +174,7 @@ func piece(source,label,bone,neighbor="",height=0.,ankle=""):
 func lighting(sun):
 	var direction=sun.global_transform.basis.z
 	for i in 2:
-		var mat=get_child(0).mesh.surface_get_material(i)
+		var mat=get_child(0).get_active_material(i)
 		mat.set_shader_parameter("key",direction)
 		mat.set_shader_parameter("sunlight",Vector3(sun.light_color.r,sun.light_color.g,sun.light_color.b))
 

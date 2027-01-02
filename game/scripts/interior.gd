@@ -406,6 +406,9 @@ func restore():
 
 func nearby():
 	var p=game.hero.position-position
+	if city:
+		var person=game.town.Contacts.nearest(city.people,p)
+		if person>=0: return ["contact"+str(person+3),game.town.Contacts.PEOPLE[person+3][0]+"와 대화"]
 	if zone=="office":
 		for a in actions:
 			if a[0] in ["raise","meet0","meet1","meet2"] and p.distance_to(a[2])<1.: return a

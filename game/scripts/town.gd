@@ -1,6 +1,8 @@
 extends CanvasLayer
 
 const Model=preload("res://scripts/town_data.gd")
+const Contacts=preload("res://scripts/contacts.gd")
+var contacts=Contacts.new()
 const Studio=preload("res://scripts/studio.gd")
 var studio_ui=preload("res://scripts/studio_ui.gd").new()
 const Career=preload("res://scripts/career.gd")
@@ -109,6 +111,7 @@ func switch_tab(i):
 		4: ceremony()
 		5: editor_view()
 		13,14,15,16: studio_ui.render(self,i)
+		17,18: contacts.render(self,i)
 		_: career_ui.render(self,i)
 
 func text_at(msg,x,y,w,sz=17,tint="e7f2f4"):
@@ -158,14 +161,17 @@ func open_job(i):
 	switch_tab(5)
 
 func local_id():
+	if work_id>=31: return work_id-31
 	if work_id>=22: return work_id-22
 	return work_id-7 if work_id>=7 else work_id
 
 func drafts():
+	if work_id>=31: return data.contacts.drafts
 	if work_id>=22: return data.studio.drafts
 	return data.career.drafts if work_id>=7 else data.drafts
 
 func back_page():
+	if work_id>=31: return 18
 	if work_id>=22: return 13 if local_id()<6 else 14
 	if work_id<7: return 0
 	return 7 if local_id()<3 else 8
@@ -173,6 +179,9 @@ func back_page():
 func task():
 	if work_id<7: return Model.WORK[work_id]
 	var i=local_id()
+	if work_id>=31:
+		var pair=Contacts.TASKS[i]
+		return [pair[0],0,Contacts.PEOPLE[i][0]+"와 공동 과제",pair[1],pair[2],[],pair[3],pair[6]]
 	if work_id>=22:
 		var project=Studio.TASKS[i]
 		var q=Studio.quote(data.studio.events,i)
@@ -183,8 +192,8 @@ func task():
 func editor_view():
 	work_id=pending
 	var row=task()
-	var done=local_id() in (data.studio.events if work_id>=22 else data.career.passed if work_id>=7 else data.done)
-	var reward="통과 후 기술 면접" if work_id>=7 and work_id<22 and local_id()<3 else "보상 %d원" % row[1]
+	var done=data.contacts.bond[local_id()]>=2 if work_id>=31 else local_id() in (data.studio.events if work_id>=22 else data.career.passed if work_id>=7 else data.done)
+	var reward="친밀도 +1" if work_id>=31 else "통과 후 기술 면접" if work_id>=7 and work_id<22 and local_id()<3 else "보상 %d원" % row[1]
 	header(row[0],row[2]+"    /    "+("완료" if done else reward))
 	host.button(content,"목록으로",730,26,174,switch_tab.bind(back_page()))
 	paragraph(row[3],32,124,286,147,17)
@@ -193,7 +202,7 @@ func editor_view():
 	if work_id==3: guide="처음엔 1,200원짜리 3개, 다음엔 800원짜리 0개예요. 게임이 값을 바꾸니 price와 count로 계산하세요."
 	paragraph(guide,32,310,287,78,16)
 	var reviewer=14 if local_id()<6 else 15
-	var review=work_id>=22 and reviewer in data.studio.events
+	var review=work_id>=22 and work_id<31 and reviewer in data.studio.events
 	host.button(content,"팀 리뷰" if review else "힌트",32,563,111,give_hint)
 	fix_button=host.button(content,"입력값 제거",150,563,165,remove_inputs)
 	field=host.ui(content,CodeEdit.new(),340,124,568,259,host.editor.get_theme_font_size("font_size"))
@@ -326,9 +335,9 @@ func save_draft():
 	host.save_delay.start()
 
 func give_hint():
-	feedback.text=Studio.TASKS[local_id()][5] if work_id>=22 else Career.TASKS[local_id()][5] if work_id>=7 else Model.HINTS[work_id]
+	feedback.text=Contacts.TASKS[local_id()][4] if work_id>=31 else Studio.TASKS[local_id()][5] if work_id>=22 else Career.TASKS[local_id()][5] if work_id>=7 else Model.HINTS[work_id]
 
-	if work_id>=22 and (14 if local_id()<6 else 15) in data.studio.events:
+	if work_id>=22 and work_id<31 and (14 if local_id()<6 else 15) in data.studio.events:
 		feedback.text+="\n"+("소라" if local_id()<6 else "민준")+"  ·  "+Studio.REVIEW[local_id()]
 
 func submit(example=false):
@@ -372,11 +381,14 @@ func _process(_dt):
 		return
 	if not msg.ok:
 		var advice=warning()
-		if msg.matches==3: advice="출력은 모두 맞아요. 요청한 문법을 확인하세요. "+(Studio.TASKS[local_id()][5] if work_id>=22 else Career.TASKS[local_id()][5] if work_id>=7 else Model.HINTS[work_id])
+		if msg.matches==3: advice="출력은 모두 맞아요. 요청한 문법을 확인하세요. "+(Contacts.TASKS[local_id()][4] if work_id>=31 else Studio.TASKS[local_id()][5] if work_id>=22 else Career.TASKS[local_id()][5] if work_id>=7 else Model.HINTS[work_id])
 		elif advice=="": advice="‘다름’으로 표시된 줄의 입력과 두 출력을 비교하세요."
 		feedback.text="%d / 3 일치    ·    %s" % [msg.matches,advice]
 		return
 	fix_button.disabled=input_lines().is_empty()
+	if work_id>=31:
+		contacts.finish(self,local_id())
+		return
 	if work_id>=22:
 		studio_ui.finish(self,local_id())
 		return

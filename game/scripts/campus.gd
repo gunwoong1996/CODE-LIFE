@@ -4,7 +4,7 @@ var hero = Node3D.new()
 var body = Node3D.new()
 var camera = Camera3D.new()
 
-const VERSION="v0.17.9"
+const VERSION="v0.18.9"
 var coach=preload("res://scripts/coach.gd").new()
 var tryout=preload("res://scripts/tryout.gd").new()
 var town=preload("res://scripts/town.gd").new()
@@ -122,6 +122,7 @@ func _ready():
 	opening()
 	add_child(life)
 	life.setup(self)
+	town.contacts.setup(self)
 	festival.update_world()
 	if "--check-life" in OS.get_cmdline_user_args(): verify_life()
 	elif testing: verify()
@@ -585,6 +586,9 @@ func _input(event):
 		elif event.keycode==KEY_M:
 			get_viewport().set_input_as_handled()
 			life.open("city")
+		elif event.keycode==KEY_F and contact_id()>=0:
+			get_viewport().set_input_as_handled()
+			town.contacts.meet(town,contact_id())
 		elif event.keycode==KEY_F and hero.position.x>10.:
 			toggle()
 		elif event.keycode==KEY_H or (event.keycode==KEY_F and near()):
@@ -600,6 +604,10 @@ func _input(event):
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index==4: zoom=max(2.6,zoom-0.5)
 		if event.button_index==5: zoom=min(8,zoom+0.5)
+
+func contact_id():
+	if near() or hero.position.x>10.: return -1
+	return town.Contacts.nearest(town.contacts.actors,hero.position)
 
 func by_gate():
 	return hero.position.distance_to(Vector3(0,0,10))<2.2
@@ -628,6 +636,7 @@ func _process(dt):
 		animate(dt,0,false)
 		preview_camera()
 		return
+	town.contacts.advance(self,dt)
 	marker.position.y=2.3+0.13*sin(tick*3)
 	marker.rotate_y(dt)
 	var dir=Vector3(int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A)),0,int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W))).normalized().rotated(Vector3.UP,yaw)
@@ -652,7 +661,8 @@ func _process(dt):
 			offset*=max(0.28,t-0.16)
 	camera.position=focus+offset
 	camera.look_at(focus)
-	prompt.text="F   야외 열람대에서 공부하기" if hero.position.x>10. else "F   정문 밖 대학가" if by_gate() else "F   공학관 로비" if near() else "WASD   이동     Shift   달리기     우클릭 드래그   시점     휠   확대"
+	var person=contact_id()
+	prompt.text="F   "+town.Contacts.PEOPLE[person][0]+"와 대화" if person>=0 else "F   야외 열람대에서 공부하기" if hero.position.x>10. else "F   정문 밖 대학가" if by_gate() else "F   공학관 로비" if near() else "WASD   이동     Shift   달리기     우클릭 드래그   시점     휠   확대"
 
 func ui(parent,node,x,y,w,h,sz=18):
 	parent.add_child(node)
@@ -1234,6 +1244,7 @@ func interface():
 	hud_bar=skin.bar(card,21,87,276)
 	skin.decorate(button(hud,"실습   Tab",1056,23,200,toggle),"primary")
 	skin.decorate(button(hud,"생활",354,80,150,town.open),"primary")
+	button(hud,"사람들",843,80,150,town.open.bind(17))
 	button(hud,"도심   M",680,80,150,life.open.bind("city"))
 	button(hud,"커리어",517,80,150,town.open.bind(6))
 	button(hud,"시간표",517,23,122,show_roster)
@@ -2168,6 +2179,8 @@ func verify_life():
 	var city_ok=await verify_city()
 	print("CITY ",city_ok)
 	ok=ok and city_ok
+	var friends_ok=await verify_contacts()
+	ok=ok and friends_ok
 	var extensions_ok=await verify_extensions()
 	ok=ok and extensions_ok
 	var cache_ok=npc_meshes.size()==2
@@ -2195,6 +2208,63 @@ func verify_life():
 	print("LIFE ",ok," completed=",completed.size())
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
 	get_tree().quit(0 if ok else 1)
+
+func verify_contacts():
+	var social=town.contacts
+	var original=town.data
+	var pos=hero.position
+	town.data=town.model.fresh()
+	var book=town.data.contacts
+	var cash=town.cash()
+	var valid=social.actors.size()==3
+	var previous=snapshot()
+	previous.town.erase("contacts")
+	valid=valid and unpack(previous).town.contacts==town.Contacts.fresh()
+	for i in 6:
+		if i<3:
+			hero.position=social.actors[i].position
+			if near(): hero.position.z=-3.75
+			valid=valid and contact_id()==i
+			social.meet(town,i)
+		else:
+			if i==3: life.open("city")
+			var a=life.room.city.people[i-3]
+			hero.position=a.global_position
+			life.interact()
+		if town.page!=18 or social.selected!=i: return false
+		valid=valid and book.bond[i]==1
+		social.start(town,i)
+		town.field.text="print(999)"
+		town.submit()
+		while town.worker.is_started(): await get_tree().process_frame
+		valid=valid and book.bond[i]==1
+		town.give_hint()
+		valid=valid and town.feedback.text==town.Contacts.TASKS[i][4]
+		town.field.text=town.Contacts.TASKS[i][5]
+		town.submit()
+		while town.worker.is_started(): await get_tree().process_frame
+		valid=valid and book.bond[i]==2
+		town.switch_tab(town.back_page())
+		social.acknowledge(town,i)
+		social.meet(town,i)
+		valid=valid and book.bond[i]==3
+		town.switch_tab(17)
+		town.close()
+	life.leave()
+	valid=valid and town.cash()==cash
+	town.data.done.append(2)
+	town.commit()
+	load_progress()
+	valid=valid and town.data.contacts==book and 2 in town.data.done
+	var raw=JSON.parse_string(JSON.stringify(snapshot()))
+	valid=valid and unpack(raw).town.contacts==book
+	raw.town.contacts.bond[0]=4
+	valid=valid and unpack(raw).is_empty()
+	town.data=original
+	town.commit()
+	hero.position=pos
+	print("CONTACTS ",valid," bonds=",book.bond)
+	return valid
 
 func verify_extensions():
 	var valid=true

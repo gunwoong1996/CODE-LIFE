@@ -1,6 +1,7 @@
 extends RefCounted
 
 # IDs are stable in exported saves. New rows go at the end.
+const Contacts=preload("res://scripts/contacts.gd")
 const Studio=preload("res://scripts/studio.gd")
 const Career=preload("res://scripts/career.gd")
 const WORK=[
@@ -33,7 +34,7 @@ const INITIAL=20000
 func fresh():
 	var drafts=[]
 	for row in WORK: drafts.append(row[4])
-	return {"studio":Studio.fresh(),"career":Career.fresh(),"club":false,"done":[],"owned":[],"active":[],"drafts":drafts,"frame":0,"table":0}
+	return {"contacts":Contacts.fresh(),"studio":Studio.fresh(),"career":Career.fresh(),"club":false,"done":[],"owned":[],"active":[],"drafts":drafts,"frame":0,"table":0}
 
 func income(d,completed):
 	var r=Studio.report(d.studio)
@@ -61,6 +62,8 @@ func parse(raw,host,completed):
 	if not raw is Dictionary or not raw.get("club") is bool: return {}
 	var d=fresh()
 	d.club=raw.club
+	d.contacts=Contacts.parse(raw.get("contacts",Contacts.fresh()),host)
+	if d.contacts.is_empty(): return {}
 	if not host.index_ok(raw.get("frame"),2) or not host.index_ok(raw.get("table"),1): return {}
 	d.frame=int(raw.frame)
 	d.table=int(raw.table)
