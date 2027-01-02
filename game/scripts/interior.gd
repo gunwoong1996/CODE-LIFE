@@ -234,14 +234,19 @@ func build(owner_game,place):
 		piece(x,3.96,-1,1.76,.095,.49,INK)
 		piece(x,3.89,-1,1.66,.056,.4,"ffefbf")
 	piece(0,-.18,0,12.4,.29,8.35,WOOD)
-	for j in 16:
-		piece(0,-.035,j*.5-3.75,12,.07,.492,["cc915f","d59961","e3ad74"][j%3],"wood")
+	if zone=="home": preload("res://scripts/apartment.gd").floorboards(self)
+	else:
+		for j in 16: piece(0,-.035,j*.5-3.75,12,.07,.492,["cc915f","d59961","e3ad74"][j%3],"wood")
 	var decor=game.town.data.active if zone=="home" else []
 	if 11 in decor:
 		warm.light_color=Color("ff9b54")
-		warm.light_energy=.97
+		warm.light_energy=.72
 	var sea=9 in decor
-	piece(0,2.29,-4,12.4,4.6,.21,("87bccc" if sea else "f3d7a1") if zone=="home" else "adcfbd")
+	if zone=="home":
+		env.ambient_light_color=Color("b4c5de" if game.period==2 else "e6edfa")
+		env.ambient_light_energy=.34 if game.period==2 else .46
+		warm.light_energy*=.7
+	piece(0,2.29,-4,12.4,4.6,.21,("709db3" if sea else "d9bd92") if zone=="home" else "adcfbd")
 	for x in [-6,6]:
 		piece(x,1.93,0,.19,3.86,8,"e1bd88")
 		for z in [-3.85,.1,3.85]: piece(x,1.97,z,.28,3.94,.24,WOOD)
@@ -251,7 +256,7 @@ func build(owner_game,place):
 	add_child(light)
 	light.position=Vector3(-2,3.2,-1)
 	light.light_color=Color("ffc07c")
-	light.light_energy=.52
+	light.light_energy=.22 if zone=="home" else .52
 	light.omni_range=7.
 	if zone.begins_with("shop") or zone.begins_with("foyer") or zone.begins_with("interview") or zone.begins_with("meet") or zone=="office":
 		workplace=preload("res://scripts/workplace.gd").new()
@@ -300,16 +305,7 @@ func build(owner_game,place):
 		if 2 in game.town.data.done: label("코드대학교    /    졸업 기념패",1.44,3.06,-3.16,.0036)
 		portal(4.35,"street","대학가 거리")
 		desk(-1.15,-2.6,true)
-		piece(-4.48,.32,-.7,2.05,.64,3.52,WOOD)
-		piece(-4.48,.68,-.7,2,.28,3.48,CREAM)
-		piece(-4.48,.87,-1.89,1.63,.36,.83,"fffcef","ball")
-		piece(-4.48,.82,-.13,2.04,.22,2.31,"428e96")
-		for z in [.56,.71]: piece(-4.48,.94,z,2.04,.02,.068,GOLD)
-		solid(-4.48,-.7,2.05,3.52)
-		item("bed","침대에서 쉬기",-3.11,.07)
-		piece(1,.015,1.37,4.46,.025,2.77,"a04b3d")
-		piece(1,.033,1.37,4.2,.018,2.52,"f3ca85")
-		piece(1,.046,1.37,4,.016,2.32,"278b84" if 0 in decor else "bb6046")
+		preload("res://scripts/apartment.gd").decorate(self,sea)
 		fern(4.63,2.21) if sea else fern(5.17,1.38)
 	elif zone=="lobby":
 		District.lobby(self)

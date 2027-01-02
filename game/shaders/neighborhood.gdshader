@@ -20,7 +20,7 @@ void vertex() {
 		VERTEX.x+=gust*.14*(VERTEX.y+.5);
 	} else if(surface_kind==9 && !simple){
 		VERTEX.xz+=vec2(.037,.014)*wind_at(world,TIME)*(.5+local.y);
-	} else if(surface_kind==8 && quality>0){
+	} else if(surface_kind==12 && quality>0){
 		VERTEX.z+=.67*wind_at(world,TIME)*(.5-local.y);
 	}
 }
@@ -87,7 +87,7 @@ void fragment() {
 	} else if(surface_kind==7){
 		if(!simple) paint*=.94+.115*grain_hash(floor(wall*33.))*dist_fade;
 		paint*=.92+.08*smoothstep(-.5,.4,local.y);
-	} else if(surface_kind==8){
+	} else if(surface_kind==8 || surface_kind==12){
 		paint*=.92+.08*sin(local.x*21.)+.038*cos(local.x*37.);
 		if(quality==3) paint+=vec3(.016)*sin(local.y*112.)*dist_fade;
 	} else if(surface_kind==9){

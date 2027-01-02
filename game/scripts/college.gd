@@ -198,6 +198,7 @@ func open(place):
 	replies.append(host.button(popup,"다시 듣기    3",497,184,218,answer.bind(2)))
 	replies.append(host.button(popup,"개인 이야기    4",726,184,296,answer.bind(3)))
 	if room.headquarters: room.headquarters.hud(self)
+	if place in ["home","intro"]: host.journey.attach_home(self)
 	if place=="home": host.button(self,"창업 · 회사",839,26,195,host.town.open.bind(13))
 	if room.workplace: room.workplace.hud(self)
 	if place=="street": host.button(self,"도심 이동",850,26,188,host.travel.bind(open.bind("city")))
@@ -205,7 +206,7 @@ func open(place):
 	if place=="lab": host.button(self,"축제 운영실",850,26,188,host.festival.open)
 	popup.hide()
 	if place=="intro":
-		show_message("입학 첫날   ·   새로 온 메시지","%s 학생, 입학을 축하해요! 지도 교수 한솔입니다. 오른쪽 문에서 F를 눌러 나와 대학가를 따라 정문으로 오세요. 집 컴퓨터에서도 바로 실습할 수 있어요." % host.profile.student)
+		show_message("입학 첫날   ·   새로 온 메시지","%s 학생, 입학을 축하해요! 지도 교수 한솔입니다. 위쪽 추천 목표를 누르면 첫 실습으로 바로 갈 수 있어요. 자유롭게 둘러보려면 오른쪽 문에서 F를 눌러 대학가로 나가세요." % host.profile.student)
 
 func resume():
 	var place=back_to
@@ -381,6 +382,8 @@ func handle(event):
 	if not event is InputEventKey or not event.pressed or event.echo: return
 	if room and popup.visible and replies[0].visible and event.keycode in [KEY_1,KEY_2,KEY_3,KEY_4]:
 		answer(event.keycode-KEY_1)
+	elif event.keycode==KEY_J and room and page in ["home","intro"] and not popup.visible:
+		host.journey.show_task()
 	elif event.keycode==KEY_TAB:
 		study()
 	elif event.keycode==KEY_ESCAPE:

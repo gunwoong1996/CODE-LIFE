@@ -4,7 +4,7 @@ var hero = Node3D.new()
 var body = Node3D.new()
 var camera = Camera3D.new()
 
-const VERSION="v0.24.12"
+const VERSION="v0.24.13"
 var coach=preload("res://scripts/coach.gd").new()
 var tryout=preload("res://scripts/tryout.gd").new()
 var town=preload("res://scripts/town.gd").new()
@@ -12,6 +12,7 @@ var festival=preload("res://scripts/festival.gd").new()
 var academics=preload("res://scripts/academics.gd").new()
 var level_effect
 var skin=preload("res://scripts/study_ui.gd").new()
+var journey=preload("res://scripts/journey.gd").new()
 var hud_bar
 var welcome_bar
 var result_title
@@ -596,6 +597,11 @@ func travel(change,force_animation=false):
 		crossing=false)
 
 func _input(event):
+	if is_instance_valid(journey) and journey.is_inside_tree() and journey.visible:
+		if event is InputEventKey:
+			if event.pressed and not event.echo and event.keycode in [KEY_J,KEY_ESCAPE]: journey.close()
+			get_viewport().set_input_as_handled()
+		return
 	if crossing:
 		get_viewport().set_input_as_handled()
 		return
@@ -668,6 +674,9 @@ func _input(event):
 			elif event.ctrl_pressed and event.keycode in [KEY_ENTER,KEY_KP_ENTER]:
 				get_viewport().set_input_as_handled()
 				submit()
+		elif event.keycode==KEY_J:
+			journey.show_task()
+			get_viewport().set_input_as_handled()
 		elif event.keycode==KEY_B:
 			town.open()
 			get_viewport().set_input_as_handled()
@@ -742,7 +751,7 @@ func near():
 
 func _process(dt):
 	if job.is_started(): finish_execution()
-	var reading=coach.visible or town.visible or festival.visible or lesson.visible or transcript.visible or preferences.visible or (life.visible and not life.room)
+	var reading=journey.visible or coach.visible or town.visible or festival.visible or lesson.visible or transcript.visible or preferences.visible or (life.visible and not life.room)
 	var dormant=inactive or (DisplayServer.get_name()!="headless" and get_window().mode==Window.MODE_MINIMIZED)
 	var fps=60
 	if dormant: fps=5
@@ -1395,16 +1404,13 @@ func interface():
 	campus_status.modulate=Color("ffe0a2")
 	goal=words(card,"",21,49,280,17)
 	hud_bar=skin.bar(card,21,87,276)
+	add_child(journey)
+	journey.setup(self)
+	button(hud,"학교",521,23,116,journey.browse.bind(1,0))
+	button(hud,"생활 B",648,23,130,town.open)
+	button(hud,"커리어",789,23,125,journey.browse.bind(3,0))
+	button(hud,"설정",925,23,118,preferences.open)
 	skin.decorate(button(hud,"실습   Tab",1056,23,200,toggle),"primary")
-	skin.decorate(button(hud,"생활   B",354,80,150,town.open),"primary")
-	button(hud,"사람들",843,80,150,town.open.bind(17))
-	button(hud,"도심   M",680,80,150,travel.bind(life.open.bind("city")))
-	button(hud,"커리어",517,80,150,town.open.bind(6))
-	button(hud,"시간표",517,23,122,show_roster)
-	skin.decorate(button(hud,"축제",354,23,150,festival.open),"selected")
-	button(hud,"자취방 H",647,23,132,travel.bind(life.open.bind("home")))
-	button(hud,"학생증",787,23,122,life.open.bind("profile"))
-	button(hud,"설정   Esc",917,23,131,preferences.open)
 	prompt=words(panel(hud,330,634,620,56),"",0,10,620,17)
 	prompt.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	lesson=CanvasLayer.new()
@@ -1421,8 +1427,9 @@ func interface():
 	title=words(bg,"",30,18,550,21)
 	title.modulate=Color("ffda87")
 	save_note=words(bg,"",586,18,142,15)
-	button(bg,"설정",736,12,126,preferences.open)
-	button(bg,"시간표",878,12,140,show_roster)
+	button(bg,"목표",724,12,92,journey.show_task)
+	button(bg,"설정",824,12,94,preferences.open)
+	button(bg,"시간표",926,12,100,show_roster)
 	button(bg,"Esc   돌아가기",1034,12,150,toggle)
 	hint=words(bg,"",45,89,320,23)
 	guide=words(bg,"",30,137,338,18)
@@ -2404,6 +2411,9 @@ func verify_life():
 	town.look()
 	print("STYLE ",dress_ok)
 	ok=ok and dress_ok
+	var guide_ok=journey.verify()
+	print("JOURNEY ",guide_ok)
+	ok=ok and guide_ok
 	var cache_ok=npc_meshes.size()==2 and plaza_art.batches.is_empty() and plaza_art.get_child_count()>=5
 	for q in 4:
 		plaza_art.set_quality(q)
@@ -2445,6 +2455,9 @@ func verify_life():
 				var objects=life.room.find_children("*","GeometryInstance3D",true,false).size()
 				if cycle==0: print("STREET OBJECTS ",objects)
 				cache_ok=cache_ok and objects<100
+			if place=="home":
+				cache_ok=cache_ok and life.room.has_node("OakFloor") and life.room.has_node("WovenRug") and life.room.has_node("StitchedQuilt")
+				cache_ok=cache_ok and not life.room.finishes.has(12) and life.room.clear_at(Vector3(-3.11,0,.07))
 			if place=="lab":
 				cache_ok=cache_ok and life.room.actor.get_child(0).mesh==npc_meshes["yuna"][0]
 			life.leave()

@@ -1,7 +1,7 @@
 extends Node3D
 
 var game
-const SURFACES={"wood":1,"glass":2,"water":3,"reed":4,"brick":5,"metal":6,"stone":7,"cloth":8,"leaf":9,"lantern":10,"slate":11}
+const SURFACES={"wood":1,"glass":2,"water":3,"reed":4,"brick":5,"metal":6,"stone":7,"cloth":8,"leaf":9,"lantern":10,"slate":11,"banner":12}
 const PALETTE=["214755","317669","b45940","edb762","fff0cf"]
 var batches={}
 var primitives={}
@@ -60,7 +60,7 @@ func flush_geometry():
 		batch.transform_format=MultiMesh.TRANSFORM_3D
 		batch.use_colors=true
 		match kind:
-			"box","wood","glass","water","reed","brick","metal","stone","cloth","lantern","slate": batch.mesh=game.cube
+			"box","wood","glass","water","reed","brick","metal","stone","cloth","lantern","slate","banner": batch.mesh=game.cube
 			"ball","leaf": batch.mesh=game.orb
 			_:
 				if not primitives.has(kind):

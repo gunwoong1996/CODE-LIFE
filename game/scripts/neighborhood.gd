@@ -222,13 +222,7 @@ static func finish_room(r):
 			r.piece(x,3.12,.22,.44,.22,.44,"fff3c2","ball")
 		else:
 			for j in 7: r.piece(x+j*.164-.49,3.83,-3.69,.125,.51,.13,IVORY if j%2 else tone)
-	if r.zone=="home":
-		for j in 7:
-			r.piece(-4.48,.948,-1.47+j*.23,1.94,.026,.049,IVORY)
-		for j in 9:
-			for s in [-1,1]:
-				r.piece(-.62+j*.41,.061,1.37+s*.92,.14,.019,.14,BRASS,"box",Basis(Vector3.UP,PI/4))
-	elif r.zone=="hall":
+	if r.zone=="hall":
 		for x in [-2.15,2.15]:
 			r.piece(x,2.41,-3.68,1.42,1.72,.088,tone)
 			r.piece(x,2.41,-3.62,1.21,1.49,.038,IVORY)
@@ -256,4 +250,4 @@ static func finish_room(r):
 		fill.position=Vector3(-4.48,2.86,.16)
 		fill.light_color=Color("ffbf83" if home or r.game.period==2 else "a2d7f1")
 		fill.omni_range=5.6
-		fill.light_energy=.53
+		fill.light_energy=.21 if r.zone=="home" else .53

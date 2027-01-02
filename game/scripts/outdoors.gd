@@ -85,7 +85,7 @@ static func plaza(r):
 		for z in [-5.,4.]:
 			var bx=3.*s
 			r.piece(bx+s*.52,2.26,z,1.27,.065,.077,NAVY,"metal")
-			r.piece(bx+s*.7,1.66,z,.71,1.12,.045,PINE if z<0 else TILE,"cloth")
+			r.piece(bx+s*.7,1.66,z,.71,1.12,.045,PINE if z<0 else TILE,"banner")
 			r.piece(bx+s*.7,1.68,z+.061,.274,.274,.042,GOLD,"metal",Basis(Vector3.BACK,PI/4))
 			r.contact(r,bx,.025,z,.83,.7)
 		for z in [-2.4,6.1]: r.contact(r,s*4.22,.025,z,1.42,3.17)
@@ -95,7 +95,7 @@ static func plaza(r):
 			r.piece(s*2.22,.033,z,.044,.038,.695,GOLD,"metal")
 		for z in [-1.,4.6]:
 			for i in 6:
-				r.piece(10.65+i*.77,3.28,z,.69,.29,.15,CREAM if i%2 else PINE,"cloth")
+				r.piece(10.65+i*.77,3.28,z,.69,.29,.15,CREAM if i%2 else PINE,"banner")
 		r.piece(2.52*s,1.54,10.168,.52,2.18,.076,TILE,"brick")
 		r.piece(2.52*s,1.62,10.114,.29,.29,.056,GOLD,"metal",Basis(Vector3.BACK,PI/4))
 	for j in 25:

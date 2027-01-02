@@ -39,8 +39,6 @@ static func living(r,q):
 			var z=-1.86+i*1.16
 			r.piece(-3.44,.35,z,.06,.45,1.05,"c08451","wood")
 			r.piece(-3.39,.4,z,.055,.057,.32,HONEY,"metal")
-		for side in [-1,1]:
-			r.piece(-4.48+side*.86,.95,-.14,.05,.03,2.23,PAPER,"cloth")
 		r.piece(-4.48,.82,-2.45,2.07,1.27,.11,OAK,"wood")
 		for j in 9: r.piece(-5.36+j*.22,1.16,-2.38,.18,.49,.06,"d4995f","wood")
 	else:
