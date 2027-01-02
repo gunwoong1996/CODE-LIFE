@@ -4,7 +4,7 @@ var hero = Node3D.new()
 var body = Node3D.new()
 var camera = Camera3D.new()
 
-const VERSION="v0.24.13"
+const VERSION="v0.24.14"
 var coach=preload("res://scripts/coach.gd").new()
 var tryout=preload("res://scripts/tryout.gd").new()
 var town=preload("res://scripts/town.gd").new()
@@ -1406,9 +1406,9 @@ func interface():
 	hud_bar=skin.bar(card,21,87,276)
 	add_child(journey)
 	journey.setup(self)
-	button(hud,"학교",521,23,116,journey.browse.bind(1,0))
-	button(hud,"생활 B",648,23,130,town.open)
-	button(hud,"커리어",789,23,125,journey.browse.bind(3,0))
+	button(hud,"학교",521,23,116,journey.browse.bind(journey.Section.SCHOOL,0))
+	button(hud,"커리어",648,23,130,journey.browse.bind(journey.Section.CAREER,0))
+	button(hud,"생활 B",789,23,125,town.open)
 	button(hud,"설정",925,23,118,preferences.open)
 	skin.decorate(button(hud,"실습   Tab",1056,23,200,toggle),"primary")
 	prompt=words(panel(hud,330,634,620,56),"",0,10,620,17)
